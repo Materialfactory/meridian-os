@@ -1,0 +1,12 @@
+{
+ "KPlugin": {
+  "Authors": [
+   {
+    "Name": "Meridian OS"
+   }
+  ],
+  "Id": "MeridianHorizon",
+  "Name": "Meridian Horizon",
+  "License": "CC-BY-SA-4.0"
+ }
+}

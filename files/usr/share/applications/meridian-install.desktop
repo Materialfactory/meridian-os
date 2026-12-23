@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Install Meridian OS
+Comment=Put Meridian OS on this computer
+Exec=sudo -E calamares
+Icon=meridian-install
+Categories=Qt;System;

@@ -1,0 +1,16 @@
+# system
+linux-image-generic casper initramfs-tools systemd-resolved locales sudo plymouth plymouth-label plymouth-theme-spinner
+network-manager wpasupplicant iw rfkill wireless-regdb bluez usbutils pciutils curl ca-certificates nano less man-db bash-completion neofetch
+pipewire pipewire-pulse pipewire-alsa wireplumber rtkit alsa-ucm-conf upower power-profiles-daemon udisks2 ntfs-3g exfatprogs dosfstools polkitd xdg-user-dirs xdg-utils
+# desktop
+xserver-xorg xserver-xorg-input-libinput xserver-xorg-video-all libgl1-mesa-dri mesa-vulkan-drivers x11-xserver-utils
+sddm sddm-theme-breeze plasma-desktop plasma-workspace kwin-x11 kwin-addons systemsettings breeze breeze-gtk-theme breeze-icon-theme breeze-cursor-theme qml-module-qt-labs-platform
+plasma-nm plasma-pa bluedevil powerdevil kscreen khotkeys kde-config-gtk-style kde-config-sddm kde-config-screenlocker polkit-kde-agent-1 kio-extras kded5 kdialog qdbus-qt5 libkf5config-bin
+plasma-systemmonitor appmenu-gtk3-module xdg-desktop-portal-kde libnotify-bin python3-pyqt5 spice-vdagent
+# apps
+dolphin konsole kate kcalc kolourpaint gwenview okular ark kde-spectacle falkon plasma-discover packagekit unzip zip zstd
+# look
+fonts-inter fonts-noto-core fonts-noto-color-emoji fonts-jetbrains-mono
+# installer and boot loader
+calamares squashfs-tools rsync efibootmgr btrfs-progs gdisk parted cryptsetup os-prober cryptsetup-initramfs qml-module-qtquick2 qml-module-qtquick-window2
+grub-pc-bin grub-efi-amd64-bin grub-efi-amd64-signed shim-signed grub2-common

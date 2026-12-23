@@ -1,0 +1,16 @@
+Welcome to Meridian OS 1.0
+
+Meridian OS is a desktop that sits between macOS and Windows, on a Linux base
+(Ubuntu 24.04 LTS).
+
+Getting started
+- Meridian Mixer, in the dock, moves the desktop between Mac and Windows layouts
+- Drag a window to a screen edge or corner to snap it
+- The Windows/Command key opens the Start menu
+- That key and W shows every open window
+- Alt+Space searches apps and files, and works out sums like 18*7
+- Discover installs more apps
+
+This is a live system. It runs from the USB stick, and files you save here
+are lost when you shut down. To keep Meridian OS, open "Install Meridian OS" on
+the desktop. Back up the computer first: installing can erase its disk.

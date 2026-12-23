@@ -1,0 +1,16 @@
+#!/bin/bash
+# Runs inside the newly installed system: drop the live-only parts and build its boot files
+export DEBIAN_FRONTEND=noninteractive
+rm -f /etc/casper.conf /etc/sudoers.d/casper /etc/skel/Desktop/*.desktop
+rm -f /home/*/Desktop/meridian-install.desktop /usr/share/applications/meridian-install.desktop
+sed -i '/^This is a live system/,$d' /etc/skel/Desktop/*.txt /home/*/Desktop/*.txt 2>/dev/null
+dpkg --purge casper calamares || echo "live packages could not be removed"
+rm -rf /etc/calamares
+# the live session never locks itself; an installed one should
+sed -i '/^\[Daemon\]/,$d' /etc/xdg/kscreenlockerrc
+kernel=$(basename "$(ls /boot/vmlinuz-* | sort -V | tail -1)"); kernel=${kernel#vmlinuz-}
+rm -f /boot/initrd.img*
+update-initramfs -c -k "$kernel" || exit 1
+ln -sf "initrd.img-$kernel" /boot/initrd.img
+rm -f /usr/libexec/meridian-finish-install
+exit 0

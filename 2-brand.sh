@@ -1,0 +1,49 @@
+#!/bin/bash
+# Stage 2: put the Meridian look and settings on top of the base
+set -euo pipefail
+cd "$(dirname "$0")"; WORK=${WORK:-/var/tmp/meridian}; R=$WORK/root
+trap 'umount -l "$R/dev/pts" "$R/dev" "$R/proc" "$R/sys" 2>/dev/null || true' EXIT
+mount --bind /dev "$R/dev"; mount --bind /dev/pts "$R/dev/pts"; mount -t proc proc "$R/proc"; mount -t sysfs sys "$R/sys"
+cr() { chroot "$R" env -i HOME=/root PATH=/usr/sbin:/usr/bin:/sbin:/bin LC_ALL=C DEBIAN_FRONTEND=noninteractive "$@"; }
+cp -r --no-preserve=ownership files/. "$R/"
+for m in light dark; do
+  L=$R/usr/share/plasma/look-and-feel/org.meridian.$m/contents
+  { echo 'var mix = 1;'; cat files/usr/share/meridian/layout.js; } > "$L/layouts/org.kde.plasma.desktop-layout.js"
+  mkdir -p "$L/splash/images"; cp files/usr/share/plymouth/themes/meridian/logo.svg "$L/splash/images/"
+done
+{ cat files/usr/share/color-schemes/MeridianLight.colors | sed '/^\[General\]/,/^$/d; /^\[KDE\]/,$d'
+  printf '\n[General]\nColorScheme=MeridianLight\nfont=Inter,10,-1,5,50,0,0,0,0,0\nmenuFont=Inter,10,-1,5,50,0,0,0,0,0\ntoolBarFont=Inter,10,-1,5,50,0,0,0,0,0\nsmallestReadableFont=Inter,9,-1,5,50,0,0,0,0,0\nfixed=JetBrains Mono,10,-1,5,50,0,0,0,0,0\nBrowserApplication=org.kde.falkon.desktop\n\n[WM]\nactiveFont=Inter,10,-1,5,57,0,0,0,0,0\n\n[Icons]\nTheme=Meridian\n\n[KDE]\nLookAndFeelPackage=org.meridian.light\nSingleClick=false\nwidgetStyle=Breeze\n'
+} > "$R/etc/xdg/kdeglobals"
+# dark icon set shares the light set's app icons
+for d in apps places; do ln -sfn "../Meridian/$d" "$R/usr/share/icons/MeridianDark/$d"; done
+printf 'DISTRIB_ID=Meridian\nDISTRIB_RELEASE=1.0\nDISTRIB_CODENAME=noble\nDISTRIB_DESCRIPTION="Meridian OS 1.0"\n' > "$R/etc/lsb-release"
+chmod -x "$R"/etc/update-motd.d/* 2>/dev/null || true
+rm -f "$R/usr/share/applications/calamares.desktop"
+# identity (diverted, so base-files updates do not undo it)
+cr dpkg-divert --quiet --local --no-rename --divert /usr/lib/os-release.ubuntu --add /usr/lib/os-release
+cat > "$R/usr/lib/os-release" <<'O'
+PRETTY_NAME="Meridian OS 1.0"
+NAME="Meridian OS"
+VERSION_ID="1.0"
+VERSION="1.0"
+VERSION_CODENAME=noble
+ID=meridian
+ID_LIKE="ubuntu debian"
+UBUNTU_CODENAME=noble
+LOGO=meridian-logo
+O
+printf 'Meridian OS 1.0 \\n \\l\n\n' > "$R/etc/issue"
+echo meridian > "$R/etc/hostname"; printf '127.0.0.1 localhost\n127.0.1.1 meridian\n' > "$R/etc/hosts"
+mkdir -p "$R/etc/netplan"; printf 'network:\n  version: 2\n  renderer: NetworkManager\n' > "$R/etc/netplan/01-network-manager.yaml"; chmod 600 "$R/etc/netplan/01-network-manager.yaml"
+cr locale-gen en_US.UTF-8 >/dev/null; cr update-locale LANG=en_US.UTF-8
+cr update-alternatives --install /usr/share/plymouth/themes/default.plymouth default.plymouth /usr/share/plymouth/themes/meridian/meridian.plymouth 200 >/dev/null
+cr update-alternatives --set default.plymouth /usr/share/plymouth/themes/meridian/meridian.plymouth
+cr systemctl enable sddm NetworkManager bluetooth >/dev/null 2>&1; cr systemctl set-default graphical.target
+cr systemctl disable systemd-networkd-wait-online NetworkManager-wait-online >/dev/null 2>&1 || true
+cr fc-cache -f; cr update-initramfs -u -k all
+# leave no trace of the build machine
+rm -f "$R/usr/sbin/policy-rc.d" "$R"/var/log/*.log "$R"/var/log/apt/* "$R/root/.bash_history"
+rm -rf "$R"/var/lib/apt/lists/* "$R"/tmp/* "$R"/var/tmp/* "$R"/var/cache/apt/*.bin
+: > "$R/etc/machine-id"; rm -f "$R/var/lib/dbus/machine-id"; ln -sf /etc/machine-id "$R/var/lib/dbus/machine-id"
+ln -sf ../run/systemd/resolve/stub-resolv.conf "$R/etc/resolv.conf"
+echo STAGE2-OK

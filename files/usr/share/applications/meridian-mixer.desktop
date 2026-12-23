@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Meridian Mixer
+Comment=Slide the desktop between Mac and Windows
+Exec=meridian-mixer
+Icon=meridian-mixer
+Categories=Qt;Settings;DesktopSettings;
+Keywords=layout;mac;windows;wallpaper;dark;theme;

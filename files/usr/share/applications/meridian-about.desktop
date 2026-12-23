@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=About Meridian OS
+Comment=Version and computer details
+Exec=meridian-about
+Icon=meridian-logo
+Categories=Qt;System;
+Keywords=version;system;info;

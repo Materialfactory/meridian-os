@@ -1,0 +1,12 @@
+{
+ "KPlugin": {
+  "Authors": [
+   {
+    "Name": "Meridian OS"
+   }
+  ],
+  "Id": "MeridianRidge",
+  "Name": "Meridian Ridge",
+  "License": "CC-BY-SA-4.0"
+ }
+}

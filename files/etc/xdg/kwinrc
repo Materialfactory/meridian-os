@@ -1,0 +1,10 @@
+[org.kde.kdecoration2]
+library=org.kde.kwin.aurorae
+theme=__aurorae__svg__MeridianLight
+ButtonsOnLeft=
+ButtonsOnRight=IAX
+BorderSize=Normal
+BorderSizeAuto=false
+
+[Effect-overview]
+BorderActivate=7

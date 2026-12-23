@@ -1,0 +1,136 @@
+#!/usr/bin/python3
+"""Meridian Mixer: slide the desktop between Mac and Windows habits."""
+import argparse, subprocess, sys
+from PyQt5.QtCore import QSettings, QSize, Qt
+from PyQt5.QtDBus import QDBusConnection, QDBusInterface, QDBusMessage
+from PyQt5.QtGui import QIcon, QPixmap
+from PyQt5.QtWidgets import (QApplication, QButtonGroup, QGridLayout, QHBoxLayout, QLabel,
+                             QSlider, QToolButton, QVBoxLayout, QWidget, QPushButton)
+
+LAYOUT = '/usr/share/meridian/layout.js'
+BUTTONS = {0: ('XIA', ''), 1: ('', 'IAX'), 2: ('', 'IAX')}
+WALLS = ['Horizon', 'Ridge', 'Slate']
+NAMES = ['Mac side', 'Even blend', 'Windows side']
+
+
+def run(*cmd):
+    subprocess.run(cmd, check=False, stdout=subprocess.DEVNULL)
+
+
+def set_mix(n):
+    with open(LAYOUT) as f:
+        js = 'var mix = %d;\n%s' % (n, f.read())
+    bus = QDBusConnection.sessionBus()
+    reply = QDBusInterface('org.kde.plasmashell', '/PlasmaShell', 'org.kde.PlasmaShell', bus).call('evaluateScript', js)
+    if reply.type() == QDBusMessage.ErrorMessage:
+        print('meridian-mixer:', reply.errorMessage(), file=sys.stderr)
+        return False
+    for key, val in zip(('ButtonsOnLeft', 'ButtonsOnRight'), BUTTONS[n]):
+        run('kwriteconfig5', '--file', 'kwinrc', '--group', 'org.kde.kdecoration2', '--key', key, val)
+    bus.send(QDBusMessage.createSignal('/KWin', 'org.kde.KWin', 'reloadConfig'))
+    return True
+
+
+def set_wall(name):
+    run('plasma-apply-wallpaperimage', '/usr/share/wallpapers/Meridian' + name)
+
+
+def set_mode(mode, wall):
+    run('plasma-apply-lookandfeel', '-a', 'org.meridian.' + mode)
+    set_wall(wall)
+
+
+class Mixer(QWidget):
+    def __init__(self, st):
+        super().__init__()
+        self.st = st
+        self.setWindowTitle('Meridian Mixer')
+        v = QVBoxLayout(self)
+        v.setContentsMargins(28, 22, 28, 26)
+        v.setSpacing(10)
+        self.head(v, 'Mac or Windows?')
+        self.slider = QSlider(Qt.Horizontal, minimum=0, maximum=2, pageStep=1, tickInterval=1, tickPosition=QSlider.TicksBelow)
+        self.slider.setAccessibleName('Layout blend')
+        self.slider.setValue(st.value('mix', 1, int))
+        self.slider.valueChanged.connect(self.mix)
+        v.addWidget(self.slider)
+        g = QGridLayout()
+        for i, (n, a) in enumerate(zip(NAMES, (Qt.AlignLeft, Qt.AlignHCenter, Qt.AlignRight))):
+            g.addWidget(QLabel(n), 0, i, a)
+            g.setColumnStretch(i, 1)
+        v.addLayout(g)
+        self.head(v, 'Appearance')
+        h = QHBoxLayout()
+        self.modes = QButtonGroup(self)
+        for m in ('light', 'dark'):
+            b = QPushButton(m.capitalize(), checkable=True, checked=st.value('mode', 'light') == m)
+            b.setMinimumHeight(38)
+            b.clicked.connect(lambda _, m=m: self.mode(m))
+            self.modes.addButton(b)
+            h.addWidget(b)
+        v.addLayout(h)
+        self.head(v, 'Wallpaper')
+        h = QHBoxLayout()
+        self.walls = QButtonGroup(self)
+        for w in WALLS:
+            b = QToolButton(text=w, checkable=True, checked=st.value('wall', 'Horizon') == w, toolButtonStyle=Qt.ToolButtonTextUnderIcon)
+            b.setIcon(QIcon(QPixmap('/usr/share/wallpapers/Meridian%s/contents/screenshot.png' % w)))
+            b.setIconSize(QSize(150, 96))
+            b.clicked.connect(lambda _, w=w: self.wall(w))
+            self.walls.addButton(b)
+            h.addWidget(b)
+        v.addLayout(h)
+
+    def head(self, v, t):
+        lab = QLabel(t)
+        f = lab.font()
+        f.setPointSizeF(f.pointSizeF() * 1.25)
+        f.setWeight(63)
+        lab.setFont(f)
+        if v.count():
+            v.addSpacing(12)
+        v.addWidget(lab)
+
+    def mix(self, n):
+        if set_mix(n):
+            self.st.setValue('mix', n)
+
+    def mode(self, m):
+        self.st.setValue('mode', m)
+        set_mode(m, self.st.value('wall', 'Horizon'))
+
+    def wall(self, w):
+        self.st.setValue('wall', w)
+        set_wall(w)
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--mix', type=int, choices=(0, 1, 2), help='0 Mac side, 1 even blend, 2 Windows side')
+    p.add_argument('--mode', choices=('light', 'dark'))
+    p.add_argument('--wall', choices=WALLS)
+    a = p.parse_args()
+    app = QApplication(sys.argv[:1])
+    app.setApplicationDisplayName('')
+    app.setDesktopFileName('meridian-mixer')
+    app.setWindowIcon(QIcon.fromTheme('meridian-mixer'))
+    st = QSettings('meridian', 'mixer')
+    if a.mix is None and not a.mode and not a.wall:
+        w = Mixer(st)
+        w.show()
+        return app.exec_()
+    ok = True
+    if a.wall:
+        st.setValue('wall', a.wall)
+        set_wall(a.wall)
+    if a.mode:
+        st.setValue('mode', a.mode)
+        set_mode(a.mode, st.value('wall', 'Horizon'))
+    if a.mix is not None:
+        ok = set_mix(a.mix)
+        if ok:
+            st.setValue('mix', a.mix)
+    return 0 if ok else 1
+
+
+sys.exit(main())
