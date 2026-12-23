@@ -12,6 +12,10 @@ It needs a 64-bit Intel or AMD PC. Macs with Apple chips cannot start it. For a 
 
 ## Build it
 
+On GitHub: open **Actions**, choose **Build and publish the ISO**, and press **Run workflow**. The ISO then appears under **Releases**.
+
+On your own Ubuntu 24.04 computer:
+
     sudo ./build.sh
 
 | Path | What it holds |
