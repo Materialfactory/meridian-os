@@ -23,10 +23,10 @@ jobs:
 
       - name: Check the ISO
         run: |
-          sha256sum -c meridian-os-1.0-amd64.iso.sha256
+          sha256sum -c meridian-os-1.1-amd64.iso.sha256
           # GitHub release files must be under 2 GiB
-          test "$(stat -c %s meridian-os-1.0-amd64.iso)" -lt 2147483648
-          xorriso -indev meridian-os-1.0-amd64.iso -report_el_torito plain
+          test "$(stat -c %s meridian-os-1.1-amd64.iso)" -lt 2147483648
+          xorriso -indev meridian-os-1.1-amd64.iso -report_el_torito plain
 
       - name: Publish the release
         env:
@@ -35,8 +35,18 @@ jobs:
           cat > notes.md <<'NOTES'
           Write the ISO to a USB stick with balenaEtcher, or Rufus in "DD image" mode, then start the computer from the stick. It needs a 64-bit Intel or AMD PC.
 
+          **New in 1.1**
+          - Fixes a black screen in virtual machines that imitate a newer processor, such as UTM set to Icelake.
+          - The live system no longer rereads the whole USB stick each time it starts. The start menu has a separate entry for checking the stick.
+          - When memory runs low, compressed memory is used first, and the biggest program is closed before the desktop freezes.
+          - Computers without working 3D graphics get a lighter desktop with fewer effects.
+          - Ubuntu security updates install by themselves on an installed system.
+          - The live system no longer goes to sleep, which could have interrupted an installation.
+
+          An installed 1.0 does not turn into 1.1 by itself.
+
           Built automatically from this repository. It has not been tested on real computers. The installer can erase a whole disk, so back up your files first.
           NOTES
-          gh release view v1.0 >/dev/null 2>&1 ||
-            gh release create v1.0 --target "$GITHUB_SHA" --title "Meridian OS 1.0" --notes-file notes.md
-          gh release upload v1.0 --clobber meridian-os-1.0-amd64.iso meridian-os-1.0-amd64.iso.sha256
+          gh release view v1.1 >/dev/null 2>&1 ||
+            gh release create v1.1 --target "$GITHUB_SHA" --title "Meridian OS 1.1" --notes-file notes.md
+          gh release upload v1.1 --clobber meridian-os-1.1-amd64.iso meridian-os-1.1-amd64.iso.sha256

@@ -1,4 +1,4 @@
-Welcome to Meridian OS 1.0
+Welcome to Meridian OS 1.1
 
 Meridian OS is a desktop that sits between macOS and Windows, on a Linux base
 (Ubuntu 24.04 LTS).

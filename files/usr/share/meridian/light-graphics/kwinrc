@@ -1,0 +1,4 @@
+[Plugins]
+blurEnabled=false
+contrastEnabled=false
+kwin4_effect_translucencyEnabled=false

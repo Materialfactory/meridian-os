@@ -1,0 +1,13 @@
+# Sourced at login, before the loading screen. Computers without working 3D graphics get a lighter desktop;
+# settings the user picks still win. The caller uses "set -e", so nothing here may fail.
+if [ -s /run/meridian/graphics.env ]; then set -a; . /run/meridian/graphics.env; set +a; fi
+meridian_light=1
+for d in /sys/class/drm/card*/device/driver; do
+  case "$(basename "$(readlink -f "$d" || true)")" in i915|xe|amdgpu|radeon|nouveau|nvidia*) meridian_light=0;; esac
+done
+if [ $meridian_light = 1 ]; then
+  if timeout 10 glxinfo -B 2>/dev/null | grep -qiE 'llvmpipe|softpipe|swrast'; then
+    XDG_CONFIG_DIRS="/usr/share/meridian/light-graphics:${XDG_CONFIG_DIRS:-/etc/xdg}"; export XDG_CONFIG_DIRS
+  fi
+fi
+unset meridian_light d

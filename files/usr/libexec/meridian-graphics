@@ -1,0 +1,11 @@
+#!/bin/sh
+# Emulated processors (QEMU or UTM without a hypervisor) mishandle AVX, which crashes software drawing (Mesa) and the toolkit (Qt).
+mkdir -p /run/meridian; : > /run/meridian/graphics.env
+if [ "$(systemd-detect-virt)" = qemu ]; then
+  cat > /run/meridian/graphics.env <<'V'
+LP_NATIVE_VECTOR_WIDTH=128
+GALLIUM_OVERRIDE_CPU_CAPS=sse4.1
+QT_NO_CPU_FEATURE="avx avx2 avx512f avx512dq avx512cd avx512bw avx512vl"
+V
+fi
+exit 0

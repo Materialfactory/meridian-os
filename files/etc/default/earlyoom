@@ -1,0 +1,2 @@
+# close the biggest program before the whole desktop freezes; never the desktop itself
+EARLYOOM_ARGS="-m 4 -s 10 -r 3600 --avoid '(^|/)(init|systemd.*|Xorg|sddm.*|kwin_x11|plasmashell|ksmserver|kded5|dbus-daemon|calamares|unsquashfs|dpkg|apt.*)$'"

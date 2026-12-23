@@ -1,0 +1,11 @@
+[Unit]
+Description=Choose safe drawing settings for this computer
+Before=display-manager.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/libexec/meridian-graphics
+
+[Install]
+WantedBy=graphical.target

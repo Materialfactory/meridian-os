@@ -16,30 +16,33 @@ done
 } > "$R/etc/xdg/kdeglobals"
 # dark icon set shares the light set's app icons
 for d in apps places; do ln -sfn "../Meridian/$d" "$R/usr/share/icons/MeridianDark/$d"; done
-printf 'DISTRIB_ID=Meridian\nDISTRIB_RELEASE=1.0\nDISTRIB_CODENAME=noble\nDISTRIB_DESCRIPTION="Meridian OS 1.0"\n' > "$R/etc/lsb-release"
+printf 'DISTRIB_ID=Meridian\nDISTRIB_RELEASE=1.1\nDISTRIB_CODENAME=noble\nDISTRIB_DESCRIPTION="Meridian OS 1.1"\n' > "$R/etc/lsb-release"
 chmod -x "$R"/etc/update-motd.d/* 2>/dev/null || true
 rm -f "$R/usr/share/applications/calamares.desktop"
+# the password screen needs the safe drawing settings too
+grep -q meridian "$R/etc/pam.d/sddm-greeter" || echo 'session optional        pam_env.so envfile=/run/meridian/graphics.env' >> "$R/etc/pam.d/sddm-greeter"
 # identity (diverted, so base-files updates do not undo it)
 cr dpkg-divert --quiet --local --no-rename --divert /usr/lib/os-release.ubuntu --add /usr/lib/os-release
 cat > "$R/usr/lib/os-release" <<'O'
-PRETTY_NAME="Meridian OS 1.0"
+PRETTY_NAME="Meridian OS 1.1"
 NAME="Meridian OS"
-VERSION_ID="1.0"
-VERSION="1.0"
+VERSION_ID="1.1"
+VERSION="1.1"
 VERSION_CODENAME=noble
 ID=meridian
 ID_LIKE="ubuntu debian"
 UBUNTU_CODENAME=noble
 LOGO=meridian-logo
 O
-printf 'Meridian OS 1.0 \\n \\l\n\n' > "$R/etc/issue"
+printf 'Meridian OS 1.1 \\n \\l\n\n' > "$R/etc/issue"
 echo meridian > "$R/etc/hostname"; printf '127.0.0.1 localhost\n127.0.1.1 meridian\n' > "$R/etc/hosts"
 mkdir -p "$R/etc/netplan"; printf 'network:\n  version: 2\n  renderer: NetworkManager\n' > "$R/etc/netplan/01-network-manager.yaml"; chmod 600 "$R/etc/netplan/01-network-manager.yaml"
 cr locale-gen en_US.UTF-8 >/dev/null; cr update-locale LANG=en_US.UTF-8
 cr update-alternatives --install /usr/share/plymouth/themes/default.plymouth default.plymouth /usr/share/plymouth/themes/meridian/meridian.plymouth 200 >/dev/null
 cr update-alternatives --set default.plymouth /usr/share/plymouth/themes/meridian/meridian.plymouth
 cr systemctl enable sddm NetworkManager bluetooth >/dev/null 2>&1; cr systemctl set-default graphical.target
-cr systemctl disable systemd-networkd-wait-online NetworkManager-wait-online >/dev/null 2>&1 || true
+cr systemctl enable meridian-graphics thermald earlyoom unattended-upgrades >/dev/null 2>&1
+cr systemctl disable systemd-networkd-wait-online NetworkManager-wait-online networkd-dispatcher motd-news.timer >/dev/null 2>&1 || true
 cr fc-cache -f; cr update-initramfs -u -k all
 # leave no trace of the build machine
 rm -f "$R/usr/sbin/policy-rc.d" "$R"/var/log/*.log "$R"/var/log/apt/* "$R/root/.bash_history"
