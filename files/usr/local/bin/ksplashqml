@@ -1,0 +1,4 @@
+#!/bin/sh
+# The desktop's loading screen. Without working 3D graphics, redraw only the moving dots and not the whole screen each time.
+case ":$XDG_CONFIG_DIRS:" in *:/usr/share/meridian/light-graphics:*) export QT_QUICK_BACKEND=software;; esac
+exec /usr/bin/ksplashqml "$@"

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Boot the ISO in a virtual machine: test-boot.sh bios|uefi|secure  (window opens if a display is available)
 set -euo pipefail
-cd "$(dirname "$0")"; ISO=${ISO:-$PWD/meridian-os-1.1-amd64.iso}; W=$(mktemp -d); O=/usr/share/OVMF; A=()
+cd "$(dirname "$0")"; ISO=${ISO:-$PWD/meridian-os-1.2-amd64.iso}; W=$(mktemp -d); O=/usr/share/OVMF; A=()
 [ -w /dev/kvm ] && A+=(-enable-kvm -cpu host) || A+=(-accel tcg,thread=multi -cpu "${CPU:-Nehalem}")
 case ${1:-bios} in
   uefi) cp $O/OVMF_VARS_4M.fd "$W/v"; A+=(-machine q35 -drive "if=pflash,format=raw,readonly=on,file=$O/OVMF_CODE_4M.fd" -drive "if=pflash,format=raw,file=$W/v");;

@@ -3,8 +3,7 @@ const fs=require('fs'),path=require('path'),{chromium}=require('playwright');
 const F=path.join(__dirname,'..','files');
 const w=(p,d)=>{fs.mkdirSync(path.dirname(path.join(F,p)),{recursive:true});fs.writeFileSync(path.join(F,p),d)};
 const svg=(b,s=48)=>`<svg xmlns="http://www.w3.org/2000/svg" width="${s}" height="${s}" viewBox="0 0 48 48">${b}</svg>`;
-// logo: a disc split by its meridian
-const mark=(a,b)=>`<path d="M22 7.100A17 17 0 0 0 22 40.900z" fill="${a}"/><path d="M26 7.100A17 17 0 0 1 26 40.900z" fill="${b}"/><path d="M24 3v42" stroke="${a}" stroke-width="1.600" stroke-linecap="round"/>`;
+const {mark,COLORS}=require('./logo');
 const tile=(c1,c2,g)=>svg(`<defs><linearGradient id="a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient></defs><rect x="3" y="3" width="42" height="42" rx="10" fill="url(#a)"/><rect x="3.500" y="3.500" width="41" height="41" rx="9.500" fill="none" stroke="#fff" stroke-opacity=".14"/>${g}`);
 const L='stroke="#fff" stroke-width="2.800" stroke-linecap="round" stroke-linejoin="round" fill="none"';
 const apps={
@@ -20,13 +19,13 @@ const apps={
  'meridian-mixer':tile('#24606e','#153f4b',`<path d="M12 24h24" ${L}/><circle cx="24" cy="24" r="5.500" fill="#fff"/><path d="M12 18v12M36 18v12" ${L}/>`),
  'spectacle,org.kde.spectacle':tile('#5b6574','#363d48',`<path d="M12 19v-6h6M30 13h6v6M36 29v6h-6M18 35h-6v-6" ${L}/><circle cx="24" cy="24" r="4.500" fill="#fff"/>`),
  'system-installer,meridian-install':tile('#2f73d9','#1a4aa0',`<rect x="12" y="27" width="24" height="9" rx="2.500" fill="#fff"/><circle cx="31.500" cy="31.500" r="1.700" fill="#1a4aa0"/><path d="M24 11v11M19.500 18l4.500 4.500 4.500-4.500" ${L}/>`),
- 'meridian-logo':svg(mark('#2f73d9','#7fb0f3')),'meridian-start':svg(mark('#2f73d9','#7fb0f3'))};
+ 'meridian-logo':svg(mark()),'meridian-start':svg(mark())};
 for(const k in apps)for(const n of k.split(','))w(`usr/share/icons/Meridian/apps/scalable/${n}.svg`,apps[k]);
 const G={'':'','-documents':'<path d="M19 25h10M19 29.500h10" stroke="#fff" stroke-width="2.200" stroke-linecap="round"/>','-download':'<path d="M24 22.500v8M20.500 27.500l3.500 3.500 3.500-3.500" stroke="#fff" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" fill="none"/>','-pictures':'<path d="M18 32l5-6 3 3.500 2-2 3.500 4.500z" fill="#fff"/><circle cx="29" cy="24" r="1.800" fill="#fff"/>','-music':'<path d="M22 31v-8l6-1.500V29" stroke="#fff" stroke-width="2" fill="none"/><circle cx="20.500" cy="31" r="2" fill="#fff"/><circle cx="26.500" cy="29.500" r="2" fill="#fff"/>','-videos':'<path d="M21 22.500v9l7.500-4.500z" fill="#fff"/>'};
 const folder=g=>svg(`<path d="M5 13a3.500 3.500 0 0 1 3.500-3.500h10L23 14h16.500A3.500 3.500 0 0 1 43 17.500V24H5z" fill="#1f5cb8"/><path d="M5 18.500h38V36a3.500 3.500 0 0 1-3.500 3.500h-31A3.500 3.500 0 0 1 5 36z" fill="#4a90ea"/><path d="M5 18.500h38v1H5z" fill="#8bbaf5"/>${g}`);
 const names={'':['folder','inode-directory','folder-open','user-home','user-desktop','folder-publicshare','folder-templates'],'-documents':['folder-documents'],'-download':['folder-download','folder-downloads'],'-pictures':['folder-pictures','folder-images'],'-music':['folder-music'],'-videos':['folder-videos','folder-video']};
 for(const k in names)for(const n of names[k])w(`usr/share/icons/Meridian/places/scalable/${n}.svg`,folder(G[k]));
-w('usr/share/plymouth/themes/meridian/logo.svg',svg(mark('#ffffff','#7fb0f3')));
+w('usr/share/plymouth/themes/meridian/logo.svg',svg(mark()));
 // wallpapers: name -> [light, dark]
 const R=(s)=>()=>{s=(s*16807)%2147483647;return s/2147483647};
 const lg=(id,a,b,x2=0,y2=1)=>`<linearGradient id="${id}" x1="0" y1="0" x2="${x2}" y2="${y2}"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`;
@@ -40,6 +39,12 @@ const slate=d=>{const c=d?[['#1a1d23','#2b3039'],['#20242b','#363d48'],['#171a1f
  return `<defs>${c.map((x,i)=>lg('f'+i,x[1],x[0],.6,1)).join('')}<filter id="h" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="-10" dy="-6" stdDeviation="22" flood-color="#000" flood-opacity="${d?.6:.2}"/></filter></defs><rect width="1600" height="1000" fill="url(#f0)"/>
  ${[[520,0,1],[800,1,2],[1060,2,3],[1300,3,4]].map(([x,,k])=>`<path d="M${x+260} -60C${x-90} 260 ${x+210} 640 ${x-280} 1060H1700V-60z" fill="url(#f${k})" filter="url(#h)"/>`).join('')}`};
 (async()=>{const b=await chromium.launch();const p=await b.newPage({viewport:{width:2560,height:1600}});
+ // logo pictures, the name and the three dots of the boot screen
+ const shot=async(f,W,H,body)=>{await p.setViewportSize({width:W,height:H});await p.setContent(`<style>@font-face{font-family:Inter;src:local('Inter')}body{margin:0;overflow:hidden;background:transparent}</style>${body}`);await p.evaluate(()=>document.fonts.ready);w(f,await p.screenshot({omitBackground:true}))};
+ const B='usr/share/plymouth/themes/meridian/',full=n=>svg(mark()).replace(/width="48" height="48"/,`width="${n}" height="${n}" style="display:block"`);
+ await shot(B+'logo.png',640,640,full(640));await shot('etc/calamares/branding/meridian/logo.png',160,160,full(160));
+ await shot(B+'name.png',560,110,'<div style="font:600 84px/110px Inter;letter-spacing:-1.5px;color:#fff;text-align:center">Meridian OS</div>');
+ for(const i of [0,1,2])await shot(B+`dot${i}.png`,64,64,`<div style="width:64px;height:64px;border-radius:50%;background:${COLORS[i]}"></div>`);
  for(const [N,f] of [['Horizon',horizon],['Ridge',ridge],['Slate',slate]])for(const d of [0,1]){
   await p.setViewportSize({width:2560,height:1600});await p.setContent(`<body style="margin:0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" style="display:block;width:100vw;height:100vh">${f(d)}</svg>`);
   const o=`usr/share/wallpapers/Meridian${N}/`;w(o+`contents/images${d?'_dark':''}/2560x1600.png`,await p.screenshot());

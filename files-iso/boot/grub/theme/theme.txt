@@ -1,5 +1,6 @@
 desktop-image: "/boot/grub/bg.png"
 title-text: ""
-+ label { left = 8% top = 12% text = "Meridian OS" color = "#ffffff" }
-+ boot_menu { left = 8% top = 18% width = 44% height = 30% item_color = "#c3d2e6" selected_item_color = "#ffffff" item_height = 34 item_padding = 6 item_spacing = 6 selected_item_pixmap_style = "sel_*.png" scrollbar = false }
++ image { left = 8% top = 6% file = "logo.png" }
++ label { left = 8% top = 19% text = "Meridian OS" color = "#ffffff" }
++ boot_menu { left = 8% top = 24% width = 44% height = 30% item_color = "#c3d2e6" selected_item_color = "#ffffff" item_height = 34 item_padding = 6 item_spacing = 6 selected_item_pixmap_style = "sel_*.png" scrollbar = false }
 + label { left = 8% top = 92% width = 84% id = "__timeout__" text = "Starting in %d seconds. Arrow keys choose, Enter starts." color = "#ffffff" }

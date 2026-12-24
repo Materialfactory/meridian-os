@@ -1,14 +1,15 @@
 #!/bin/bash
 # Stage 3: compress the system and write a hybrid ISO (BIOS + UEFI, Secure Boot capable)
 set -euo pipefail
-cd "$(dirname "$0")"; WORK=${WORK:-/var/tmp/meridian}; R=$WORK/root; T=$WORK/iso; OUT=${OUT:-$PWD/meridian-os-1.1-amd64.iso}
+cd "$(dirname "$0")"; WORK=${WORK:-/var/tmp/meridian}; R=$WORK/root; T=$WORK/iso; OUT=${OUT:-$PWD/meridian-os-1.2-amd64.iso}
 rm -rf "$T"; mkdir -p "$T"/{casper,.disk,boot/grub/fonts,boot/grub/i386-pc,EFI/boot}
 cp "$(ls "$R"/boot/vmlinuz-* | sort -V | tail -1)" "$T/casper/vmlinuz"; cp "$(ls "$R"/boot/initrd.img-* | sort -V | tail -1)" "$T/casper/initrd"
 chroot "$R" dpkg-query -W --showformat='${Package} ${Version}\n' > "$T/casper/filesystem.manifest"
 du -sx --block-size=1 "$R" | cut -f1 > "$T/casper/filesystem.size"
 mksquashfs "$R" "$T/casper/filesystem.squashfs" -noappend -quiet -no-progress -comp zstd -Xcompression-level "${ZSTD:-19}" -b 1M -wildcards -e 'boot/vmlinuz*' 'boot/initrd*' 'proc/*' 'sys/*' 'dev/*' 'run/*'
-echo "Meridian OS 1.1 - Release amd64" > "$T/.disk/info"
+echo "Meridian OS 1.2 - Release amd64" > "$T/.disk/info"
 cp -r files-iso/. "$T/"
+convert files/usr/share/plymouth/themes/meridian/logo.png -trim +repage -resize 150x "$T/boot/grub/theme/logo.png"
 cp /usr/share/grub/unicode.pf2 "$T/boot/grub/fonts/"
 convert files/usr/share/wallpapers/MeridianHorizon/contents/images_dark/2560x1600.png -resize 1280x800^ -gravity south -extent 1280x800 -define png:color-type=2 -depth 8 -interlace none "$T/boot/grub/bg.png"
 cat > "$T/boot/grub/grub.cfg" <<'G'
@@ -49,7 +50,7 @@ cp -L "$SHIM" "$T/EFI/boot/bootx64.efi"; cp "$R/usr/lib/shim/mmx64.efi" "$T/EFI/
 rm -f "$WORK/efi.img"; truncate -s 8M "$WORK/efi.img"; mkfs.vfat -n MERIDIANEFI "$WORK/efi.img" >/dev/null
 mmd -i "$WORK/efi.img" ::EFI ::EFI/BOOT; mcopy -i "$WORK/efi.img" "$T"/EFI/boot/* ::EFI/BOOT/
 (cd "$T"; find . -type f ! -name md5sum.txt ! -name eltorito.img -print0 | xargs -0 md5sum > md5sum.txt)
-xorriso -as mkisofs -quiet -r -V MERIDIAN_1_1 -J -joliet-long -iso-level 3 \
+xorriso -as mkisofs -quiet -r -V MERIDIAN_1_2 -J -joliet-long -iso-level 3 \
   --grub2-mbr "$G/i386-pc/boot_hybrid.img" --protective-msdos-label -partition_cyl_align off -partition_offset 16 --mbr-force-bootable \
   -append_partition 2 28732ac11ff8d211ba4b00a0c93ec93b "$WORK/efi.img" -appended_part_as_gpt \
   -c /boot.catalog -b /boot/grub/i386-pc/eltorito.img -no-emul-boot -boot-load-size 4 -boot-info-table --grub2-boot-info \

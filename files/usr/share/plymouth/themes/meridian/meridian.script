@@ -1,11 +1,56 @@
+// Logo, name and three dots. Splash.qml of the desktop theme continues with the same places and motion.
 Window.SetBackgroundTopColor(0.043, 0.059, 0.086);
 Window.SetBackgroundBottomColor(0.043, 0.059, 0.086);
-logo.image = Image("logo.png");
-logo.sprite = Sprite(logo.image);
-logo.sprite.SetX(Window.GetX() + Window.GetWidth() / 2 - logo.image.GetWidth() / 2);
-logo.sprite.SetY(Window.GetY() + Window.GetHeight() / 2 - logo.image.GetHeight() / 2);
+W = Window.GetWidth(); H = Window.GetHeight(); X = Window.GetX(); Y = Window.GetY();
+u = H / 1080; if (u < 0.6) u = 0.6;
+cx = X + W / 2; mid = Y + H * 0.42;
+
+logo = Sprite(Image("logo.png").Scale(320 * u, 320 * u));
+logo.SetPosition(cx - 160 * u, mid - 160 * u, 1);
+name = Sprite(Image("name.png").Scale(280 * u, 55 * u));
+name.SetPosition(cx - 140 * u, mid + 135 * u, 1);
+
+// Each dot glides through the centre on its own line, largest at the ends. Sizes are drawn once, ahead of time.
+steps = 16;
+for (i = 0; i < 3; i++) {
+  source = Image("dot" + i + ".png");
+  for (k = 0; k <= steps; k++) { d = u * (3 + 16 * k / steps); if (d < 1) d = 1; size[i][k] = d; dot[i][k] = source.Scale(d, d); }
+  sprite[i] = Sprite();
+  angle = 1.5707963 - i * 2.0943951;
+  dx[i] = 28 * u * Math.Cos(angle); dy[i] = 28 * u * Math.Sin(angle);
+}
+cy = mid + 280 * u;
+dots = 1;
 t = 0;
-fun refresh() { t++; logo.sprite.SetOpacity(0.8 + 0.2 * Math.Cos(t / 18)); }
+fun refresh() {
+  t++;
+  for (i = 0; i < 3; i++) {
+    c = Math.Cos(6.2831853 * (t / 100 - i / 6));
+    a = c; if (a < 0) a = -a;
+    k = Math.Int(a * steps + 0.5);
+    sprite[i].SetImage(dot[i][k]);
+    sprite[i].SetPosition(cx + dx[i] * c - size[i][k] / 2, cy + dy[i] * c - size[i][k] / 2, 2);
+    sprite[i].SetOpacity(dots);
+  }
+}
 Plymouth.SetRefreshFunction(refresh);
-fun message(text) { msg = Sprite(Image.Text(text, 1, 1, 1)); msg.SetPosition(Window.GetX() + 40, Window.GetY() + Window.GetHeight() - 60, 10); }
+
+// Unlocking an encrypted disk
+prompt = Sprite(); entry = Sprite();
+fun password(text, count) {
+  global.dots = 0;
+  image = Image.Text(text, 1, 1, 1);
+  prompt.SetImage(image); prompt.SetPosition(cx - image.GetWidth() / 2, cy - 30 * u, 3);
+  stars = ""; for (n = 0; n < count; n++) stars += "* ";
+  if (count == 0) stars = " ";
+  image = Image.Text(stars, 0.21, 0.81, 0.96);
+  entry.SetImage(image); entry.SetPosition(cx - image.GetWidth() / 2, cy + 20 * u, 3);
+  prompt.SetOpacity(1); entry.SetOpacity(1);
+}
+fun normal() { global.dots = 1; prompt.SetOpacity(0); entry.SetOpacity(0); }
+Plymouth.SetDisplayPasswordFunction(password);
+Plymouth.SetDisplayNormalFunction(normal);
+
+note = Sprite();
+fun message(text) { note.SetImage(Image.Text(text, 1, 1, 1)); note.SetPosition(X + 40, Y + H - 60, 3); }
 Plymouth.SetMessageFunction(message);

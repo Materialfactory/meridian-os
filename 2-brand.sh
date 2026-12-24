@@ -9,14 +9,14 @@ cp -r --no-preserve=ownership files/. "$R/"
 for m in light dark; do
   L=$R/usr/share/plasma/look-and-feel/org.meridian.$m/contents
   { echo 'var mix = 1;'; cat files/usr/share/meridian/layout.js; } > "$L/layouts/org.kde.plasma.desktop-layout.js"
-  mkdir -p "$L/splash/images"; cp files/usr/share/plymouth/themes/meridian/logo.svg "$L/splash/images/"
+  mkdir -p "$L/splash/images"; cp files/usr/share/plymouth/themes/meridian/{logo.svg,name.png} "$L/splash/images/"
 done
 { cat files/usr/share/color-schemes/MeridianLight.colors | sed '/^\[General\]/,/^$/d; /^\[KDE\]/,$d'
   printf '\n[General]\nColorScheme=MeridianLight\nfont=Inter,10,-1,5,50,0,0,0,0,0\nmenuFont=Inter,10,-1,5,50,0,0,0,0,0\ntoolBarFont=Inter,10,-1,5,50,0,0,0,0,0\nsmallestReadableFont=Inter,9,-1,5,50,0,0,0,0,0\nfixed=JetBrains Mono,10,-1,5,50,0,0,0,0,0\nBrowserApplication=org.kde.falkon.desktop\n\n[WM]\nactiveFont=Inter,10,-1,5,57,0,0,0,0,0\n\n[Icons]\nTheme=Meridian\n\n[KDE]\nLookAndFeelPackage=org.meridian.light\nSingleClick=false\nwidgetStyle=Breeze\n'
 } > "$R/etc/xdg/kdeglobals"
 # dark icon set shares the light set's app icons
 for d in apps places; do ln -sfn "../Meridian/$d" "$R/usr/share/icons/MeridianDark/$d"; done
-printf 'DISTRIB_ID=Meridian\nDISTRIB_RELEASE=1.1\nDISTRIB_CODENAME=noble\nDISTRIB_DESCRIPTION="Meridian OS 1.1"\n' > "$R/etc/lsb-release"
+printf 'DISTRIB_ID=Meridian\nDISTRIB_RELEASE=1.2\nDISTRIB_CODENAME=noble\nDISTRIB_DESCRIPTION="Meridian OS 1.2"\n' > "$R/etc/lsb-release"
 chmod -x "$R"/etc/update-motd.d/* 2>/dev/null || true
 rm -f "$R/usr/share/applications/calamares.desktop"
 # the password screen needs the safe drawing settings too
@@ -24,17 +24,17 @@ grep -q meridian "$R/etc/pam.d/sddm-greeter" || echo 'session optional        pa
 # identity (diverted, so base-files updates do not undo it)
 cr dpkg-divert --quiet --local --no-rename --divert /usr/lib/os-release.ubuntu --add /usr/lib/os-release
 cat > "$R/usr/lib/os-release" <<'O'
-PRETTY_NAME="Meridian OS 1.1"
+PRETTY_NAME="Meridian OS 1.2"
 NAME="Meridian OS"
-VERSION_ID="1.1"
-VERSION="1.1"
+VERSION_ID="1.2"
+VERSION="1.2"
 VERSION_CODENAME=noble
 ID=meridian
 ID_LIKE="ubuntu debian"
 UBUNTU_CODENAME=noble
 LOGO=meridian-logo
 O
-printf 'Meridian OS 1.1 \\n \\l\n\n' > "$R/etc/issue"
+printf 'Meridian OS 1.2 \\n \\l\n\n' > "$R/etc/issue"
 echo meridian > "$R/etc/hostname"; printf '127.0.0.1 localhost\n127.0.1.1 meridian\n' > "$R/etc/hosts"
 mkdir -p "$R/etc/netplan"; printf 'network:\n  version: 2\n  renderer: NetworkManager\n' > "$R/etc/netplan/01-network-manager.yaml"; chmod 600 "$R/etc/netplan/01-network-manager.yaml"
 cr locale-gen en_US.UTF-8 >/dev/null; cr update-locale LANG=en_US.UTF-8
