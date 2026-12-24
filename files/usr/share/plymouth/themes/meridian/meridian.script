@@ -41,7 +41,7 @@ fun password(text, count) {
   global.dots = 0;
   image = Image.Text(text, 1, 1, 1);
   prompt.SetImage(image); prompt.SetPosition(cx - image.GetWidth() / 2, cy - 30 * u, 3);
-  stars = ""; for (n = 0; n < count; n++) stars += "* ";
+  stars = ""; for (n = 0; n < count; n++) stars = stars + "* ";
   if (count == 0) stars = " ";
   image = Image.Text(stars, 0.21, 0.81, 0.96);
   entry.SetImage(image); entry.SetPosition(cx - image.GetWidth() / 2, cy + 20 * u, 3);

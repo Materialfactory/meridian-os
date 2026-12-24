@@ -1,5 +1,4 @@
 import QtQuick 2.15
-import org.kde.plasma.core 2.0 as PlasmaCore
 // Continues the boot screen (plymouth/themes/meridian): same places, same dots.
 Rectangle {
     id: root
@@ -8,8 +7,8 @@ Rectangle {
     readonly property real u: Math.max(0.6, height / 1080)
     readonly property real mid: height * 0.42
     property real t: 0
-    // fewer steps on computers without working 3D graphics, where animations are off
-    Timer { interval: PlasmaCore.Units.longDuration > 1 ? 16 : 66; running: true; repeat: true; onTriggered: root.t = (Date.now() % 2000) / 2000 }
+    // fewer steps without working 3D graphics (see /usr/local/bin/ksplashqml)
+    Timer { interval: root.GraphicsInfo.api === GraphicsInfo.Software ? 66 : 16; running: true; repeat: true; onTriggered: root.t = (Date.now() % 2000) / 2000 }
     Image { width: 320 * root.u; height: width; x: (root.width - width) / 2; y: root.mid - height / 2; source: "images/logo.svg"; sourceSize.width: width; sourceSize.height: height }
     Image { width: 280 * root.u; height: 55 * root.u; x: (root.width - width) / 2; y: root.mid + 135 * root.u; source: "images/name.png"; smooth: true; mipmap: true }
     Repeater {
