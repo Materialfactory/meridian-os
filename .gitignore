@@ -1,2 +1,4 @@
 *.iso
 *.iso.sha256
+files/usr/share/plasma/look-and-feel/*/contents/layouts/
+__pycache__/

@@ -1,0 +1,99 @@
+#!/usr/bin/python3
+"""Program Manager for the Windows 3.1 style: groups of icons in windows inside a window."""
+import os, shlex, subprocess, sys
+from PyQt5.QtCore import QSize, Qt
+from PyQt5.QtDBus import QDBusConnection
+from PyQt5.QtGui import QIcon
+from PyQt5.QtWidgets import QAction, QApplication, QListWidget, QListWidgetItem, QMainWindow, QMdiArea, QMdiSubWindow
+
+GROUPS = (('Main', 'org.kde.dolphin systemsettings org.kde.konsole org.kde.discover meridian-mixer org.kde.plasma-systemmonitor meridian-about', (10, 10, 420, 250)),
+          ('Accessories', 'org.kde.kate org.kde.kcalc org.kde.kolourpaint org.kde.gwenview org.kde.okular org.kde.spectacle', (200, 130, 420, 250)),
+          ('Network', 'org.kde.falkon', (450, 30, 190, 150)))
+
+
+def entry(name):
+    for d in ('~/.local/share', '/usr/local/share', '/usr/share'):
+        try:
+            with open('%s/applications/%s.desktop' % (os.path.expanduser(d), name), encoding='utf-8') as f:
+                out, inside = {}, False
+                for ln in f:
+                    if ln.startswith('['):
+                        inside = ln.strip() == '[Desktop Entry]'
+                    elif inside and '=' in ln:
+                        k, v = ln.rstrip('\n').split('=', 1)
+                        out[k] = v
+                return out
+        except OSError:
+            pass
+
+
+class Group(QListWidget):
+    def __init__(self, names):
+        super().__init__(viewMode=QListWidget.IconMode, resizeMode=QListWidget.Adjust, movement=QListWidget.Static, wordWrap=True, spacing=4)
+        self.setIconSize(QSize(32, 32))
+        self.setGridSize(QSize(98, 72))
+        for n in names.split():
+            e = entry(n)
+            if e:
+                i = QListWidgetItem(QIcon.fromTheme(e.get('Icon', n)), e.get('Name', n), self)
+                i.setData(Qt.UserRole, e.get('Exec', ''))
+                i.setTextAlignment(Qt.AlignHCenter)
+        self.itemActivated.connect(self.run)
+
+    def run(self, item):
+        cmd = [a for a in shlex.split(item.data(Qt.UserRole)) if not (len(a) == 2 and a[0] == '%')]
+        try:
+            subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True, cwd=os.path.expanduser('~'))
+        except OSError as e:
+            self.window().statusBar().showMessage(str(e), 5000)
+
+
+class Frame(QMdiSubWindow):
+    def closeEvent(self, e):
+        """a group shrinks to an icon, it never goes away"""
+        e.ignore()
+        self.showMinimized()
+
+
+class Manager(QMainWindow):
+    def __init__(self):
+        super().__init__()
+        self.setWindowTitle('Program Manager')
+        self.area = QMdiArea()
+        self.setCentralWidget(self.area)
+        menu = self.menuBar().addMenu('&File')
+        for text, slot in (('&Open', self.open), ('E&xit', self.close)):
+            a = QAction(text, self)
+            a.triggered.connect(lambda _, s=slot: s())
+            menu.addAction(a)
+        menu = self.menuBar().addMenu('&Window')
+        for text, slot in (('&Cascade', self.area.cascadeSubWindows), ('&Tile', self.area.tileSubWindows)):
+            a = QAction(text, self)
+            a.triggered.connect(lambda _, s=slot: s())
+            menu.addAction(a)
+        for title, names, box in reversed(GROUPS):
+            s = Frame()
+            s.setWidget(Group(names))
+            s.setWindowFlags(Qt.SubWindow | Qt.CustomizeWindowHint | Qt.WindowTitleHint | Qt.WindowMinMaxButtonsHint)
+            self.area.addSubWindow(s)
+            s.setWindowTitle(title)
+            s.setWindowIcon(QIcon.fromTheme('folder'))
+            s.setGeometry(*box)
+            s.show()
+        self.resize(700, 470)
+
+    def open(self):
+        s = self.area.activeSubWindow()
+        if s and s.widget().currentItem():
+            s.widget().run(s.widget().currentItem())
+
+
+app = QApplication(sys.argv)
+app.setApplicationDisplayName('')
+app.setDesktopFileName('meridian-programs')
+app.setWindowIcon(QIcon.fromTheme('meridian-start'))
+if not QDBusConnection.sessionBus().registerService('org.meridian.Programs'):
+    sys.exit(0)   # it is open already
+w = Manager()
+w.show()
+sys.exit(app.exec_())

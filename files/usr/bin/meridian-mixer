@@ -1,136 +1,662 @@
 #!/usr/bin/python3
-"""Meridian Mixer: slide the desktop between Mac and Windows habits."""
-import argparse, subprocess, sys
-from PyQt5.QtCore import QSettings, QSize, Qt
-from PyQt5.QtDBus import QDBusConnection, QDBusInterface, QDBusMessage
-from PyQt5.QtGui import QIcon, QPixmap
-from PyQt5.QtWidgets import (QApplication, QButtonGroup, QGridLayout, QHBoxLayout, QLabel,
-                             QSlider, QToolButton, QVBoxLayout, QWidget, QPushButton)
+"""Meridian Mixer: themes, the blend of Mac and Windows habits, and the boot screen."""
+import argparse, fcntl, json, os, subprocess, sys, tempfile
+sys.path.insert(0, '/usr/lib/meridian')
 
+THEMES = {'default': ('Default', 'Meridian as it comes: mix Mac and Windows habits, light or dark'),
+          '7': ('Windows 7 style', 'Glass frames, a round start button and glossy icons'),
+          '98': ('Windows 98 style', 'Grey bars, a Start button and pixel icons'),
+          '31': ('Windows 3.1 style', 'Thick frames and a Program Manager')}
+FONTS = {'default': ('Inter,10', 'Inter,9', 'Inter,10,-1,5,57'),
+         '7': ('Open Sans,10', 'Open Sans,9', 'Open Sans,10,-1,5,50'), '98': ('Liberation Sans,9', 'Liberation Sans,8', 'Liberation Sans,9,-1,5,75'), '31': ('Liberation Sans,10', 'Liberation Sans,8', 'Liberation Sans,10,-1,5,75')}
 LAYOUT = '/usr/share/meridian/layout.js'
-BUTTONS = {0: ('XIA', ''), 1: ('', 'IAX'), 2: ('', 'IAX')}
-WALLS = ['Horizon', 'Ridge', 'Slate']
+BUTTONS = {0: ('XIA', ''), 1: ('', 'IAX'), 2: ('', 'IAX'), '7': ('', 'IAX'), '98': ('', 'IAX'), '31': ('X', 'IA')}
+WALLS = {'Horizon': 'Horizon', 'Ridge': 'Ridge', 'Slate': 'Slate', '7': 'Blue light', '98': 'Teal', '31': 'Small waves'}
 NAMES = ['Mac side', 'Even blend', 'Windows side']
+BOOT = ['pkexec', '/usr/libexec/meridian-boot-screen']
+HOME = os.path.expanduser('~')
+PICTURE = os.path.join(os.environ.get('XDG_DATA_HOME') or HOME + '/.local/share', 'meridian', 'boot-picture.png')
 
 
-def run(*cmd):
-    subprocess.run(cmd, check=False, stdout=subprocess.DEVNULL)
-
-
-def set_mix(n):
-    with open(LAYOUT) as f:
-        js = 'var mix = %d;\n%s' % (n, f.read())
-    bus = QDBusConnection.sessionBus()
-    reply = QDBusInterface('org.kde.plasmashell', '/PlasmaShell', 'org.kde.PlasmaShell', bus).call('evaluateScript', js)
-    if reply.type() == QDBusMessage.ErrorMessage:
-        print('meridian-mixer:', reply.errorMessage(), file=sys.stderr)
-        return False
-    for key, val in zip(('ButtonsOnLeft', 'ButtonsOnRight'), BUTTONS[n]):
-        run('kwriteconfig5', '--file', 'kwinrc', '--group', 'org.kde.kdecoration2', '--key', key, val)
-    bus.send(QDBusMessage.createSignal('/KWin', 'org.kde.KWin', 'reloadConfig'))
-    return True
-
-
-def set_wall(name):
-    run('plasma-apply-wallpaperimage', '/usr/share/wallpapers/Meridian' + name)
-
-
-def set_mode(mode, wall):
-    run('plasma-apply-lookandfeel', '-a', 'org.meridian.' + mode)
-    set_wall(wall)
-
-
-class Mixer(QWidget):
+# ------------------------------------------------------------------ doing the work (in a process of its own, see Mixer.work)
+class Work:
+    """Every step has a time limit, so nothing can hang; a step that fails is reported and the others still happen."""
     def __init__(self, st):
-        super().__init__()
-        self.st = st
-        self.setWindowTitle('Meridian Mixer')
-        v = QVBoxLayout(self)
-        v.setContentsMargins(28, 22, 28, 26)
-        v.setSpacing(10)
-        self.head(v, 'Mac or Windows?')
-        self.slider = QSlider(Qt.Horizontal, minimum=0, maximum=2, pageStep=1, tickInterval=1, tickPosition=QSlider.TicksBelow)
-        self.slider.setAccessibleName('Layout blend')
-        self.slider.setValue(st.value('mix', 1, int))
-        self.slider.valueChanged.connect(self.mix)
-        v.addWidget(self.slider)
-        g = QGridLayout()
-        for i, (n, a) in enumerate(zip(NAMES, (Qt.AlignLeft, Qt.AlignHCenter, Qt.AlignRight))):
-            g.addWidget(QLabel(n), 0, i, a)
-            g.setColumnStretch(i, 1)
-        v.addLayout(g)
-        self.head(v, 'Appearance')
-        h = QHBoxLayout()
-        self.modes = QButtonGroup(self)
-        for m in ('light', 'dark'):
-            b = QPushButton(m.capitalize(), checkable=True, checked=st.value('mode', 'light') == m)
-            b.setMinimumHeight(38)
-            b.clicked.connect(lambda _, m=m: self.mode(m))
-            self.modes.addButton(b)
-            h.addWidget(b)
-        v.addLayout(h)
-        self.head(v, 'Wallpaper')
-        h = QHBoxLayout()
-        self.walls = QButtonGroup(self)
-        for w in WALLS:
-            b = QToolButton(text=w, checkable=True, checked=st.value('wall', 'Horizon') == w, toolButtonStyle=Qt.ToolButtonTextUnderIcon)
-            b.setIcon(QIcon(QPixmap('/usr/share/wallpapers/Meridian%s/contents/screenshot.png' % w)))
-            b.setIconSize(QSize(150, 96))
-            b.clicked.connect(lambda _, w=w: self.wall(w))
-            self.walls.addButton(b)
-            h.addWidget(b)
-        v.addLayout(h)
+        from PyQt5.QtDBus import QDBusConnection
+        self.st, self.ok, self.bus = st, True, QDBusConnection.sessionBus()
 
-    def head(self, v, t):
-        lab = QLabel(t)
-        f = lab.font()
-        f.setPointSizeF(f.pointSizeF() * 1.25)
-        f.setWeight(63)
-        lab.setFont(f)
-        if v.count():
-            v.addSpacing(12)
-        v.addWidget(lab)
+    def say(self, t):
+        print('STEP ' + t, flush=True)
 
-    def mix(self, n):
-        if set_mix(n):
-            self.st.setValue('mix', n)
+    def run(self, *cmd, limit=120):
+        try:
+            r = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=limit, text=True)
+            if r.returncode == 0:
+                return True
+            err = (r.stderr.strip().splitlines() or ['code %d' % r.returncode])[-1]
+        except (OSError, subprocess.TimeoutExpired) as e:
+            err = str(e)
+        print('meridian-mixer: %s: %s' % (os.path.basename(cmd[0]), err), file=sys.stderr)
+        self.ok = False
+        return False
+
+    def conf(self, file, group, key, value):
+        self.run('kwriteconfig5', '--file', file, *sum((['--group', g] for g in group), []), '--key', key, value, limit=30)
+
+    def layout(self, mix, look):
+        from PyQt5.QtDBus import QDBusInterface, QDBusMessage
+        with open(LAYOUT) as f:
+            js = 'var mix = %d, look = "%s";\n%s' % (mix, look, f.read())
+        shell = QDBusInterface('org.kde.plasmashell', '/PlasmaShell', 'org.kde.PlasmaShell', self.bus)
+        shell.setTimeout(120000)
+        reply = shell.call('evaluateScript', js)
+        if reply.type() == QDBusMessage.ErrorMessage:
+            print('meridian-mixer: bars:', reply.errorMessage(), file=sys.stderr)
+            self.ok = False
+
+    def buttons(self, which):
+        from PyQt5.QtDBus import QDBusMessage
+        for key, val in zip(('ButtonsOnLeft', 'ButtonsOnRight'), BUTTONS[which]):
+            self.conf('kwinrc', ['org.kde.kdecoration2'], key, val)
+        self.bus.send(QDBusMessage.createSignal('/KWin', 'org.kde.KWin', 'reloadConfig'))
+
+    def wall(self, name):
+        path = '/usr/share/wallpapers/Meridian' + name
+        self.run('plasma-apply-wallpaperimage', path)
+        self.conf('kscreenlockerrc', ['Greeter', 'Wallpaper', 'org.kde.image', 'General'], 'Image', 'file://' + path)
+
+    def fonts(self, theme):
+        from PyQt5.QtDBus import QDBusMessage
+        f = FONTS[theme]
+        for key in ('font', 'menuFont', 'toolBarFont'):
+            self.conf('kdeglobals', ['General'], key, f[0] + ',-1,5,50,0,0,0,0,0')
+        self.conf('kdeglobals', ['General'], 'smallestReadableFont', f[1] + ',-1,5,50,0,0,0,0,0')
+        self.conf('kdeglobals', ['WM'], 'activeFont', f[2] + ',0,0,0,0,0')
+        self.conf('kdeglobals', ['KDE'], 'widgetStyle', {'7': 'Fusion', '98': 'Windows', '31': 'Windows'}.get(theme, 'Breeze'))
+        for kind in (1, 2):   # fonts, style of buttons and menus
+            m = QDBusMessage.createSignal('/KGlobalSettings', 'org.kde.KGlobalSettings', 'notifyChange')
+            m.setArguments([kind, 0])
+            self.bus.send(m)
+        self.bus.send(QDBusMessage.createSignal('/KDEPlatformTheme', 'org.kde.KDEPlatformTheme', 'refreshFonts'))
+
+    def manager(self, wanted):
+        """Program Manager opens by itself with the 3.1 theme, and only then"""
+        path = os.path.join(os.environ.get('XDG_CONFIG_HOME') or HOME + '/.config', 'autostart', 'meridian-programs.desktop')
+        if wanted:
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open('/usr/share/applications/meridian-programs.desktop') as a, open(path, 'w') as b:
+                b.write(a.read())
+            subprocess.Popen(['/usr/bin/meridian-programs'], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        else:
+            if os.path.exists(path):
+                os.unlink(path)
+            subprocess.run(['pkill', '-u', str(os.getuid()), '-f', '^/usr/bin/python3 /usr/bin/meridian-programs$'])
 
     def mode(self, m):
-        self.st.setValue('mode', m)
-        set_mode(m, self.st.value('wall', 'Horizon'))
+        self.say('Changing the colours')
+        self.run('plasma-apply-lookandfeel', '-a', 'org.meridian.' + m)
 
-    def wall(self, w):
-        self.st.setValue('wall', w)
-        set_wall(w)
+    def theme(self, t):
+        self.st.setValue('theme', t)
+        self.st.sync()
+        plain = t == 'default'
+        self.manager(False)
+        self.say('Changing colours, icons and frames')
+        self.run('plasma-apply-lookandfeel', '-a', 'org.meridian.' + (self.st.value('mode', 'light') if plain else t))
+        # by way of another one: else the tool finds the new name already set and never tells the bars
+        for name in ('breeze-light', 'default' if plain else 'Meridian' + t):
+            self.run('plasma-apply-desktoptheme', name)
+        self.fonts(t)
+        self.say('Moving the bars')
+        self.layout(self.st.value('mix', 1, int) if plain else 2, t)
+        self.buttons(self.st.value('mix', 1, int) if plain else t)
+        self.say('Changing the wallpaper')
+        self.st.setValue('shown', self.st.value('wall', 'Horizon') if plain else t)
+        self.wall(self.st.value('shown'))
+        if t == '31':
+            self.manager(True)
+        if self.st.value('match', True, bool):
+            self.say('Changing the boot screen')
+            if self.run(*BOOT, 'style', t, limit=300):
+                self.st.setValue('boot', json.dumps({'style': t}))
+
+
+def work(a, st):
+    w = Work(st)
+    # one change at a time, also when two are asked for at once
+    lock = open(os.path.join(os.environ.get('XDG_RUNTIME_DIR') or tempfile.gettempdir(), 'meridian-mixer.lock'), 'w')
+    fcntl.flock(lock, fcntl.LOCK_EX)
+    now = st.value('theme', 'default')
+    if a.theme:
+        w.theme(a.theme)
+        now = a.theme
+    if a.mode:
+        st.setValue('mode', a.mode)
+        if now != 'default':
+            w.theme('default')
+            now = 'default'
+        else:
+            w.mode(a.mode)
+            w.wall(st.value('shown', st.value('wall', 'Horizon')))
+    if a.mix is not None:
+        st.setValue('mix', a.mix)
+        if now != 'default':
+            w.theme('default')
+        else:
+            w.say('Moving the bars')
+            w.layout(a.mix, 'default')
+            w.buttons(a.mix)
+    if a.wall:
+        w.say('Changing the wallpaper')
+        st.setValue('shown', a.wall)
+        if now == 'default':
+            st.setValue('wall', a.wall)
+        w.wall(a.wall)
+    if a.boot:
+        w.say('Changing the boot screen')
+        if w.run(*BOOT, 'style', a.boot, limit=300):
+            st.setValue('boot', json.dumps({'style': a.boot}))
+    st.sync()
+    return 0 if w.ok else 1
+
+
+# ------------------------------------------------------------------ the window
+def window(st, page):
+    import base64, time
+    from concurrent.futures import ThreadPoolExecutor
+    from PyQt5.QtCore import QProcess, QRectF, QSize, Qt, QTimer, pyqtSignal
+    from PyQt5.QtGui import QColor, QIcon, QImage, QKeySequence, QLinearGradient, QPainter, QPixmap
+    from PyQt5.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QColorDialog, QComboBox, QFileDialog, QFormLayout, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QProgressBar,
+                                 QPushButton, QShortcut, QSizePolicy, QSlider, QTabWidget, QToolButton, QVBoxLayout, QWidget)
+    import bootdraw
+
+    class Preview(QWidget):
+        """plays a scene exactly as the boot screen does"""
+        def __init__(self, full=False):
+            super().__init__()
+            self.sc, self.pix, self.still, self.full = None, {}, None, full
+            self.setMinimumSize(384, 216)
+            self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
+            self.timer = QTimer(self, interval=40, timeout=self.update)
+
+        def show_scene(self, sc):
+            self.sc, self.still, self.t0 = sc, None, time.monotonic()
+            self.raw, self.pix = {n: QImage.fromData(base64.b64decode(d), 'PNG') for n, d in sc['images'].items()}, {}
+            self.timer.start(40 if any(isinstance(e[k], list) for e in sc['els'] for k in 'xyso') else 1000)
+            self.update()
+
+        def sizeHint(self):
+            return QSize(512, 288)
+
+        def hideEvent(self, e):
+            self.timer.stop()
+
+        def showEvent(self, e):
+            if self.sc:
+                self.timer.start()
+
+        def resizeEvent(self, e):
+            self.still, self.pix = None, {}
+
+        def fitted(self, e, u):
+            """the picture at the largest size it is shown in here, so that small previews stay sharp"""
+            if e['img'] not in self.pix:
+                im, big = self.raw[e['img']], max(e['s']) if isinstance(e['s'], list) else e['s']
+                w, h = round(e['w'] * big * u), round(e['h'] * big * u)
+                if e['kind'] not in ('cover', 'band') and 0 < w < im.width() and h > 0:
+                    im = im.scaled(w, h, Qt.IgnoreAspectRatio, Qt.SmoothTransformation)
+                self.pix[e['img']] = QPixmap.fromImage(im)
+            return self.pix[e['img']]
+
+        def area(self):
+            w, h = self.width(), self.height()
+            if self.full:
+                return QRectF(0, 0, w, h)
+            k = min(w / 16, h / 9)
+            return QRectF((w - 16 * k) / 2, (h - 9 * k) / 2, 16 * k, 9 * k)
+
+        def part(self, p, e, n):
+            a = self.area()
+            at = lambda k: e[k][n] if isinstance(e[k], list) else e[k]
+            u = a.height() / 1080
+            if at('o') <= 0:
+                return
+            pm = self.fitted(e, u)
+            p.setOpacity(at('o'))
+            if e['kind'] == 'cover':
+                k = max(a.width() / e['w'], a.height() / e['h'])
+                w, h = e['w'] * k, e['h'] * k
+                p.drawPixmap(QRectF(a.center().x() - w / 2, a.center().y() - h / 2, w, h), pm, QRectF(pm.rect()))
+            elif e['kind'] == 'band':
+                h = max(1, e['h'] * u)
+                for x in (at('x') * a.width(), (at('x') - 1) * a.width()):
+                    p.drawPixmap(QRectF(a.x() + x, a.bottom() - h, a.width(), h), pm, QRectF(pm.rect()))
+            else:
+                w, h = e['w'] * at('s') * u, e['h'] * at('s') * u
+                p.drawPixmap(QRectF(a.center().x() + at('x') * u - w / 2, a.y() + a.height() * .42 + at('y') * u - h / 2, w, h), pm, QRectF(pm.rect()))
+
+        def paintEvent(self, ev):
+            p = QPainter(self)
+            if not self.sc:
+                p.fillRect(self.rect(), QColor('#0b0f16'))
+                return
+            a = self.area()
+            moves = lambda e: any(isinstance(e[k], list) for k in 'xyso')
+            els = sorted(self.sc['els'], key=lambda e: e['z'])
+            if self.still is None:   # what never moves is drawn once
+                self.still = QPixmap(self.size())
+                self.still.fill(Qt.transparent)
+                q = QPainter(self.still)
+                q.setRenderHint(QPainter.SmoothPixmapTransform)
+                q.setClipRect(a)
+                g = QLinearGradient(a.topLeft(), a.bottomLeft())
+                g.setColorAt(0, QColor(self.sc['top']))
+                g.setColorAt(1, QColor(self.sc['bottom']))
+                q.fillRect(a, g)
+                for e in els:
+                    if not moves(e):
+                        self.part(q, e, 0)
+                q.end()
+            p.drawPixmap(0, 0, self.still)
+            p.setRenderHint(QPainter.SmoothPixmapTransform)
+            p.setClipRect(a)
+            n, intro = int((time.monotonic() - self.t0) * 25), self.sc['intro']
+            if n >= self.sc['frames']:
+                n = intro + (n - intro) % (self.sc['frames'] - intro)
+            for e in els:
+                if moves(e):
+                    self.part(p, e, n)
+
+        def mousePressEvent(self, e):
+            if self.full:
+                self.close()
+
+        def keyPressEvent(self, e):
+            if self.full:
+                self.close()
+
+    class Mixer(QWidget):
+        drawn = pyqtSignal(int, object)
+
+        def __init__(self):
+            super().__init__()
+            self.setWindowTitle('Meridian Mixer')
+            self.queue, self.proc, self.said, self.big = [], None, '', None
+            v = QVBoxLayout(self)
+            v.setContentsMargins(12, 12, 12, 12)
+            self.tabs = QTabWidget()
+            v.addWidget(self.tabs)
+            self.tabs.addTab(self.page_themes(), 'Themes')
+            self.tabs.addTab(self.page_blend(), 'Mac or Windows')
+            self.tabs.addTab(self.page_boot(), 'Boot screen')
+            self.tabs.setCurrentIndex(page)
+            h = QHBoxLayout()
+            self.status = QLabel('')
+            self.status.setMinimumHeight(24)
+            self.bar = QProgressBar(minimum=0, maximum=0, textVisible=False)
+            self.bar.setFixedWidth(160)
+            self.bar.setVisible(False)
+            h.addWidget(self.status, 1)
+            h.addWidget(self.bar)
+            v.addLayout(h)
+            self.pool, self.turn = ThreadPoolExecutor(1), 0
+            self.drawn.connect(self.show_drawn)
+            self.wait = QTimer(self, singleShot=True, interval=250, timeout=self.draw)
+            self.refresh()
+            self.load_boot()
+
+        # ---- running a change without ever blocking this window
+        def work(self, args, text, stdin=None, after=None):
+            kind = args[0] if args else ''
+            self.queue = [q for q in self.queue if q[0][:1] != args[:1]]   # clicking on and on: only the last click counts
+            self.queue.append((args, text, stdin, after))
+            self.start()
+
+        def start(self):
+            if self.proc or not self.queue:
+                return
+            args, text, stdin, after = self.queue.pop(0)
+            p = QProcess(self)
+            self.proc, self.after, self.text, self.err = p, after, text, ''
+            self.status.setText(text + '…')
+            self.bar.setVisible(True)
+            p.readyReadStandardOutput.connect(self.heard)
+            p.finished.connect(self.finished)
+            p.errorOccurred.connect(lambda e: self.finished(1, 1) if e == QProcess.FailedToStart else None)
+            if stdin:
+                p.setStandardInputFile(stdin)
+                p.start(args[0], args[1:])
+            else:
+                p.start(sys.executable, [os.path.abspath(sys.argv[0])] + args)
+
+        def heard(self):
+            for ln in bytes(self.proc.readAllStandardOutput()).decode(errors='replace').splitlines():
+                if ln.startswith('STEP '):
+                    self.status.setText(ln[5:] + '…')
+
+        def finished(self, code, how):
+            if not self.proc:
+                return
+            err = bytes(self.proc.readAllStandardError()).decode(errors='replace').strip()
+            self.proc.deleteLater()
+            self.proc = None
+            if err:
+                print(err, file=sys.stderr)
+            good = code == 0 and how == 0
+            self.bar.setVisible(bool(self.queue))
+            self.status.setText('Done.' if good else 'Part of that did not work. Try it once more.')
+            if good and self.after:
+                self.after()
+            st.sync()
+            if not self.queue:
+                self.refresh()
+            self.start()
+
+        def closeEvent(self, e):
+            """closing the window while a change is under way: let it finish first"""
+            if self.proc and self.isVisible():
+                self.queue = []
+                self.hide()
+                self.proc.finished.connect(QApplication.quit)
+                e.ignore()
+
+        # ---- pages
+        def head(self, v, t):
+            lab = QLabel(t)
+            f = lab.font()
+            f.setPointSizeF(f.pointSizeF() * 1.25)
+            f.setWeight(63)
+            lab.setFont(f)
+            if v.count():
+                v.addSpacing(12)
+            v.addWidget(lab)
+
+        def page_themes(self):
+            w = QWidget()
+            g = QGridLayout(w)
+            g.setContentsMargins(16, 14, 16, 14)
+            g.setSpacing(12)
+            self.themes = QButtonGroup(self)
+            for i, (t, (name, tip)) in enumerate(THEMES.items()):
+                b = QToolButton(text=name, checkable=True, toolButtonStyle=Qt.ToolButtonTextUnderIcon, toolTip=tip)
+                b.setProperty('value', t)
+                b.setIcon(QIcon('/usr/share/meridian/themes/preview-%s.png' % t))
+                b.setIconSize(QSize(320, 200))
+                b.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
+                b.clicked.connect(lambda _, t=t: self.work(['--theme', t], 'Changing to ' + THEMES[t][0], after=self.load_boot))
+                self.themes.addButton(b)
+                g.addWidget(b, i // 2, i % 2)
+            self.match = QCheckBox('Change the boot screen together with the theme', checked=st.value('match', True, bool))
+            self.match.toggled.connect(lambda on: (st.setValue('match', on), st.sync()))
+            g.addWidget(self.match, 2, 0, 1, 2)
+            return w
+
+        def page_blend(self):
+            w = QWidget()
+            v = QVBoxLayout(w)
+            v.setContentsMargins(20, 14, 20, 14)
+            v.setSpacing(8)
+            self.note = QLabel('These two belong to the Default theme. Using them switches back to it.')
+            v.addWidget(self.note)
+            self.head(v, 'Mac or Windows?')
+            self.slider = QSlider(Qt.Horizontal, minimum=0, maximum=2, pageStep=1, tickInterval=1, tickPosition=QSlider.TicksBelow)
+            self.slider.setAccessibleName('Layout blend')
+            self.slider.setValue(st.value('mix', 1, int))
+            self.slider.valueChanged.connect(lambda n: self.work(['--mix', str(n)], 'Moving the bars', after=self.load_boot))
+            v.addWidget(self.slider)
+            g = QGridLayout()
+            for i, (n, a) in enumerate(zip(NAMES, (Qt.AlignLeft, Qt.AlignHCenter, Qt.AlignRight))):
+                g.addWidget(QLabel(n), 0, i, a)
+                g.setColumnStretch(i, 1)
+            v.addLayout(g)
+            self.head(v, 'Appearance')
+            h = QHBoxLayout()
+            self.modes = QButtonGroup(self)
+            for m in ('light', 'dark'):
+                b = QPushButton(m.capitalize(), checkable=True)
+                b.setProperty('value', m)
+                b.setMinimumHeight(38)
+                b.clicked.connect(lambda _, m=m: self.work(['--mode', m], 'Changing the colours', after=self.load_boot))
+                self.modes.addButton(b)
+                h.addWidget(b)
+            v.addLayout(h)
+            self.head(v, 'Wallpaper')
+            g = QGridLayout()
+            self.walls = QButtonGroup(self)
+            for i, (n, label) in enumerate(WALLS.items()):
+                b = QToolButton(text=label, checkable=True, toolButtonStyle=Qt.ToolButtonTextUnderIcon)
+                b.setProperty('value', n)
+                b.setIcon(QIcon('/usr/share/wallpapers/Meridian%s/contents/screenshot.png' % n))
+                b.setIconSize(QSize(150, 94))
+                b.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
+                b.clicked.connect(lambda _, n=n: self.work(['--wall', n], 'Changing the wallpaper'))
+                self.walls.addButton(b)
+                g.addWidget(b, i // 3, i % 3)
+            v.addLayout(g)
+            v.addStretch(1)
+            return w
+
+        def page_boot(self):
+            w = QWidget()
+            v = QVBoxLayout(w)
+            v.setContentsMargins(16, 14, 16, 14)
+            h = QHBoxLayout()
+            left = QVBoxLayout()
+            self.preview = Preview()
+            left.addWidget(self.preview, 1)
+            r = QHBoxLayout()
+            b = QPushButton('Show full screen')
+            b.clicked.connect(self.show_big)
+            r.addWidget(b)
+            b = QPushButton('Play again')
+            b.clicked.connect(lambda: self.preview.sc and self.preview.show_scene(self.preview.sc))
+            r.addWidget(b)
+            left.addLayout(r)
+            h.addLayout(left, 1)
+            f = QFormLayout()
+            f.setVerticalSpacing(9)
+            self.style_ = QComboBox()
+            for t, (n, _) in THEMES.items():
+                self.style_.addItem(n, t)
+            self.style_.activated.connect(lambda _: self.fill({'style': self.style_.currentData()}))
+            f.addRow('Start from', self.style_)
+            self.words = QLineEdit(maxLength=40, placeholderText='Meridian OS')
+            self.words2 = QLineEdit(maxLength=60)
+            f.addRow('Text', self.words)
+            f.addRow('Second line', self.words2)
+            combos = (('logo', 'Picture', bootdraw.LOGOS), ('back', 'Background', bootdraw.BACKS), ('anim', 'Movement', bootdraw.ANIMS))
+            self.combos = {}
+            for key, label, items in combos:
+                c = QComboBox()
+                for k, n in items.items():
+                    c.addItem(n, k)
+                self.combos[key] = c
+                f.addRow(label, c)
+            self.combos['logo'].activated.connect(self.pick_picture)
+            for k in ('back', 'anim'):
+                self.combos[k].activated.connect(self.changed)
+            self.speed = QSlider(Qt.Horizontal, minimum=5, maximum=20, value=10)
+            self.speed.setAccessibleName('Speed')
+            f.addRow('Speed', self.speed)
+            r = QHBoxLayout()
+            self.cols = {}
+            for k, n in (('top', 'Top'), ('bottom', 'Bottom'), ('ink', 'Text')):
+                b = QPushButton(n)
+                b.clicked.connect(lambda _, k=k: self.pick_colour(k))
+                self.cols[k] = [b, '#000000']
+                r.addWidget(b)
+            f.addRow('Colours', r)
+            for x in (self.words, self.words2):
+                x.textEdited.connect(self.changed)
+            self.speed.valueChanged.connect(self.changed)
+            box = QWidget()
+            box.setLayout(f)
+            box.setFixedWidth(330)
+            h.addWidget(box)
+            v.addLayout(h, 1)
+            r = QHBoxLayout()
+            live = os.path.isdir('/cdrom/casper')
+            r.addWidget(QLabel('You are trying Meridian from the USB stick: the start screen can only change once it is installed.' if live else 'The loading screen after you log in shows the same.'), 1)
+            self.save = QPushButton('Use this boot screen')
+            self.save.setDefault(True)
+            self.save.clicked.connect(self.save_boot)
+            r.addWidget(self.save)
+            v.addLayout(r)
+            return w
+
+        def refresh(self):
+            """show what is set now"""
+            now = st.value('theme', 'default')
+            for group, value in ((self.themes, now), (self.modes, st.value('mode', 'light') if now == 'default' else ''), (self.walls, st.value('shown', st.value('wall', 'Horizon')))):
+                group.setExclusive(False)
+                for b in group.buttons():
+                    b.setChecked(b.property('value') == value)
+                group.setExclusive(True)
+            self.slider.blockSignals(True)
+            self.slider.setValue(st.value('mix', 1, int))
+            self.slider.blockSignals(False)
+            self.note.setVisible(now != 'default')
+
+        # ---- the boot screen editor
+        def load_boot(self):
+            try:
+                spec = json.loads(st.value('boot', '') or '{}')
+            except ValueError:
+                spec = {}
+            self.fill(spec)
+
+        def fill(self, spec):
+            s = dict(bootdraw.STYLES.get(spec.get('style'), bootdraw.STYLES['default']))
+            s.update(spec)
+            self.style_.setCurrentIndex(max(0, self.style_.findData(s['style'])))
+            self.words.setText(s['text'])
+            self.words2.setText(s['text2'])
+            for k, c in self.combos.items():
+                c.setCurrentIndex(max(0, c.findData(s[k])))
+            self.speed.blockSignals(True)
+            self.speed.setValue(round(s['speed'] * 10))
+            self.speed.blockSignals(False)
+            for k in self.cols:
+                self.colour(k, s[k])
+            self.changed()
+
+        def spec(self):
+            s = dict(style=self.style_.currentData(), text=self.words.text(), text2=self.words2.text(), speed=self.speed.value() / 10)
+            s.update({k: c.currentData() for k, c in self.combos.items()})
+            s.update({k: v[1] for k, v in self.cols.items()})
+            return s
+
+        def colour(self, k, value):
+            pm = QPixmap(16, 16)
+            pm.fill(QColor(value))
+            self.cols[k][0].setIcon(QIcon(pm))
+            self.cols[k][1] = QColor(value).name()
+
+        def pick_colour(self, k):
+            d = QColorDialog(QColor(self.cols[k][1]), self)
+            d.setOption(QColorDialog.DontUseNativeDialog)
+            d.colorSelected.connect(lambda c: (self.colour(k, c.name()), self.changed()))
+            d.setAttribute(Qt.WA_DeleteOnClose)
+            d.open()
+
+        def pick_picture(self):
+            if self.combos['logo'].currentData() != 'picture':
+                return self.changed()
+            d = QFileDialog(self, 'Choose a picture', os.path.expanduser('~/Pictures') if os.path.isdir(os.path.expanduser('~/Pictures')) else HOME, 'Pictures (*.png *.jpg *.jpeg *.bmp *.webp)')
+            d.setFileMode(QFileDialog.ExistingFile)
+            d.setAttribute(Qt.WA_DeleteOnClose)
+            d.fileSelected.connect(self.take_picture)
+            d.rejected.connect(lambda: None if os.path.exists(PICTURE) else (self.combos['logo'].setCurrentIndex(0), self.changed()))
+            d.open()
+
+        def take_picture(self, path):
+            def copy():
+                im = QImage(path)
+                if im.isNull():
+                    return False
+                os.makedirs(os.path.dirname(PICTURE), exist_ok=True)
+                return im.scaled(640, 640, Qt.KeepAspectRatio, Qt.SmoothTransformation).save(PICTURE, 'PNG')
+            if not copy():
+                self.status.setText('That file could not be read as a picture.')
+                self.combos['logo'].setCurrentIndex(0)
+            self.changed()
+
+        def changed(self, *_):
+            self.save.setEnabled(False)   # until it is drawn
+            self.wait.start()
+
+        def draw(self):
+            self.turn += 1
+            spec, turn = self.spec(), self.turn
+            if spec['logo'] == 'picture' and os.path.exists(PICTURE):
+                spec['picture'] = PICTURE
+
+            def job():
+                try:
+                    sc = bootdraw.scene(spec)
+                except Exception as e:   # shown in the window, never fatal
+                    sc = e
+                self.drawn.emit(turn, sc)
+            self.pool.submit(job)
+
+        def show_drawn(self, turn, sc):
+            if turn != self.turn:
+                return
+            if isinstance(sc, Exception):
+                self.status.setText('This boot screen could not be drawn: %s' % sc)
+            else:
+                self.preview.show_scene(sc)
+                self.save.setEnabled(True)
+
+        def show_big(self):
+            if self.preview.sc:
+                self.big = Preview(True)
+                self.big.setAttribute(Qt.WA_DeleteOnClose)
+                self.big.setCursor(Qt.BlankCursor)
+                self.big.showFullScreen()
+                self.big.show_scene(self.preview.sc)
+                QTimer(self.big, singleShot=True, timeout=self.big.close).start(12000)
+
+        def save_boot(self):
+            spec = self.spec()
+            path = os.path.join(os.environ.get('XDG_RUNTIME_DIR') or tempfile.gettempdir(), 'meridian-boot-screen.json')
+            with open(path, 'w') as f:
+                json.dump(self.preview.sc, f)
+
+            def done():
+                st.setValue('boot', json.dumps(spec))
+                os.unlink(path)
+            self.work(BOOT + ['custom'], 'Saving the boot screen', stdin=path, after=done)
+
+    w = Mixer()
+    w.resize(880, 640)
+    w.show()
+    return w
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--theme', choices=THEMES)
     p.add_argument('--mix', type=int, choices=(0, 1, 2), help='0 Mac side, 1 even blend, 2 Windows side')
     p.add_argument('--mode', choices=('light', 'dark'))
     p.add_argument('--wall', choices=WALLS)
+    p.add_argument('--boot', choices=THEMES, help='only the boot screen')
+    p.add_argument('--page', type=int, choices=(0, 1, 2), default=0, help='page to open')
     a = p.parse_args()
-    app = QApplication(sys.argv[:1])
-    app.setApplicationDisplayName('')
-    app.setDesktopFileName('meridian-mixer')
-    app.setWindowIcon(QIcon.fromTheme('meridian-mixer'))
-    st = QSettings('meridian', 'mixer')
-    if a.mix is None and not a.mode and not a.wall:
-        w = Mixer(st)
-        w.show()
-        return app.exec_()
-    ok = True
-    if a.wall:
-        st.setValue('wall', a.wall)
-        set_wall(a.wall)
-    if a.mode:
-        st.setValue('mode', a.mode)
-        set_mode(a.mode, st.value('wall', 'Horizon'))
-    if a.mix is not None:
-        ok = set_mix(a.mix)
-        if ok:
-            st.setValue('mix', a.mix)
-    return 0 if ok else 1
+    from PyQt5.QtCore import QCoreApplication, QSettings
+    if a.mix is None and not (a.mode or a.wall or a.theme or a.boot):
+        from PyQt5.QtGui import QIcon
+        from PyQt5.QtWidgets import QApplication
+        app = QApplication(sys.argv[:1])
+        app.setApplicationDisplayName('')
+        app.setDesktopFileName('meridian-mixer')
+        app.setWindowIcon(QIcon.fromTheme('meridian-mixer'))
+        w = window(QSettings('meridian', 'mixer'), a.page)
+        code = app.exec_()
+        w.pool.shutdown(wait=False)
+        return code
+    app = QCoreApplication(sys.argv[:1])
+    return work(a, QSettings('meridian', 'mixer'))
 
 
 sys.exit(main())

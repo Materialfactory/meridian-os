@@ -23,10 +23,10 @@ jobs:
 
       - name: Check the ISO
         run: |
-          sha256sum -c meridian-os-1.3-amd64.iso.sha256
+          sha256sum -c meridian-os-1.4-amd64.iso.sha256
           # GitHub release files must be under 2 GiB
-          test "$(stat -c %s meridian-os-1.3-amd64.iso)" -lt 2147483648
-          xorriso -indev meridian-os-1.3-amd64.iso -report_el_torito plain
+          test "$(stat -c %s meridian-os-1.4-amd64.iso)" -lt 2147483648
+          xorriso -indev meridian-os-1.4-amd64.iso -report_el_torito plain
 
       - name: Publish the release
         env:
@@ -35,19 +35,21 @@ jobs:
           cat > notes.md <<'NOTES'
           Write the ISO to a USB stick with balenaEtcher, or Rufus in "DD image" mode, then start the computer from the stick. It needs a 64-bit Intel or AMD PC.
 
-          **New in 1.3**
-          - Dark mode is fixed. After a change of time zone, which the installer made too, programs ignored new colours for hours: windows turned dark while the bars and wallpaper stayed light, or the other way round.
-          - It starts faster. On our test machine, a slow emulated PC without 3D graphics, the time from power-on to the desktop went from about 4 min 45 s to about 3 min. Real computers are much quicker in both versions, and the gain there has not been measured.
-          - Fixed a start-up fault on slow computers: the power service was stopped and restarted over and over because it had only 5 seconds to start. The desktop itself was stopped if it needed more than 40 seconds.
-          - No more black box over the start menu, and shorter black gaps before the desktop. On slow computers the loading screen now stays until the desktop is there.
-          - Background jobs that can wait start a few minutes after the desktop.
+          **New in 1.4**
+          - Three retro themes next to the Default one: Windows 7 style, Windows 98 style and Windows 3.1 style. Each has its own window frames, buttons, bar, start menu, icons and wallpaper. The 3.1 style also opens a Program Manager.
+          - Meridian Mixer has a Themes page to switch between them. The Default theme stays the default.
+          - Every theme has its own boot screen, and choosing a theme sets it. In the 7 style, a purple, a blue and a light blue dot fly around and turn into the Meridian wave.
+          - Meridian Mixer has a boot screen editor: text, picture (also your own), background, movement, speed and colours, with a preview in the window or on the full screen.
+          - Meridian Mixer does its work in the background, so its window does not freeze while a theme changes.
 
-          On computers without 3D graphics the screen still goes black for a moment while switching between light and dark.
+          On the USB stick the start screen itself cannot change; it does on an installed system. File windows that are open while you change the theme keep their old folder pictures until you open them again.
 
-          An installed 1.0, 1.1 or 1.2 does not turn into 1.3 by itself.
+          All artwork is our own. Meridian OS is not made or approved by Microsoft; Windows is its trademark.
+
+          An installed older version does not turn into 1.4 by itself.
 
           Built automatically from this repository. It has not been tested on real computers. The installer can erase a whole disk, so back up your files first.
           NOTES
-          gh release view v1.3 >/dev/null 2>&1 ||
-            gh release create v1.3 --target "$GITHUB_SHA" --title "Meridian OS 1.3" --notes-file notes.md
-          gh release upload v1.3 --clobber meridian-os-1.3-amd64.iso meridian-os-1.3-amd64.iso.sha256
+          gh release view v1.4 >/dev/null 2>&1 ||
+            gh release create v1.4 --target "$GITHUB_SHA" --title "Meridian OS 1.4" --notes-file notes.md
+          gh release upload v1.4 --clobber meridian-os-1.4-amd64.iso meridian-os-1.4-amd64.iso.sha256

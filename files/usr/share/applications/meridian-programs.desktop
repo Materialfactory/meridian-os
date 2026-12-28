@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Program Manager
+Comment=Programs in groups of icons
+Exec=/usr/bin/meridian-programs
+Icon=meridian-start
+Categories=Utility;
+X-KDE-autostart-phase=2

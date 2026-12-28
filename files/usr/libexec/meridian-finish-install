@@ -13,5 +13,6 @@ kernel=$(basename "$(ls /boot/vmlinuz-* | sort -V | tail -1)"); kernel=${kernel#
 rm -f /boot/initrd.img*
 update-initramfs -c -k "$kernel" || exit 1
 ln -sf "initrd.img-$kernel" /boot/initrd.img
+/usr/libexec/meridian-boot-screen attach || echo "the boot screen could not be added"
 rm -f /usr/libexec/meridian-finish-install
 exit 0

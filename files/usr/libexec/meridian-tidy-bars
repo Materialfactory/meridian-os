@@ -1,0 +1,34 @@
+#!/usr/bin/python3 -I
+"""KDE keeps the system tray of every bar that was ever removed, and loads them all at each login. Before the desktop starts, drop those that no bar uses."""
+import os, re, sys
+conf = os.environ.get('XDG_CONFIG_HOME') or os.path.expanduser('~/.config')
+
+
+def sections(path):
+    with open(path, encoding='utf-8') as f:
+        return re.split(r'(?m)^(?=\[)', f.read())
+
+
+def write(path, parts):
+    with open(path + '.tidy', 'w', encoding='utf-8') as f:
+        f.write(''.join(parts))
+    os.chmod(path + '.tidy', 0o600)
+    os.replace(path + '.tidy', path)
+
+
+path = conf + '/plasma-org.kde.plasma.desktop-appletsrc'
+parts = sections(path)
+own = lambda s: (re.match(r'\[Containments\]\[(\d+)\]', s) or [None, None])[1]
+trays = {own(s) for s in parts if re.match(r'\[Containments\]\[\d+\]\n', s) and re.search(r'(?m)^plugin=org\.kde\.plasma\.private\.systemtray$', s)}
+used = set(re.findall(r'(?m)^SystrayContainmentId=(\d+)$', ''.join(parts)))
+gone = trays - used
+if gone and used & trays:
+    write(path, [s for s in parts if own(s) not in gone])
+bars = {own(s) for s in parts if re.match(r'\[Containments\]\[\d+\]\n', s)}
+path = conf + '/plasmashellrc'
+if os.path.exists(path) and bars:
+    parts = sections(path)
+    number = lambda s: (re.match(r'\[PlasmaViews\]\[Panel (\d+)\]', s) or [None, None])[1]
+    keep = [s for s in parts if number(s) is None or number(s) in bars]
+    if len(keep) < len(parts):
+        write(path, keep)

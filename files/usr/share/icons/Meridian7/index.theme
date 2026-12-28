@@ -1,0 +1,12 @@
+[Icon Theme]
+Name=Meridian 7
+Comment=Glossy icons
+Inherits=oxygen,breeze,hicolor
+Directories=apps/scalable
+
+[apps/scalable]
+Size=48
+MinSize=8
+MaxSize=512
+Type=Scalable
+Context=Applications

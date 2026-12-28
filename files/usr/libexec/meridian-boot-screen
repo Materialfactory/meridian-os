@@ -1,0 +1,44 @@
+#!/usr/bin/python3 -I
+"""Sets the boot screen. Started by Meridian Mixer through PolicyKit.
+  meridian-boot-screen style NAME   one of the ready-made ones
+  meridian-boot-screen custom       a scene on standard input
+  meridian-boot-screen attach [FILE]  put it into the boot files again (after they were rebuilt)"""
+import fcntl, json, os, sys
+sys.path.insert(0, '/usr/lib/meridian')
+import bootfiles
+
+READY = '/usr/share/meridian/boot-screens/%s.json'
+WALLS = {'default': 'MeridianHorizon', '7': 'Meridian7', '98': 'Meridian98', '31': 'Meridian31'}
+
+
+def main(a):
+    os.umask(0o022)
+    os.makedirs(bootfiles.HOME, exist_ok=True)
+    lock = open(bootfiles.HOME + '/lock', 'w')
+    fcntl.flock(lock, fcntl.LOCK_EX)
+    # on the USB stick nothing reads it at the next start, but the loading screen and shutting down do
+    live = os.path.isdir('/run/casper') or os.path.exists('/cdrom/casper')
+    if a and a[0] == 'attach' and len(a) <= 2:
+        bootfiles.attach(only=a[1:])
+        return 0
+    if len(a) == 2 and a[0] == 'style' and a[1] in WALLS:
+        with open(READY % a[1]) as f:
+            sc = json.load(f)
+        bootfiles.write(bootfiles.check(sc), boot=not live)
+        # the password screen gets the same wallpaper
+        bootfiles.keep('/usr/share/sddm/themes/breeze/theme.conf.user', ('[General]\ntype=image\nbackground=/usr/share/wallpapers/%s/contents/images/2560x1600.png\n' % WALLS[a[1]]).encode())
+        return 0
+    if a == ['custom']:
+        data = sys.stdin.buffer.read(12000001)
+        bootfiles.need(len(data) <= 12000000, 'too large')
+        bootfiles.write(bootfiles.check(json.loads(data)), boot=not live)
+        return 0
+    print(__doc__, file=sys.stderr)
+    return 2
+
+
+try:
+    sys.exit(main(sys.argv[1:]))
+except (bootfiles.Bad, ValueError, OSError, TypeError) as e:
+    print('meridian-boot-screen: %s' % e, file=sys.stderr)
+    sys.exit(1)

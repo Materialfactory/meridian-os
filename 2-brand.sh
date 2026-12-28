@@ -6,17 +6,19 @@ trap 'umount -l "$R/dev/pts" "$R/dev" "$R/proc" "$R/sys" 2>/dev/null || true' EX
 mount --bind /dev "$R/dev"; mount --bind /dev/pts "$R/dev/pts"; mount -t proc proc "$R/proc"; mount -t sysfs sys "$R/sys"
 cr() { chroot "$R" env -i HOME=/root PATH=/usr/sbin:/usr/bin:/sbin:/bin LC_ALL=C DEBIAN_FRONTEND=noninteractive "$@"; }
 cp -r --no-preserve=ownership files/. "$R/"
-for m in light dark; do
+for m in light dark 7 98 31; do
   L=$R/usr/share/plasma/look-and-feel/org.meridian.$m/contents
-  { echo 'var mix = 1;'; cat files/usr/share/meridian/layout.js; } > "$L/layouts/org.kde.plasma.desktop-layout.js"
-  mkdir -p "$L/splash/images"; cp files/usr/share/plymouth/themes/meridian/{logo.svg,name.png} "$L/splash/images/"
+  case $m in light|dark) mix='var mix = 1, look = "default";';; *) mix="var mix = 2, look = \"$m\";";; esac
+  mkdir -p "$L/layouts" "$L/previews"; { echo "$mix"; cat files/usr/share/meridian/layout.js; } > "$L/layouts/org.kde.plasma.desktop-layout.js"
+  case $m in light|dark) p=default;; *) p=$m;; esac
+  cp "files/usr/share/meridian/themes/preview-$p.png" "$L/previews/preview.png"
 done
 { cat files/usr/share/color-schemes/MeridianLight.colors | sed '/^\[General\]/,/^$/d; /^\[KDE\]/,$d'
   printf '\n[General]\nColorScheme=MeridianLight\nfont=Inter,10,-1,5,50,0,0,0,0,0\nmenuFont=Inter,10,-1,5,50,0,0,0,0,0\ntoolBarFont=Inter,10,-1,5,50,0,0,0,0,0\nsmallestReadableFont=Inter,9,-1,5,50,0,0,0,0,0\nfixed=JetBrains Mono,10,-1,5,50,0,0,0,0,0\nBrowserApplication=org.kde.falkon.desktop\n\n[WM]\nactiveFont=Inter,10,-1,5,57,0,0,0,0,0\n\n[Icons]\nTheme=Meridian\n\n[KDE]\nLookAndFeelPackage=org.meridian.light\nSingleClick=false\nwidgetStyle=Breeze\n'
 } > "$R/etc/xdg/kdeglobals"
 # dark icon set shares the light set's app icons
 for d in apps places; do ln -sfn "../Meridian/$d" "$R/usr/share/icons/MeridianDark/$d"; done
-printf 'DISTRIB_ID=Meridian\nDISTRIB_RELEASE=1.3\nDISTRIB_CODENAME=noble\nDISTRIB_DESCRIPTION="Meridian OS 1.3"\n' > "$R/etc/lsb-release"
+printf 'DISTRIB_ID=Meridian\nDISTRIB_RELEASE=1.4\nDISTRIB_CODENAME=noble\nDISTRIB_DESCRIPTION="Meridian OS 1.4"\n' > "$R/etc/lsb-release"
 chmod -x "$R"/etc/update-motd.d/* 2>/dev/null || true
 rm -f "$R/usr/share/applications/calamares.desktop"
 # the password screen needs the safe drawing settings too
@@ -24,17 +26,17 @@ grep -q meridian "$R/etc/pam.d/sddm-greeter" || echo 'session optional        pa
 # identity (diverted, so base-files updates do not undo it)
 cr dpkg-divert --quiet --local --no-rename --divert /usr/lib/os-release.ubuntu --add /usr/lib/os-release
 cat > "$R/usr/lib/os-release" <<'O'
-PRETTY_NAME="Meridian OS 1.3"
+PRETTY_NAME="Meridian OS 1.4"
 NAME="Meridian OS"
-VERSION_ID="1.3"
-VERSION="1.3"
+VERSION_ID="1.4"
+VERSION="1.4"
 VERSION_CODENAME=noble
 ID=meridian
 ID_LIKE="ubuntu debian"
 UBUNTU_CODENAME=noble
 LOGO=meridian-logo
 O
-printf 'Meridian OS 1.3 \\n \\l\n\n' > "$R/etc/issue"
+printf 'Meridian OS 1.4 \\n \\l\n\n' > "$R/etc/issue"
 echo meridian > "$R/etc/hostname"; printf '127.0.0.1 localhost\n127.0.1.1 meridian\n' > "$R/etc/hosts"
 mkdir -p "$R/etc/netplan"; printf 'network:\n  version: 2\n  renderer: NetworkManager\n' > "$R/etc/netplan/01-network-manager.yaml"; chmod 600 "$R/etc/netplan/01-network-manager.yaml"
 cr locale-gen en_US.UTF-8 >/dev/null; cr update-locale LANG=en_US.UTF-8
@@ -48,6 +50,8 @@ cr systemctl enable meridian-graphics meridian-later.timer power-profiles-daemon
 cr systemctl disable console-setup rsyslog dmesg e2scrub_reap ua-reboot-cmds ubuntu-advantage unattended-upgrades udisks2 accounts-daemon casper-md5check >/dev/null 2>&1
 ln -sf /usr/lib/systemd/system/rsyslog.service "$R/etc/systemd/system/syslog.service"   # its socket looks for it by this name
 cr systemctl disable systemd-networkd-wait-online NetworkManager-wait-online networkd-dispatcher motd-news.timer >/dev/null 2>&1 || true
+# the boot screen as it comes; Meridian Mixer replaces it
+rm -rf "$R/var/lib/meridian/boot"; cr python3 -I -c 'import json, sys; sys.path.insert(0, "/usr/lib/meridian"); import bootfiles as b; b.write(b.check(json.load(open("/usr/share/meridian/boot-screens/default.json"))), boot=False)'
 cr fc-cache -f; cr update-initramfs -u -k all
 # leave no trace of the build machine
 rm -f "$R/usr/sbin/policy-rc.d" "$R"/var/log/*.log "$R"/var/log/apt/* "$R/root/.bash_history"

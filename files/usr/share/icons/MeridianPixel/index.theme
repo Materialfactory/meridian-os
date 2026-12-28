@@ -1,0 +1,27 @@
+[Icon Theme]
+Name=Meridian Pixel
+Comment=Pixel icons for the retro themes
+Inherits=breeze,hicolor
+FollowsColorScheme=true
+Directories=apps/scalable,places/scalable,mimetypes/scalable
+
+[apps/scalable]
+Size=48
+MinSize=8
+MaxSize=512
+Type=Scalable
+Context=Applications
+
+[places/scalable]
+Size=48
+MinSize=8
+MaxSize=512
+Type=Scalable
+Context=Places
+
+[mimetypes/scalable]
+Size=48
+MinSize=8
+MaxSize=512
+Type=Scalable
+Context=MimeTypes

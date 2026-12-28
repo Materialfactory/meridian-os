@@ -1,4 +1,5 @@
 // mix: 0 = Mac side, 1 = even blend, 2 = Windows side
+// look: default, or a retro theme (7, 98, 31), each with one bar at the bottom
 var old = panels();
 for (var i = 0; i < old.length; i++) old[i].remove();
 var u = gridUnit / 18;   // follow the user's font size and scaling
@@ -16,11 +17,20 @@ function floatingPanel() {
 function start(p) {
     var k = p.addWidget("org.kde.plasma.kickoff");
     k.currentConfigGroup = ["General"];
-    k.writeConfig("icon", "meridian-start");
+    k.writeConfig("icon", look === "7" ? "/usr/share/meridian/themes/orb.png" : "meridian-start");
     k.writeConfig("favoritesPortedToKAstats", false);
 }
-function tasks(p) {
-    var t = p.addWidget("org.kde.plasma.icontasks");
+// the cascading menu, with a wide button
+function oldStart(p) {
+    var k = p.addWidget("org.kde.plasma.kicker");
+    k.currentConfigGroup = ["General"];
+    k.writeConfig("useCustomButtonImage", true);
+    k.writeConfig("customButtonImage", "file:///usr/share/meridian/themes/start" + look + ".png");
+    k.writeConfig("favoritesPortedToKAstats", false);
+    k.writeConfig("showRecentContacts", false);
+}
+function tasks(p, kind) {
+    var t = p.addWidget(kind || "org.kde.plasma.icontasks");
     t.currentConfigGroup = ["General"];
     t.writeConfig("launchers", ["org.kde.dolphin", "org.kde.falkon", "org.kde.konsole", "org.kde.kate", "org.kde.kolourpaint",
         "org.kde.kcalc", "org.kde.discover", "meridian-mixer", "systemsettings"]
@@ -33,9 +43,34 @@ function tray(p) {
     c.writeConfig("dateFormat", "custom");
     c.writeConfig("customDateFormat", "ddd d MMM");
     c.writeConfig("dateDisplayFormat", mix < 2 ? 1 : 0);
+    if (look !== "default") {
+        c.writeConfig("showDate", look === "7");
+        c.writeConfig("autoFontAndSize", false);
+        c.writeConfig("fontFamily", look === "7" ? "Open Sans" : "Liberation Sans");
+        c.writeConfig("fontSize", 9);
+    }
 }
 
-if (mix < 2) {
+if (look === "98" || look === "31") {
+    var old98 = new Panel;
+    old98.location = "bottom";
+    old98.height = Math.round(30 * u);
+    oldStart(old98);
+    if (look === "98") {   // the small icons next to Start
+        var q = old98.addWidget("org.kde.plasma.quicklaunch");
+        if (q) {
+            q.currentConfigGroup = ["General"];
+            q.writeConfig("launcherUrls", ["org.kde.dolphin", "org.kde.falkon", "org.kde.konsole", "meridian-mixer"]
+                .map(function (a) { return "file:///usr/share/applications/" + a + ".desktop"; }));
+        }
+    }
+    var list = old98.addWidget("org.kde.plasma.taskmanager");
+    list.currentConfigGroup = ["General"];
+    list.writeConfig("launchers", []);
+    list.writeConfig("maxStripes", 1);
+    list.writeConfig("groupingStrategy", 0);
+    tray(old98);
+} else if (mix < 2) {
     var bar = new Panel;
     bar.location = "top";
     bar.height = Math.round(30 * u);
@@ -55,7 +90,7 @@ if (mix < 2) {
 } else {
     var task = new Panel;
     task.location = "bottom";
-    task.height = Math.round(48 * u);
+    task.height = Math.round((look === "7" ? 42 : 48) * u);
     start(task);
     tasks(task);
     tray(task);

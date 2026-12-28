@@ -1,0 +1,3 @@
+#!/bin/sh
+# After the boot files were rebuilt (a new kernel, an update): add the chosen boot screen again. Never a reason to stop an update.
+[ -d /var/lib/meridian/boot ] && [ -f "$2" ] && /usr/libexec/meridian-boot-screen attach "$2" || true
