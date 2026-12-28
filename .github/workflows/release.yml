@@ -23,10 +23,10 @@ jobs:
 
       - name: Check the ISO
         run: |
-          sha256sum -c meridian-os-1.2-amd64.iso.sha256
+          sha256sum -c meridian-os-1.3-amd64.iso.sha256
           # GitHub release files must be under 2 GiB
-          test "$(stat -c %s meridian-os-1.2-amd64.iso)" -lt 2147483648
-          xorriso -indev meridian-os-1.2-amd64.iso -report_el_torito plain
+          test "$(stat -c %s meridian-os-1.3-amd64.iso)" -lt 2147483648
+          xorriso -indev meridian-os-1.3-amd64.iso -report_el_torito plain
 
       - name: Publish the release
         env:
@@ -35,17 +35,19 @@ jobs:
           cat > notes.md <<'NOTES'
           Write the ISO to a USB stick with balenaEtcher, or Rufus in "DD image" mode, then start the computer from the stick. It needs a 64-bit Intel or AMD PC.
 
-          **New in 1.2**
-          - A new logo: a wave of three ribbons.
-          - A new boot screen with the logo, the name and three moving dots. The desktop's loading screen continues it.
-          - The boot screen can now ask for the password of an encrypted disk.
+          **New in 1.3**
+          - Dark mode is fixed. After a change of time zone, which the installer made too, programs ignored new colours for hours: windows turned dark while the bars and wallpaper stayed light, or the other way round.
+          - It starts faster. On our test machine, a slow emulated PC without 3D graphics, the time from power-on to the desktop went from about 4 min 45 s to about 3 min. Real computers are much quicker in both versions, and the gain there has not been measured.
+          - Fixed a start-up fault on slow computers: the power service was stopped and restarted over and over because it had only 5 seconds to start. The desktop itself was stopped if it needed more than 40 seconds.
+          - No more black box over the start menu, and shorter black gaps before the desktop. On slow computers the loading screen now stays until the desktop is there.
+          - Background jobs that can wait start a few minutes after the desktop.
 
-          The rest of the desktop looks and works as in 1.1.
+          On computers without 3D graphics the screen still goes black for a moment while switching between light and dark.
 
-          An installed 1.0 or 1.1 does not turn into 1.2 by itself.
+          An installed 1.0, 1.1 or 1.2 does not turn into 1.3 by itself.
 
           Built automatically from this repository. It has not been tested on real computers. The installer can erase a whole disk, so back up your files first.
           NOTES
-          gh release view v1.2 >/dev/null 2>&1 ||
-            gh release create v1.2 --target "$GITHUB_SHA" --title "Meridian OS 1.2" --notes-file notes.md
-          gh release upload v1.2 --clobber meridian-os-1.2-amd64.iso meridian-os-1.2-amd64.iso.sha256
+          gh release view v1.3 >/dev/null 2>&1 ||
+            gh release create v1.3 --target "$GITHUB_SHA" --title "Meridian OS 1.3" --notes-file notes.md
+          gh release upload v1.3 --clobber meridian-os-1.3-amd64.iso meridian-os-1.3-amd64.iso.sha256

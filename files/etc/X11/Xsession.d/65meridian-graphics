@@ -1,6 +1,9 @@
 # Sourced at login, before the loading screen. Computers without working 3D graphics get a lighter desktop;
 # settings the user picks still win. The caller uses "set -e", so nothing here may fail.
 if [ -s /run/meridian/graphics.env ]; then set -a; . /run/meridian/graphics.env; set +a; fi
+# for /usr/libexec/meridian-refresh-colours
+if [ -d "${XDG_RUNTIME_DIR:-}" ]; then touch "$XDG_RUNTIME_DIR/meridian-session" || true; rm -f "$XDG_RUNTIME_DIR/meridian-colours" || true; fi
+touch -c "$HOME/.config/kdeglobals" "$HOME/.config/kdedefaults/kdeglobals" 2>/dev/null || true
 meridian_light=1
 for d in /sys/class/drm/card*/device/driver; do
   case "$(basename "$(readlink -f "$d" || true)")" in i915|xe|amdgpu|radeon|nouveau|nvidia*) meridian_light=0;; esac

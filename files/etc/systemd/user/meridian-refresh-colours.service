@@ -1,0 +1,6 @@
+[Unit]
+Description=Make sure every program sees new colour settings
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/meridian-refresh-colours

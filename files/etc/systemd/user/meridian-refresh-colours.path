@@ -1,0 +1,9 @@
+[Unit]
+Description=Notice new colour settings
+PartOf=graphical-session.target
+
+[Path]
+PathChanged=%h/.config/kdeglobals
+
+[Install]
+WantedBy=graphical-session.target

@@ -1,6 +1,6 @@
 #!/usr/bin/python3
 """Meridian Mixer: slide the desktop between Mac and Windows habits."""
-import argparse, os, subprocess, sys
+import argparse, subprocess, sys
 from PyQt5.QtCore import QSettings, QSize, Qt
 from PyQt5.QtDBus import QDBusConnection, QDBusInterface, QDBusMessage
 from PyQt5.QtGui import QIcon, QPixmap
@@ -38,17 +38,6 @@ def set_wall(name):
 def set_mode(mode, wall):
     run('plasma-apply-lookandfeel', '-a', 'org.meridian.' + mode)
     set_wall(wall)
-    if zone_changed():
-        run('systemctl', '--user', 'restart', 'plasma-plasmashell')
-
-
-def zone_changed():
-    """KDE programs stop noticing new colours when the time zone changes under them. True if that happened to the bars."""
-    try:
-        pid = subprocess.run(['systemctl', '--user', 'show', '-P', 'MainPID', 'plasma-plasmashell'], capture_output=True, text=True).stdout.strip()
-        return pid not in ('', '0') and os.lstat('/etc/localtime').st_ctime > os.stat('/proc/' + pid).st_ctime
-    except OSError:
-        return False
 
 
 class Mixer(QWidget):

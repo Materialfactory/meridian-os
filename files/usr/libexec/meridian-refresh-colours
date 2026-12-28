@@ -1,0 +1,24 @@
+#!/bin/sh
+# KDE programs only accept colour settings dated later than the ones they last read, and they remember that date in local time.
+# After a move to a time zone further west it lies in the future, so for hours they ignore every change: a dark mode that is only half dark.
+# So once the time zone has changed during a session, date changed settings later than anything seen before, and announce them again.
+# /etc/X11/Xsession.d/65meridian-graphics puts the dates right at the next login.
+run=${XDG_RUNTIME_DIR:?}; c=${XDG_CONFIG_HOME:-$HOME/.config}; stamp=$run/meridian-colours
+[ -s "$stamp" ] || { [ -e "$run/meridian-session" ] && [ "$(stat -c %Z /etc/localtime)" -gt "$(stat -c %Y "$run/meridian-session")" ]; } || exit 0
+last=$(cat "$stamp" 2>/dev/null); last=${last:-$(date +%s)}
+changed() { for f in "$c/kdeglobals" "$c/kdedefaults/kdeglobals"; do [ -f "$f" ] && [ "$(stat -c %Y "$f")" -ne "$last" ] && return 0; done; return 1; }
+again() {
+  last=$((last + 100000)); echo $last > "$stamp"   # 28 hours, more than between any two time zones
+  for f in "$c/kdeglobals" "$c/kdedefaults/kdeglobals"; do [ -f "$f" ] && touch -c -d "@$last" "$f"; done
+  dbus-send --session --type=signal /KGlobalSettings org.kde.KGlobalSettings.notifyChange int32:0 int32:0
+}
+changed || exit 0
+again
+# KDE may still be in the middle of the change: once more when the settings have been left alone for 4 seconds
+quiet=0; n=0
+while [ $quiet -lt 4 ] && [ $n -lt 30 ]; do
+  sleep 1; n=$((n+1))
+  if changed; then again; quiet=0; else quiet=$((quiet+1)); fi
+done
+again
+exit 0

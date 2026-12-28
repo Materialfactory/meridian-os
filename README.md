@@ -25,6 +25,7 @@ On your own Ubuntu 24.04 computer:
 | `files/usr/share/meridian/layout.js` | the three desktop layouts |
 | `files/usr/bin/meridian-mixer` | the Mac to Windows slider |
 | `files/etc/calamares/` | the installer's settings |
+| `2b-warm.sh` | logs in once at build time, so the first login need not prepare everything |
 | `gen/art.js`, `gen/theme.py` | draw the icons and wallpapers, write the colours and window frames |
 | `files-iso/` | the start menu shown by the USB stick |
 | `test-boot.sh bios\|uefi\|secure` | starts the image in QEMU |
