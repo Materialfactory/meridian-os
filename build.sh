@@ -3,7 +3,8 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 [ "$(id -u)" = 0 ] || { echo "Run this with sudo."; exit 1; }
-apt-get install -y --no-install-recommends debootstrap squashfs-tools xorriso mtools dosfstools grub-common imagemagick
+apt-get install -y --no-install-recommends debootstrap squashfs-tools xorriso mtools dosfstools grub-common imagemagick xvfb
 ./1-base.sh
 ./2-brand.sh
+./2b-warm.sh
 ./3-iso.sh

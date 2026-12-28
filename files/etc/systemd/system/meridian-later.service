@@ -1,0 +1,8 @@
+[Unit]
+Description=Background services that can wait
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/systemctl start --no-block rsyslog.service dmesg.service e2scrub_reap.service ua-reboot-cmds.service ubuntu-advantage.service unattended-upgrades.service
+# checks the USB stick for damage; not there once installed
+ExecStart=-/usr/bin/systemctl start --no-block casper-md5check.service

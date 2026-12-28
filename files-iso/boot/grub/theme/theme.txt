@@ -1,4 +1,9 @@
 desktop-image: "/boot/grub/bg.png"
+terminal-left: "0"
+terminal-top: "0"
+terminal-width: "100%"
+terminal-height: "100%"
+terminal-border: "0"
 title-text: ""
 + image { left = 8% top = 6% file = "logo.png" }
 + label { left = 8% top = 19% text = "Meridian OS" color = "#ffffff" }

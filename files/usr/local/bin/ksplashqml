@@ -1,4 +1,22 @@
 #!/bin/sh
 # The desktop's loading screen. Without working 3D graphics, redraw only the moving dots and not the whole screen each time.
-case ":$XDG_CONFIG_DIRS:" in *:/usr/share/meridian/light-graphics:*) export QT_QUICK_BACKEND=software;; esac
-exec /usr/bin/ksplashqml "$@"
+case ":$XDG_CONFIG_DIRS:" in *:/usr/share/meridian/light-graphics:*) ;; *) exec /usr/bin/ksplashqml "$@";; esac
+export QT_QUICK_BACKEND=software
+# login already started one; the desktop's own request comes second
+lock=${XDG_RUNTIME_DIR:-/tmp}/meridian-splash
+mkdir "$lock" 2>/dev/null || exit 0
+kwin() { dbus-send --session --print-reply --reply-timeout=20000 --dest=org.kde.KWin /Compositor "org.kde.kwin.Compositing.$1" >/dev/null 2>&1; }
+# It always leaves after 30 seconds, which on a slow computer means a black screen. So bring in the next one before that, until the desktop is there.
+/usr/bin/ksplashqml "$@" & old=""; new=$!
+/usr/libexec/meridian-splash-wait & wait=$!
+n=0; paused=""
+while kill -0 $wait 2>/dev/null; do
+  sleep 1; n=$((n+1))
+  if [ $n -ge 16 ]; then /usr/bin/ksplashqml "$@" & old=$new; new=$!; n=0; fi
+  # Behind the loading screen the window manager need not redraw everything for each moving dot: leave the computer to the desktop
+  [ -z "$paused" ] && kwin suspend && paused=1
+done
+[ -n "$paused" ] && kwin resume
+sleep 2; kill $old $new 2>/dev/null
+sleep 60; rmdir "$lock" 2>/dev/null
+exit 0

@@ -1,2 +1,5 @@
 [KDE]
 AnimationDurationFactor=0
+
+[QtQuickRendererSettings]
+SceneGraphBackend=software

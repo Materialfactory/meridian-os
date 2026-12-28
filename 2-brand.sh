@@ -16,7 +16,7 @@ done
 } > "$R/etc/xdg/kdeglobals"
 # dark icon set shares the light set's app icons
 for d in apps places; do ln -sfn "../Meridian/$d" "$R/usr/share/icons/MeridianDark/$d"; done
-printf 'DISTRIB_ID=Meridian\nDISTRIB_RELEASE=1.2\nDISTRIB_CODENAME=noble\nDISTRIB_DESCRIPTION="Meridian OS 1.2"\n' > "$R/etc/lsb-release"
+printf 'DISTRIB_ID=Meridian\nDISTRIB_RELEASE=1.3\nDISTRIB_CODENAME=noble\nDISTRIB_DESCRIPTION="Meridian OS 1.3"\n' > "$R/etc/lsb-release"
 chmod -x "$R"/etc/update-motd.d/* 2>/dev/null || true
 rm -f "$R/usr/share/applications/calamares.desktop"
 # the password screen needs the safe drawing settings too
@@ -24,29 +24,36 @@ grep -q meridian "$R/etc/pam.d/sddm-greeter" || echo 'session optional        pa
 # identity (diverted, so base-files updates do not undo it)
 cr dpkg-divert --quiet --local --no-rename --divert /usr/lib/os-release.ubuntu --add /usr/lib/os-release
 cat > "$R/usr/lib/os-release" <<'O'
-PRETTY_NAME="Meridian OS 1.2"
+PRETTY_NAME="Meridian OS 1.3"
 NAME="Meridian OS"
-VERSION_ID="1.2"
-VERSION="1.2"
+VERSION_ID="1.3"
+VERSION="1.3"
 VERSION_CODENAME=noble
 ID=meridian
 ID_LIKE="ubuntu debian"
 UBUNTU_CODENAME=noble
 LOGO=meridian-logo
 O
-printf 'Meridian OS 1.2 \\n \\l\n\n' > "$R/etc/issue"
+printf 'Meridian OS 1.3 \\n \\l\n\n' > "$R/etc/issue"
 echo meridian > "$R/etc/hostname"; printf '127.0.0.1 localhost\n127.0.1.1 meridian\n' > "$R/etc/hosts"
 mkdir -p "$R/etc/netplan"; printf 'network:\n  version: 2\n  renderer: NetworkManager\n' > "$R/etc/netplan/01-network-manager.yaml"; chmod 600 "$R/etc/netplan/01-network-manager.yaml"
 cr locale-gen en_US.UTF-8 >/dev/null; cr update-locale LANG=en_US.UTF-8
 cr update-alternatives --install /usr/share/plymouth/themes/default.plymouth default.plymouth /usr/share/plymouth/themes/meridian/meridian.plymouth 200 >/dev/null
 cr update-alternatives --set default.plymouth /usr/share/plymouth/themes/meridian/meridian.plymouth
-cr systemctl enable sddm NetworkManager bluetooth >/dev/null 2>&1; cr systemctl set-default graphical.target
-cr systemctl enable meridian-graphics thermald earlyoom unattended-upgrades >/dev/null 2>&1
+# sddm: wait for the graphics driver (meridian-graphics), not for every device
+sed '/systemd-udev-settle/d' "$R/usr/lib/systemd/system/sddm.service" > "$R/etc/systemd/system/sddm.service"
+cr systemctl enable --force sddm NetworkManager bluetooth >/dev/null 2>&1; cr systemctl set-default graphical.target
+cr systemctl enable meridian-graphics meridian-later.timer thermald earlyoom >/dev/null 2>&1
+# not needed to reach the desktop: started later (meridian-later) or when something asks for them
+cr systemctl disable console-setup rsyslog dmesg e2scrub_reap ua-reboot-cmds ubuntu-advantage unattended-upgrades udisks2 power-profiles-daemon accounts-daemon casper-md5check >/dev/null 2>&1
 cr systemctl disable systemd-networkd-wait-online NetworkManager-wait-online networkd-dispatcher motd-news.timer >/dev/null 2>&1 || true
 cr fc-cache -f; cr update-initramfs -u -k all
 # leave no trace of the build machine
 rm -f "$R/usr/sbin/policy-rc.d" "$R"/var/log/*.log "$R"/var/log/apt/* "$R/root/.bash_history"
 rm -rf "$R"/var/lib/apt/lists/* "$R"/tmp/* "$R"/var/tmp/* "$R"/var/cache/apt/*.bin
+# nothing to rebuild at the first start
+cr ldconfig; cr systemd-hwdb update >/dev/null 2>&1 || true; cr journalctl --update-catalog >/dev/null 2>&1 || true
+touch "$R/etc/.updated" "$R/var/.updated"
 : > "$R/etc/machine-id"; rm -f "$R/var/lib/dbus/machine-id"; ln -sf /etc/machine-id "$R/var/lib/dbus/machine-id"
 ln -sf ../run/systemd/resolve/stub-resolv.conf "$R/etc/resolv.conf"
 echo STAGE2-OK

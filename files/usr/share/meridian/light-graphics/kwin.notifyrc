@@ -1,0 +1,3 @@
+# only the loading screen pauses effects, no need to say so
+[Event/compositingsuspendeddbus]
+Action=

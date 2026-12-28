@@ -8,4 +8,17 @@ GALLIUM_OVERRIDE_CPU_CAPS=sse4.1
 QT_NO_CPU_FEATURE="avx avx2 avx512f avx512dq avx512cd avx512bw avx512vl"
 V
 fi
+# The desktop needs the graphics driver. Wait for that alone, not for every device in the computer.
+if ! grep -qw nomodeset /proc/cmdline; then
+  n=0; while [ $n -lt 50 ] && ! ls /dev/dri/card* >/dev/null 2>&1; do sleep 0.2; n=$((n+1)); done
+fi
+# A virtual screen says whether it has 3D (first feature bit). If not, spare the display server 8 seconds of trying, and use the light desktop.
+echo '# written at startup by meridian-graphics' > /run/meridian/xorg.conf
+for d in /sys/bus/virtio/devices/*; do
+  [ "$(cat "$d/device" 2>/dev/null)" = 0x0010 ] || continue
+  case "$(cat "$d/features")" in 0*)
+    touch /run/meridian/light
+    printf 'Section "Device"\n  Identifier "Virtual screen"\n  Driver "modesetting"\n  Option "AccelMethod" "none"\nEndSection\n' > /run/meridian/xorg.conf;;
+  esac
+done
 exit 0

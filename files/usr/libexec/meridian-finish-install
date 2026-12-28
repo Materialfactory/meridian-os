@@ -1,6 +1,7 @@
 #!/bin/bash
 # Runs inside the newly installed system: drop the live-only parts and build its boot files
 export DEBIAN_FRONTEND=noninteractive
+rm -f /etc/initramfs-tools/hooks/meridian-live /etc/initramfs-tools/scripts/casper-bottom/25meridian
 rm -f /etc/casper.conf /etc/sudoers.d/casper /etc/skel/Desktop/*.desktop
 rm -f /home/*/Desktop/meridian-install.desktop /usr/share/applications/meridian-install.desktop
 sed -i '/^This is a live system/,$d' /etc/skel/Desktop/*.txt /home/*/Desktop/*.txt 2>/dev/null

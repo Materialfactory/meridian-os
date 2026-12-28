@@ -1,0 +1,12 @@
+#!/bin/sh -e
+# Live system only: keep the few casper steps Meridian needs. Removed by the installer.
+case "$1" in prereqs) echo casper; exit 0;; esac
+C=$DESTDIR/scripts/casper; [ -f "$C" ] || exit 0
+cd "$DESTDIR/scripts/casper-bottom"
+for f in *; do case $f in 05mountpoints|12fstab|25disable_cdrom.mount|25meridian|99casperboot) ;; *) rm -f "$f";; esac; done
+[ -x 25meridian ] || { echo "meridian-live: 25meridian is missing" >&2; exit 1; }
+# those steps were the only users of debconf
+sed -i -e "/# Open up two fifo's/,/^    exec 4</d" -e "/# Close the fd's associated/,/^    rm -rf \"\$DEBCONF_TMPDIR\"/d" "$C"
+if grep -qi debconf "$C" || ! grep -q 'run_scripts /scripts/casper-bottom' "$C" || ! sh -n "$C"; then echo "meridian-live: casper has changed, check this hook" >&2; exit 1; fi
+# the live system never starts over a network
+rm -rf "$DESTDIR"/usr/lib/modules/*/kernel/drivers/net "$DESTDIR"/usr/lib/modules/*/kernel/drivers/infiniband "$DESTDIR"/usr/lib/firmware/mellanox

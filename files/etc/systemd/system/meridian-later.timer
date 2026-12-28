@@ -1,0 +1,9 @@
+[Unit]
+Description=Start background services once the desktop is up
+
+[Timer]
+OnBootSec=4min
+AccuracySec=10s
+
+[Install]
+WantedBy=timers.target

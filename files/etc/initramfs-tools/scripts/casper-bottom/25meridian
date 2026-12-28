@@ -1,0 +1,13 @@
+#!/bin/sh
+# Prepares the live session: a guest account that logs in by itself. Does in one step what casper does with some thirty general ones.
+[ "$1" = prereqs ] && { echo ""; exit 0; }
+. /etc/casper.conf
+groups=""
+for g in adm cdrom sudo dip plugdev audio video netdev bluetooth lpadmin scanner; do grep -q "^$g:" /root/etc/group && groups="$groups,$g"; done
+# U6aMy0wojraho is an empty password
+chroot /root useradd -m -u 1000 -U -s /bin/bash -c "$USERFULLNAME" -G "${groups#,}" -p U6aMy0wojraho "$USERNAME"
+echo "$USERNAME  ALL=(ALL) NOPASSWD: ALL" > /root/etc/sudoers.d/casper; chmod 440 /root/etc/sudoers.d/casper
+printf '[Autologin]\nUser=%s\nSession=plasma.desktop\n' "$USERNAME" >> /root/etc/sddm.conf
+# the boot files on the stick cannot be rebuilt
+mv /root/usr/sbin/update-initramfs /root/usr/sbin/update-initramfs.distrib
+printf '#!/bin/sh\necho "update-initramfs is disabled in the live session"\n' > /root/usr/sbin/update-initramfs; chmod 755 /root/usr/sbin/update-initramfs
