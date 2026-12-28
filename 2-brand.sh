@@ -50,6 +50,8 @@ cr systemctl enable meridian-graphics meridian-later.timer power-profiles-daemon
 cr systemctl disable console-setup rsyslog dmesg e2scrub_reap ua-reboot-cmds ubuntu-advantage unattended-upgrades udisks2 accounts-daemon casper-md5check >/dev/null 2>&1
 ln -sf /usr/lib/systemd/system/rsyslog.service "$R/etc/systemd/system/syslog.service"   # its socket looks for it by this name
 cr systemctl disable systemd-networkd-wait-online NetworkManager-wait-online networkd-dispatcher motd-news.timer >/dev/null 2>&1 || true
+# Meridian Mixer needs this one to set the boot screen; without it the build must not go on
+[ -u "$R/usr/bin/pkexec" ] || { echo "pkexec is missing"; exit 1; }
 # the boot screen as it comes; Meridian Mixer replaces it
 rm -rf "$R/var/lib/meridian/boot"; cr python3 -I -c 'import json, sys; sys.path.insert(0, "/usr/lib/meridian"); import bootfiles as b; b.write(b.check(json.load(open("/usr/share/meridian/boot-screens/default.json"))), boot=False)'
 cr fc-cache -f; cr update-initramfs -u -k all

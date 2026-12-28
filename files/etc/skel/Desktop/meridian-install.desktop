@@ -2,6 +2,6 @@
 Type=Application
 Name=Install Meridian OS
 Comment=Put Meridian OS on this computer
-Exec=sudo -E calamares
+Exec=kde-inhibit --power --screenSaver sudo -E calamares
 Icon=meridian-install
 Categories=Qt;System;

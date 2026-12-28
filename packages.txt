@@ -1,7 +1,7 @@
 # system
 linux-image-generic casper initramfs-tools systemd-resolved locales sudo plymouth plymouth-label plymouth-theme-spinner
 network-manager wpasupplicant iw rfkill wireless-regdb bluez usbutils pciutils curl ca-certificates nano less man-db bash-completion neofetch
-pipewire pipewire-pulse pipewire-alsa wireplumber rtkit alsa-ucm-conf upower power-profiles-daemon udisks2 ntfs-3g exfatprogs dosfstools polkitd xdg-user-dirs xdg-utils
+pipewire pipewire-pulse pipewire-alsa wireplumber rtkit alsa-ucm-conf upower power-profiles-daemon udisks2 ntfs-3g exfatprogs dosfstools polkitd pkexec xdg-user-dirs xdg-utils
 # stability
 earlyoom systemd-zram-generator thermald unattended-upgrades mesa-utils
 # desktop
