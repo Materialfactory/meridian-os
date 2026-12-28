@@ -11,15 +11,25 @@ STEPS = 24   # pictures of the wave while the dots draw it
 ANIMS = {'orbit': 'Three dots', 'lights': 'Dots that become the logo', 'blocks': 'Moving blocks', 'band': 'Colour band at the bottom', 'none': 'Nothing moves'}
 LOGOS = {'wave': 'Meridian wave', 'pixel': 'Wave in pixels', 'picture': 'My own picture', 'none': 'No picture'}
 BACKS = {'plain': 'Two colours', 'clouds': 'Sky with clouds'}
+
+
+def version():
+    try:
+        with open('/etc/os-release', encoding='utf-8') as f:
+            return re.search(r'(?m)^VERSION_ID="?([^"\n]*)', f.read())[1]
+    except (OSError, TypeError):
+        return ''
+
+
 STYLES = {
     'default': dict(text='', text2='', top='#0b0f16', bottom='#0b0f16', ink='#ffffff', back='plain', logo='wave', anim='orbit', speed=1.0),
     '7': dict(text='Starting Meridian', text2='', top='#000000', bottom='#000000', ink='#ffffff', back='plain', logo='wave', anim='lights', speed=1.0),
     '98': dict(text='Meridian', text2='98 style', top='#3f7fd0', bottom='#cfe6fb', ink='#10204c', back='clouds', logo='wave', anim='band', speed=1.0),
-    '31': dict(text='MERIDIAN', text2='Operating System', top='#0000aa', bottom='#0000aa', ink='#ffffff', back='plain', logo='pixel', anim='blocks', speed=1.0),
+    '31': dict(text='Meridian OS', text2=('Version ' + version()).strip(), top='#000000', bottom='#000000', ink='#000000', back='plain', logo='pixel', anim='blocks', speed=1.0),
 }
 for _k, _v in STYLES.items():
     _v['style'] = _k
-FONTS = {'default': ('Inter', 57), '7': ('Open Sans', 50), '98': ('Liberation Sans', 75), '31': ('Liberation Serif', 75)}
+FONTS = {'default': ('Inter', 57), '7': ('Open Sans', 50), '98': ('Liberation Sans', 75), '31': ('P052', 50)}
 
 
 def png(im):
@@ -52,6 +62,72 @@ def words(text, family, weight, px, ink, spacing=0.0):
     p.drawText(QRectF(0, 0, w, h), Qt.AlignCenter, text)
     p.end()
     return im, w / 2, h / 2
+
+
+# The 3.1 style: a blue panel, drawn dot by dot like a 640x480 screen and enlarged without smoothing. Sizes are in those dots.
+PANEL, PW, PH, DOT = '#5a9cc4', 396, 474, 970 / 474
+SHADE = '#3f7a9f'
+
+
+def dots(im):
+    return im.scaled(im.width() * 3, im.height() * 3, Qt.IgnoreAspectRatio, Qt.FastTransformation)
+
+
+def panel():
+    im, p = canvas(PW, PH)
+    p.setRenderHints(QPainter.Antialiasing, False)
+    p.fillRect(im.rect(), QColor(PANEL))
+    for x, up, down, n in ((0, '#8cc3e0', SHADE, 4), (13, SHADE, '#8cc3e0', 1), (14, '#8cc3e0', SHADE, 1)):   # a raised edge and a groove
+        for i in range(x, x + n):
+            w, h = PW - 2 * i, PH - 2 * i
+            for c, q in ((up, (i, i, w, 1)), (up, (i, i, 1, h)), (down, (i, i + h - 1, w, 1)), (down, (i + w - 1, i, 1, h))):
+                p.fillRect(*q, QColor(c))
+    p.end()
+    return dots(im)
+
+
+def lettering(text, family, px, ink, small, widest=340):
+    """words with a shadow, in dots"""
+    f = QFont(family)
+    f.setStyleStrategy(QFont.NoAntialias)
+    f.setCapitalization(QFont.SmallCaps if small else QFont.MixedCase)
+    while True:
+        f.setPixelSize(px)
+        m = QFontMetricsF(f)
+        if m.horizontalAdvance(text) <= widest or px <= 9:
+            break
+        px -= 1
+    w, h, off = min(math.ceil(m.horizontalAdvance(text)) + 8, widest + 20), math.ceil(m.height()) + 6, 3 if small else 2
+    im, p = canvas(w, h)
+    p.setRenderHints(QPainter.Antialiasing | QPainter.TextAntialiasing, False)
+    p.setFont(f)
+    for d, c in ((off, SHADE), (0, ink)):
+        p.setPen(QColor(c))
+        p.drawText(QRectF(d - off / 2, d - off / 2, w, h), Qt.AlignCenter, text)
+    p.end()
+    return dots(im), w * DOT, h * DOT
+
+
+def stamped(small):
+    """a picture in dots with a black outline and a shadow"""
+    w, h = small.width() + 12, small.height() + 12
+    im, p = canvas(w, h)
+    p.setRenderHints(QPainter.Antialiasing | QPainter.SmoothPixmapTransform, False)
+    def flat(c):
+        q = small.convertToFormat(QImage.Format_ARGB32_Premultiplied)
+        r = QPainter(q)
+        r.setCompositionMode(QPainter.CompositionMode_SourceIn)
+        r.fillRect(q.rect(), QColor(c))
+        r.end()
+        return q
+    ring = [(x, y) for x in range(-3, 4) for y in range(-3, 4) if x * x + y * y <= 10]
+    for c, off in ((SHADE, 5), ('#000000', 0)):
+        q = flat(c)
+        for x, y in ring:
+            p.drawImage(4 + x + off, 4 + y + off, q)
+    p.drawImage(4, 4, small)
+    p.end()
+    return dots(im), w * DOT, h * DOT
 
 
 def disc(colour, size, soft):
@@ -216,17 +292,22 @@ def scene(spec):
         logo = QImage(LOGO)
         logo = logo.copy(rim(logo))
         if s['logo'] == 'pixel':
-            small = logo.scaledToWidth(44, Qt.SmoothTransformation).convertToFormat(QImage.Format_ARGB32)
+            small = logo.scaledToWidth(262 if s['style'] == '31' else 44, Qt.SmoothTransformation).convertToFormat(QImage.Format_ARGB32)
             pal = [QColor(c) for c in WAVE]
             for y in range(small.height()):
                 for x in range(small.width()):
                     c = small.pixelColor(x, y)
                     best = min(pal, key=lambda q: (q.red() - c.red()) ** 2 + (q.green() - c.green()) ** 2 + (q.blue() - c.blue()) ** 2)
                     small.setPixelColor(x, y, best if c.alpha() > 110 else QColor(0, 0, 0, 0))
-            logo = small.scaled(small.width() * 14, small.height() * 14)
-        lw = 309 if s['style'] in ('default', '7') else 400
+            logo = small if s['style'] == '31' else small.scaled(small.width() * 14, small.height() * 14)
+        lw = 309 if s['style'] in ('default', '7') else 540 if s['style'] == '31' else 400
         lh = lw * logo.height() / logo.width()
-    ly = 0 if s['style'] == 'default' else -40
+        if s['logo'] == 'pixel' and s['style'] == '31':
+            logo, lw, lh = stamped(small)
+    row = lambda y: 86 + (y - PH / 2) * DOT   # the 3.1 panel sits in the middle of the screen
+    ly = 0 if s['style'] == 'default' else row(128) if s['style'] == '31' else -40
+    if s['style'] == '31':
+        add('frame', panel(), PW * DOT, PH * DOT, 0, row(PH / 2), 1)
     morph = anim == 'lights' and s['logo'] == 'wave'
     if logo is not None:
         if anim == 'lights':
@@ -235,15 +316,9 @@ def scene(spec):
             add('glow', disc('#5aa8ff', 360, True), 560, 560, 0, ly, 1, 1, pulse, 'motion')
         else:
             o = 1
-        if s['style'] == '31':
-            im, p = canvas(900, 500)
-            for q, c in ((0, '#000000'), (4, '#c0c0c0'), (16, '#000000'), (20, '#ffffff')):
-                p.fillRect(QRectF(q, q, 900 - 2 * q, 500 - 2 * q), QColor(c))
-            p.end()
-            add('frame', im, 540, 300, 0, ly, 1)
         add('logo', logo, lw, lh, 0, ly, 2, 1, o)
     # ---- words
-    y = 163 if s['style'] == 'default' else ly + (225 if s['style'] in ('31', '98') else 190)
+    y = 163 if s['style'] == 'default' else row(272) if s['style'] == '31' else ly + (225 if s['style'] == '98' else 190)
     text = s['text'].strip()[:40]
     if not text and s['style'] == 'default':
         name = QImage(LOGO.replace('logo', 'name'))
@@ -253,14 +328,20 @@ def scene(spec):
             p.fillRect(name.rect(), QColor(s['ink']))
             p.end()
         add('name', name, 280, 55, 0, y, 2)
-    elif text:
-        im, w, h = words(text, family, 50 if s['style'] in ('default', '7') else 75, {'7': 34, 'default': 44}.get(s['style'], 66), s['ink'], 4 if s['style'] == '31' else 0)
+    elif text and s['style'] == '31':
+        im, w, h = lettering(text, family, 62, s['ink'], True)
         add('name', im, w, h, 0, y, 2)
-    if s['text2'].strip():
+    elif text:
+        im, w, h = words(text, family, 50 if s['style'] in ('default', '7') else 75, {'7': 34, 'default': 44}.get(s['style'], 66), s['ink'])
+        add('name', im, w, h, 0, y, 2)
+    if s['text2'].strip() and s['style'] == '31':
+        im, w, h = lettering(s['text2'].strip()[:60], family, 30, s['ink'], False)
+        add('line', im, w, h, 0, row(356), 2)
+    elif s['text2'].strip():
         im, w, h = words(s['text2'].strip()[:60], family, 50, 26 if s['style'] in ('default', '7') else 32, s['ink'])
         add('line', im, w, h, 0, y + (48 if s['style'] in ('default', '7') else 60), 2)
     # ---- movement
-    ay = 280 if s['style'] == 'default' else y + (120 if s['text2'].strip() else 90)
+    ay = 280 if s['style'] == 'default' else row(420) if s['style'] == '31' else y + (120 if s['text2'].strip() else 90)
     if anim == 'orbit':   # each dot glides through the centre on its own line, largest at the ends
         for i, c in enumerate(WAVE[::-1]):
             a = math.pi / 2 - i * math.pi * 2 / 3

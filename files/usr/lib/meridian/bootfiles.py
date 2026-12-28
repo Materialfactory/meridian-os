@@ -98,7 +98,7 @@ fun normal() { global.moving = 1; prompt.SetOpacity(0); entry.SetOpacity(0); }
 Plymouth.SetDisplayPasswordFunction(password);
 Plymouth.SetDisplayNormalFunction(normal);
 note = Sprite();
-fun message(text) { note.SetImage(Image.Text(text, INK)); note.SetPosition(X + 40, Y + H - 60, 9); }
+fun message(text) { note.SetImage(Image.Text(text, NOTE)); note.SetPosition(X + 40, Y + H - 60, 9); }
 Plymouth.SetMessageFunction(message);
 '''
 
@@ -157,7 +157,7 @@ def script(sc):
         step += '%s.SetPosition(cx + %s[n] * u, mid + %s[n] * u, %d); %s.SetOpacity(%s * %s);\n' % (k('e'), k('x'), k('y'), e['z'], k('e'), k('o') + '[n]' if 'o' in lists else g(e['o']), shown)
     out += '\n// 50 calls a second, a new picture every second one\nt = 0; n = 0;\nfun refresh() {\n  t++; if (t %% 2) return;\n  n = Math.Int(t / 2); if (n >= %d) { n = %d; t = %d; }\n%s}\nPlymouth.SetRefreshFunction(refresh);\n' % (
         sc['frames'], sc['intro'], sc['intro'] * 2, step)
-    return out + TAIL.replace('INK', rgb(sc['ink']))
+    return out + TAIL.replace('INK', rgb(sc['ink'])).replace('NOTE', '0, 0, 0' if sum(int(sc['bottom'][i:i + 2], 16) for i in (1, 3, 5)) > 380 else '1, 1, 1')
 
 
 def theme(sc):
