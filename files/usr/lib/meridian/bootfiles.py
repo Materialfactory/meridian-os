@@ -87,11 +87,11 @@ prompt = Sprite(); entry = Sprite();
 fun password(text, count) {
   global.moving = 0;
   image = Image.Text(text, INK);
-  prompt.SetImage(image); prompt.SetPosition(cx - image.GetWidth() / 2, mid + 250 * u, 9);
+  prompt.SetImage(image); prompt.SetPosition(cx - image.GetWidth() / 2, mid + ASK * u, 9);
   stars = ""; for (n = 0; n < count; n++) stars = stars + "* ";
   if (count == 0) stars = " ";
   image = Image.Text(stars, INK);
-  entry.SetImage(image); entry.SetPosition(cx - image.GetWidth() / 2, mid + 300 * u, 9);
+  entry.SetImage(image); entry.SetPosition(cx - image.GetWidth() / 2, mid + ASK * u + 44 * u, 9);
   prompt.SetOpacity(1); entry.SetOpacity(1);
 }
 fun normal() { global.moving = 1; prompt.SetOpacity(0); entry.SetOpacity(0); }
@@ -157,7 +157,9 @@ def script(sc):
         step += '%s.SetPosition(cx + %s[n] * u, mid + %s[n] * u, %d); %s.SetOpacity(%s * %s);\n' % (k('e'), k('x'), k('y'), e['z'], k('e'), k('o') + '[n]' if 'o' in lists else g(e['o']), shown)
     out += '\n// 50 calls a second, a new picture every second one\nt = 0; n = 0;\nfun refresh() {\n  t++; if (t %% 2) return;\n  n = Math.Int(t / 2); if (n >= %d) { n = %d; t = %d; }\n%s}\nPlymouth.SetRefreshFunction(refresh);\n' % (
         sc['frames'], sc['intro'], sc['intro'] * 2, step)
-    return out + TAIL.replace('INK', rgb(sc['ink'])).replace('NOTE', '0, 0, 0' if sum(int(sc['bottom'][i:i + 2], 16) for i in (1, 3, 5)) > 380 else '1, 1, 1')
+    # the question goes below the words
+    ask = max([210] + [e['y'] + e['h'] / 2 for e in sc['els'] if e['img'] in ('name', 'line') and not isinstance(e['y'], list)]) + 30
+    return out + TAIL.replace('ASK', '%g' % ask).replace('INK', rgb(sc['ink'])).replace('NOTE', '0, 0, 0' if sum(int(sc['bottom'][i:i + 2], 16) for i in (1, 3, 5)) > 380 else '1, 1, 1')
 
 
 def theme(sc):
