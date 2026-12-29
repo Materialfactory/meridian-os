@@ -6,7 +6,8 @@ trap 'umount -l "$R/dev/pts" "$R/dev" "$R/proc" "$R/sys" 2>/dev/null || true' EX
 mount --bind /dev "$R/dev"; mount --bind /dev/pts "$R/dev/pts"; mount -t proc proc "$R/proc"; mount -t sysfs sys "$R/sys"
 cr() { chroot "$R" env -i HOME=/root PATH=/usr/sbin:/usr/bin:/sbin:/bin LC_ALL=C DEBIAN_FRONTEND=noninteractive "$@"; }
 cp -r --no-preserve=ownership files/. "$R/"
-for m in light dark 11 10 ubuntu 7 98 31; do
+python3 tools/patch-appmenu.py "$R"
+for m in light dark mac 11 10 ubuntu 7 98 31; do
   L=$R/usr/share/plasma/look-and-feel/org.meridian.$m/contents
   case $m in light|dark) mix='var mix = 1, look = "default";';; *) mix="var mix = 2, look = \"$m\";";; esac
   mkdir -p "$L/layouts" "$L/previews"; { echo "$mix"; cat files/usr/share/meridian/layout.js; } > "$L/layouts/org.kde.plasma.desktop-layout.js"

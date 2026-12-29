@@ -12,7 +12,7 @@ It needs a 64-bit Intel or AMD PC. Macs with Apple chips cannot start it. For a 
 
 ## Themes
 
-Meridian Mixer switches between Default, Windows 11, Windows 10, Ubuntu 24.04, Windows 7, Windows 98 and Windows 3.1 style, each with a matching boot screen. A box there adds the extras of the Windows styles, such as the Media Center in the 7 style. Its Boot screen page edits the boot screen.
+Meridian Mixer switches between Default, macOS, Windows 11, Windows 10, Ubuntu 24.04, Windows 7, Windows 98 and Windows 3.1 style, each with a matching boot screen. A box there adds the extras of the Windows styles, such as the Media Center in the 7 style. Its Boot screen page edits the boot screen.
 
 ## Build it
 
@@ -27,7 +27,7 @@ On your own Ubuntu 24.04 computer:
 | `packages.txt` | every package that goes in |
 | `files/` | everything copied over the base system |
 | `files/usr/share/meridian/layout.js` | the desktop layouts |
-| `files/usr/bin/meridian-mixer` | Meridian Mixer: themes, the Mac to Windows slider, the boot screen editor |
+| `files/usr/bin/meridian-mixer` | Meridian Mixer: themes, light or dark, wallpapers, the boot screen editor |
 | `files/usr/lib/meridian/` | draws boot screens and writes them for Plymouth |
 | `tools/` | draws the themes, icons, wallpapers and ready-made boot screens, and makes the sound of the Media Center |
 | `files/usr/bin/meridian-media` | the Media Center of the 7 style |

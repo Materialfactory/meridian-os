@@ -1,16 +1,17 @@
 #!/usr/bin/python3
-"""Meridian Mixer: themes, the blend of Mac and Windows habits, and the boot screen."""
+"""Meridian Mixer: themes, light or dark, wallpapers, and the boot screen."""
 import argparse, fcntl, getpass, json, os, subprocess, sys, tempfile
 sys.path.insert(0, '/usr/lib/meridian')
 
-THEMES = {'default': ('Default', 'Meridian as it comes: mix Mac and Windows habits, light or dark'),
+THEMES = {'default': ('Default', 'Meridian as it comes, light or dark'),
+          'mac': ('macOS style', 'A menu bar on top, a dock that grows under the mouse and round window buttons'),
           '11': ('Windows 11 style', 'Rounded windows, a centred bar and a floating start menu'),
           '10': ('Windows 10 style', 'Square windows, a dark bar and a start menu with tiles'),
           'ubuntu': ('Ubuntu 24.04 style', 'A dock on the left, a black top bar and orange details'),
           '7': ('Windows 7 style', 'Glass, a round start button and glossy icons'),
           '98': ('Windows 98 style', 'Grey bars, a Start button and pixel icons'),
           '31': ('Windows 3.1 style', 'Program Manager, and icons at the bottom of the desktop')}
-FONTS = {'default': ('Inter,10', 'Inter,9', 'Inter,10,-1,5,57'), '11': ('Meridian UI,9', 'Meridian UI,8', 'Meridian UI,9,-1,5,50'), '10': ('Meridian UI,9', 'Meridian UI,8', 'Meridian UI,9,-1,5,50'), 'ubuntu': ('Ubuntu,11', 'Ubuntu,9', 'Ubuntu,11,-1,5,75'),
+FONTS = {'default': ('Inter,10', 'Inter,9', 'Inter,10,-1,5,57'), '11': ('Meridian UI,9', 'Meridian UI,8', 'Meridian UI,9,-1,5,50'), '10': ('Meridian UI,9', 'Meridian UI,8', 'Meridian UI,9,-1,5,50'), 'mac': ('Inter,10', 'Inter,9', 'Inter,10,-1,5,63'), 'ubuntu': ('Ubuntu,11', 'Ubuntu,9', 'Ubuntu,11,-1,5,75'),
          '7': ('Meridian UI,9', 'Meridian UI,8', 'Meridian UI,9,-1,5,50'), '98': ('Meridian Pixel,9', 'Meridian Pixel,8', 'Meridian Pixel,9,-1,5,75'), '31': ('Meridian Pixel,9', 'Meridian Pixel,8', 'Meridian Pixel,10,-1,5,75')}
 STYLES = {'7': 'Fusion', '98': 'Windows', '31': 'Windows'}   # of buttons and menus
 # what stands on the desktop: file name, name, icon, address
@@ -20,12 +21,12 @@ DESK = {'11': [('d', 'Recycle Bin', 'user-trash', 'trash:/')], '7': [('d', 'Recy
 MORE = {'11': [('a', 'This PC', 'computer', 'file:///'), ('b', '$USER', 'folder', 'file://$HOME'), ('c', 'Network', 'folder-network', 'remote:/'), ('e', 'Control Panel', 'preferences-system', 'app:systemsettings')],
         '7': [('a', 'Computer', 'computer', 'file:///'), ('b', '$USER', 'folder', 'file://$HOME'), ('c', 'Network', 'folder-network', 'remote:/'), ('e', 'Control Panel', 'preferences-system', 'app:systemsettings'), ('f', 'Media Center', 'meridian-media', 'app:meridian-media')],
         '98': [('b', 'My Documents', 'folder-documents', 'file://$DOCS'), ('c', 'Network Neighborhood', 'folder-network', 'remote:/'), ('e', 'The Internet', 'internet-web-browser', 'app:falkon'), ('f', 'Control Panel', 'preferences-system', 'app:systemsettings')]}
+DESK['mac'] = [('hd', 'Meridian HD', 'drive-harddisk', 'file:///')]
 DESK['10'], MORE['10'] = DESK['11'], MORE['11']
 WINDOWS = ('11', '10', '7', '98', '31')
 LAYOUT = '/usr/share/meridian/layout.js'
-BUTTONS = {0: ('XIA', ''), 1: ('', 'IAX'), 2: ('', 'IAX'), '11': ('M', 'IAX'), '10': ('M', 'IAX'), 'ubuntu': ('', 'IAX'), '7': ('', 'IAX'), '98': ('M', 'IAX'), '31': ('X', 'IA')}
-WALLS = {'Horizon': 'Horizon', 'Ridge': 'Ridge', 'Slate': 'Slate', '11': 'Bloom', '10': 'Light beams', 'ubuntu': 'Aubergine', '7': 'Blue light', '98': 'Teal', '31': 'Small waves'}
-NAMES = ['Mac side', 'Even blend', 'Windows side']
+BUTTONS = {0: ('XIA', ''), 1: ('', 'IAX'), 2: ('', 'IAX'), 'mac': ('XIA', ''), '11': ('M', 'IAX'), '10': ('M', 'IAX'), 'ubuntu': ('', 'IAX'), '7': ('', 'IAX'), '98': ('M', 'IAX'), '31': ('X', 'IA')}
+WALLS = {'Horizon': 'Horizon', 'Ridge': 'Ridge', 'Slate': 'Slate', 'mac': 'Hills', '11': 'Bloom', '10': 'Light beams', 'ubuntu': 'Aubergine', '7': 'Blue light', '98': 'Teal', '31': 'Small waves'}
 BOOT = ['pkexec', '/usr/libexec/meridian-boot-screen']
 HOME = os.path.expanduser('~')
 PICTURE = os.path.join(os.environ.get('XDG_DATA_HOME') or HOME + '/.local/share', 'meridian', 'boot-picture.png')
@@ -165,8 +166,8 @@ class Work:
         # the old file managers had their menus in view
         self.conf('dolphinrc', ['MainWindow'], 'MenuBar', 'Enabled' if t in ('98', '31') else 'Disabled')
         self.say('Moving the bars')
-        self.layout(self.st.value('mix', 1, int) if plain else 2, t)
-        self.buttons(self.st.value('mix', 1, int) if plain else t)
+        self.layout(1 if plain else 2, t)
+        self.buttons(1 if plain else t)
         self.say('Changing the wallpaper')
         self.st.setValue('shown', self.st.value('wall', 'Horizon') if plain else t)
         self.wall(self.st.value('shown'))
@@ -202,14 +203,6 @@ def work(a, st):
         else:
             w.mode(a.mode)
             w.wall(st.value('shown', st.value('wall', 'Horizon')))
-    if a.mix is not None:
-        st.setValue('mix', a.mix)
-        if now != 'default':
-            w.theme('default')
-        else:
-            w.say('Moving the bars')
-            w.layout(a.mix, 'default')
-            w.buttons(a.mix)
     if a.wall:
         w.say('Changing the wallpaper')
         st.setValue('shown', a.wall)
@@ -351,7 +344,7 @@ def window(st, page):
             self.tabs = QTabWidget()
             v.addWidget(self.tabs)
             self.tabs.addTab(self.page_themes(), 'Themes')
-            self.tabs.addTab(self.page_blend(), 'Mac or Windows')
+            self.tabs.addTab(self.page_look(), 'Appearance')
             self.tabs.addTab(self.page_boot(), 'Boot screen')
             self.tabs.setCurrentIndex(page)
             h = QHBoxLayout()
@@ -465,25 +458,14 @@ def window(st, page):
             if st.value('theme', 'default') in WINDOWS:
                 self.work(['--extras', 'on' if on else 'off'], 'Adding the extras' if on else 'Taking the extras away')
 
-        def page_blend(self):
+        def page_look(self):
             w = QWidget()
             v = QVBoxLayout(w)
             v.setContentsMargins(20, 14, 20, 14)
             v.setSpacing(8)
-            self.note = QLabel('These two belong to the Default theme. Using them switches back to it.')
+            self.note = QLabel('Light and dark belong to the Default theme. Using them switches back to it.')
             v.addWidget(self.note)
-            self.head(v, 'Mac or Windows?')
-            self.slider = QSlider(Qt.Horizontal, minimum=0, maximum=2, pageStep=1, tickInterval=1, tickPosition=QSlider.TicksBelow)
-            self.slider.setAccessibleName('Layout blend')
-            self.slider.setValue(st.value('mix', 1, int))
-            self.slider.valueChanged.connect(lambda n: self.work(['--mix', str(n)], 'Moving the bars', after=self.load_boot))
-            v.addWidget(self.slider)
-            g = QGridLayout()
-            for i, (n, a) in enumerate(zip(NAMES, (Qt.AlignLeft, Qt.AlignHCenter, Qt.AlignRight))):
-                g.addWidget(QLabel(n), 0, i, a)
-                g.setColumnStretch(i, 1)
-            v.addLayout(g)
-            self.head(v, 'Appearance')
+            self.head(v, 'Light or dark')
             h = QHBoxLayout()
             self.modes = QButtonGroup(self)
             for m in ('light', 'dark'):
@@ -586,9 +568,6 @@ def window(st, page):
                 for b in group.buttons():
                     b.setChecked(b.property('value') == value)
                 group.setExclusive(True)
-            self.slider.blockSignals(True)
-            self.slider.setValue(st.value('mix', 1, int))
-            self.slider.blockSignals(False)
             self.note.setVisible(now != 'default')
 
         # ---- the boot screen editor
@@ -711,7 +690,6 @@ def window(st, page):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--theme', choices=THEMES)
-    p.add_argument('--mix', type=int, choices=(0, 1, 2), help='0 Mac side, 1 even blend, 2 Windows side')
     p.add_argument('--mode', choices=('light', 'dark'))
     p.add_argument('--wall', choices=WALLS)
     p.add_argument('--boot', choices=THEMES, help='only the boot screen')
@@ -719,7 +697,7 @@ def main():
     p.add_argument('--page', type=int, choices=(0, 1, 2), default=0, help='page to open')
     a = p.parse_args()
     from PyQt5.QtCore import QCoreApplication, QSettings
-    if a.mix is None and not (a.mode or a.wall or a.theme or a.boot or a.extras):
+    if not (a.mode or a.wall or a.theme or a.boot or a.extras):
         from PyQt5.QtGui import QIcon
         from PyQt5.QtWidgets import QApplication
         app = QApplication(sys.argv[:1])

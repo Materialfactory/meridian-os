@@ -3,5 +3,6 @@
   <kcfgfile name=""/>
   <group name="General">
     <entry name="look" type="String"><default>7</default></entry>
+    <entry name="launchers" type="StringList"><default>applications:org.kde.dolphin.desktop,applications:org.kde.falkon.desktop,applications:org.kde.gwenview.desktop,applications:org.kde.kate.desktop,applications:org.kde.kcalc.desktop,applications:org.kde.discover.desktop,applications:org.kde.konsole.desktop,applications:meridian-mixer.desktop,applications:systemsettings.desktop</default></entry>
   </group>
 </kcfg>

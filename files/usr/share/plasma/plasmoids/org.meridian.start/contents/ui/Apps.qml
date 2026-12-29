@@ -17,6 +17,8 @@ Item {
         if (root.look === "98") Object.assign(w, {"org.kde.konsole": "DOS-style Prompt", "org.kde.gwenview": "Imaging", "org.kde.dolphin": "Explorer"});
         if ((root.look === "11" || root.look === "search")) Object.assign(w, {"org.kde.konsole": "Terminal", "org.kde.gwenview": "Photos", "org.kde.discover": "Store", "org.kde.dolphin": "File Explorer", "systemsettings": "Settings", "org.kde.falkon": "Browser"});
         if (root.look === "10" || root.look === "search10") Object.assign(w, {"org.kde.gwenview": "Photos", "org.kde.discover": "Store", "org.kde.dolphin": "File Explorer", "systemsettings": "Settings", "org.kde.falkon": "Browser"});
+        if (["logo", "appname", "find", "dock"].indexOf(root.look) >= 0) Object.assign(w, {"org.kde.dolphin": "Finder", "org.kde.kate": "TextEdit", "org.kde.gwenview": "Photos", "org.kde.okular": "Preview", "org.kde.spectacle": "Screenshot",
+                 "org.kde.konsole": "Terminal", "org.kde.discover": "Store", "org.kde.plasma-systemmonitor": "Activity Monitor", "org.kde.falkon": "Browser", "systemsettings": "System Settings", "org.kde.ark": "Archive Utility"});
         if ((root.look === "ubuntu" || root.look === "activities")) Object.assign(w, {"org.kde.kolourpaint": "Drawing", "org.kde.kate": "Text Editor", "org.kde.spectacle": "Screenshot", "org.kde.konsole": "Terminal", "org.kde.gwenview": "Image Viewer",
                  "org.kde.discover": "App Center", "org.kde.plasma-systemmonitor": "System Monitor", "org.kde.dolphin": "Files", "org.kde.falkon": "Web Browser", "systemsettings": "Settings"});
         return w;

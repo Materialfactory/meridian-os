@@ -4,7 +4,7 @@ Meridian OS is a desktop that sits between macOS and Windows, on a Linux base
 (Ubuntu 24.04 LTS).
 
 Getting started
-- Meridian Mixer, in the dock, moves the desktop between Mac and Windows layouts
+- Meridian Mixer, in the dock, changes the theme, the wallpaper and the boot screen
 - Drag a window to a screen edge or corner to snap it
 - The Windows/Command key opens the Start menu
 - That key and W shows every open window

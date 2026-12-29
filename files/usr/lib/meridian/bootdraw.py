@@ -8,8 +8,8 @@ LOGO = '/usr/share/plymouth/themes/meridian/logo.png'
 WAVE = ('#8b5cf6', '#3b82f6', '#35cff5')
 FPS = 25
 STEPS = 24   # pictures of the wave while the dots draw it
-ANIMS = {'orbit': 'Three dots', 'lights': 'Dots that become the logo', 'blocks': 'Moving blocks', 'band': 'Colour band at the bottom', 'ring': 'Dots in a ring', 'none': 'Nothing moves'}
-LOGOS = {'wave': 'Meridian wave', 'pixel': 'Wave in pixels', 'picture': 'My own picture', 'none': 'No picture'}
+ANIMS = {'orbit': 'Three dots', 'lights': 'Dots that become the logo', 'blocks': 'Moving blocks', 'band': 'Colour band at the bottom', 'ring': 'Dots in a ring', 'bar': 'Bar that fills', 'arc': 'Turning ring', 'none': 'Nothing moves'}
+LOGOS = {'wave': 'Meridian wave', 'white': 'Wave in one colour', 'blue': 'Wave in blue', 'pixel': 'Wave in pixels', 'picture': 'My own picture', 'none': 'No picture'}
 BACKS = {'plain': 'Two colours', 'clouds': 'Sky with clouds'}
 
 
@@ -23,8 +23,9 @@ def version():
 
 STYLES = {
     'default': dict(text='', text2='', top='#0b0f16', bottom='#0b0f16', ink='#ffffff', back='plain', logo='wave', anim='orbit', speed=1.0),
-    '11': dict(text='', text2='', top='#000000', bottom='#000000', ink='#ffffff', back='plain', logo='wave', anim='ring', speed=1.0),
-    '10': dict(text='', text2='', top='#000000', bottom='#000000', ink='#ffffff', back='plain', logo='wave', anim='ring', speed=1.0),
+    '11': dict(text='', text2='', top='#000000', bottom='#000000', ink='#ffffff', back='plain', logo='blue', anim='arc', speed=1.0),
+    '10': dict(text='', text2='', top='#000000', bottom='#000000', ink='#ffffff', back='plain', logo='blue', anim='ring', speed=1.0),
+    'mac': dict(text='', text2='', top='#000000', bottom='#000000', ink='#ffffff', back='plain', logo='white', anim='bar', speed=1.0),
     'ubuntu': dict(text='Meridian OS', text2='', top='#1f1f1f', bottom='#1f1f1f', ink='#ffffff', back='plain', logo='wave', anim='ring', speed=1.0),
     '7': dict(text='Starting Meridian', text2='', top='#000000', bottom='#000000', ink='#ffffff', back='plain', logo='wave', anim='lights', speed=1.0),
     '98': dict(text='Meridian', text2='', top='#3f7fd0', bottom='#cfe6fb', ink='#10204c', back='clouds', logo='wave', anim='band', speed=1.0),
@@ -32,7 +33,7 @@ STYLES = {
 }
 for _k, _v in STYLES.items():
     _v['style'] = _k
-FONTS = {'default': ('Inter', 57), '11': ('Meridian UI', 50), '10': ('Meridian UI', 50), 'ubuntu': ('Ubuntu', 50), '7': ('Open Sans', 50), '98': ('Liberation Sans', 75), '31': ('P052', 50)}
+FONTS = {'default': ('Inter', 57), '11': ('Meridian UI', 50), '10': ('Meridian UI', 50), 'mac': ('Inter', 50), 'ubuntu': ('Ubuntu', 50), '7': ('Open Sans', 50), '98': ('Liberation Sans', 75), '31': ('P052', 50)}
 
 
 def png(im):
@@ -282,6 +283,10 @@ def scene(spec):
         frames = round(65 / speed)
     elif anim == 'ring':
         frames = round(100 / speed)
+    elif anim == 'arc':
+        frames = round(75 / speed)
+    elif anim == 'bar':
+        intro, frames = round(170 / speed), 10
     total, land = intro + frames, round(intro * .62)
     # ---- picture
     logo, lw, lh = None, 0, 0
@@ -293,9 +298,14 @@ def scene(spec):
             logo = logo.scaled(640, 640, Qt.KeepAspectRatio, Qt.SmoothTransformation) if max(logo.width(), logo.height()) > 640 else logo
             k = 320 / max(logo.width(), logo.height())
             lw, lh = logo.width() * k, logo.height() * k
-    elif s['logo'] in ('wave', 'pixel'):
-        logo = QImage(LOGO)
-        logo = logo.copy(rim(logo))
+    elif s['logo'] in ('wave', 'pixel', 'white', 'blue'):
+        logo = QImage(LOGO.replace('.png', '-line.png') if s['logo'] in ('white', 'blue') else LOGO)   # there with gaps between the stripes
+        logo = logo.copy(rim(logo).adjusted(-6, -6, 6, 6) if s['logo'] in ('white', 'blue') else rim(logo))
+        if s['logo'] in ('white', 'blue'):
+            p = QPainter(logo)
+            p.setCompositionMode(QPainter.CompositionMode_SourceIn)
+            p.fillRect(logo.rect(), QColor(s['ink'] if s['logo'] == 'white' else '#1b9cf0' if s['style'] == '11' else '#16adef'))
+            p.end()
         if s['logo'] == 'pixel':
             small = logo.scaledToWidth(262 if s['style'] == '31' else 44, Qt.SmoothTransformation).convertToFormat(QImage.Format_ARGB32)
             pal = [QColor(c) for c in WAVE]
@@ -305,7 +315,7 @@ def scene(spec):
                     best = min(pal, key=lambda q: (q.red() - c.red()) ** 2 + (q.green() - c.green()) ** 2 + (q.blue() - c.blue()) ** 2)
                     small.setPixelColor(x, y, best if c.alpha() > 110 else QColor(0, 0, 0, 0))
             logo = small if s['style'] == '31' else small.scaled(small.width() * 14, small.height() * 14)
-        lw = 309 if s['style'] in ('default', '7', '11', '10', 'ubuntu') else 540 if s['style'] == '31' else 400
+        lw = 309 if s['style'] in ('default', '7', '11', '10', 'mac', 'ubuntu') else 540 if s['style'] == '31' else 400
         lh = lw * logo.height() / logo.width()
         if s['logo'] == 'pixel' and s['style'] == '31':
             logo, lw, lh = stamped(small)
@@ -337,7 +347,7 @@ def scene(spec):
         im, w, h = lettering(text, family, 62, s['ink'], True)
         add('starting' if text.startswith('Starting') else 'name', im, w, h, 0, y, 2)
     elif text:
-        im, w, h = words(text, family, 50 if s['style'] not in ('98', '31') else 75, {'7': 34, 'default': 44, '11': 34, '10': 34, 'ubuntu': 40}.get(s['style'], 66), s['ink'])
+        im, w, h = words(text, family, 50 if s['style'] not in ('98', '31') else 75, {'7': 34, 'default': 44, '11': 34, '10': 34, 'mac': 34, 'ubuntu': 40}.get(s['style'], 66), s['ink'])
         add('starting' if text.startswith('Starting') else 'name', im, w, h, 0, y, 2)
     if s['text2'].strip() and s['style'] == '31':
         im, w, h = lettering(s['text2'].strip()[:60], family, 30, s['ink'], False)
@@ -383,6 +393,33 @@ def scene(spec):
                 ys.append(ry - 30 * math.cos(a))
                 op.append(smooth(k / .03) * (1 - smooth((k - .77) / .03)))
             add('ring%d' % i, disc('#e95420' if s['style'] == 'ubuntu' else s['ink'], 40, False), 8, 8, xs, ys, 3, 1, op, 'motion')
+    elif anim == 'arc':   # a piece of a ring that turns while it grows and shrinks; made of dots so close that they are one line
+        ry, n = max(ay, 250) + 30, 36
+        dot = disc(s['ink'], 24, False)
+        for i in range(n):
+            op = []
+            for t in range(frames):
+                k = t / frames
+                long = .06 + .60 * (.5 - .5 * math.cos(2 * math.pi * k))
+                start = 2 * k - long / 2 + .10 * math.sin(2 * math.pi * k)
+                d = (i / n - start) % 1.0
+                op.append(max(0.0, min(1.0, (long - d) * n + 1, d * n + 1 if d * n < 1 else 1.0)) if d <= long + 1 / n else max(0.0, (d - 1) * n + 1))
+            a = 2 * math.pi * i / n
+            add('arc', dot, 6, 6, 23 * math.sin(a), ry - 23 * math.cos(a), 3, 1, op, 'motion')
+    elif anim == 'bar':   # a round bar in thin slices that light up from the left, quicker at first; it stays full
+        n, wide, high = 28, 224, 6
+        im, p = canvas(wide * 4, high * 4)
+        p.setPen(Qt.NoPen)
+        p.setBrush(QColor(s['ink']))
+        p.drawRoundedRect(QRectF(0, 0, wide * 4, high * 4), high * 2, high * 2)
+        p.end()
+        by = max(ay, 250)
+        add('track', im, wide, high, 0, by, 2, 1, .28, 'part')
+        step = wide / n
+        for i in range(n):
+            at = intro * (.06 + .90 * (i / n) ** 1.35)
+            name = 'bara' if i == 0 else 'barz' if i == n - 1 else 'barm'
+            add(name, im.copy(round(i * step * 4), 0, round(step * 4), high * 4), step, high, (i + .5) * step - wide / 2, by, 3, 1, [smooth((t - at) / 5) for t in range(total)], 'motion')
     elif anim == 'blocks':
         im, p = canvas(480, 44)
         p.setPen(QPen(QColor(s['ink']), 4))

@@ -1,5 +1,5 @@
 // mix: 0 = Mac side, 1 = even blend, 2 = Windows side
-// look: default, or a theme of its own (11, 10, 7, 98, 31, ubuntu)
+// look: default, or a theme of its own (mac, 11, 10, 7, 98, 31, ubuntu)
 var u = gridUnit / 18;   // follow the user's font size and scaling
 var old = panels();
 for (var i = 0; i < old.length; i++) old[i].remove();
@@ -13,7 +13,8 @@ desktops().forEach(function (d) {
 // icons in columns from the upper left, as on Windows; or in rows
 desktops().forEach(function (d) {
     d.currentConfigGroup = ["General"];
-    d.writeConfig("arrangement", ["11", "10", "7", "98"].indexOf(look) >= 0 ? 1 : 0);
+    d.writeConfig("alignment", look === "mac" ? 1 : 0);   // on the right there
+    d.writeConfig("arrangement", ["mac", "11", "10", "7", "98"].indexOf(look) >= 0 ? 1 : 0);
     d.writeConfig("sortMode", 0);
     d.writeConfig("positions", "");
     d.reloadConfig();
@@ -110,6 +111,20 @@ if (look === "98") {
     clock(seven, "M/d/yyyy", "Meridian UI", 9, 2);
     seven.addWidget("org.meridian.edge");
     if (extras) deskClock();
+} else if (look === "mac") {
+    var menus = bar("top", 28);
+    ownStart(menus, "logo");
+    ownStart(menus, "appname");
+    menus.addWidget("org.kde.plasma.appmenu");
+    menus.addWidget("org.kde.plasma.panelspacer");
+    menus.addWidget("org.kde.plasma.systemtray");
+    ownStart(menus, "find");
+    clock(menus, "ddd MMM d", "Inter", 10, 1);
+    var row = bar("bottom", 78);
+    row.alignment = "center";
+    row.minimumLength = Math.round(300 * u);
+    row.maximumLength = Math.round(screenGeometry(row.screen).width * 0.96);
+    ownStart(row, "dock");
 } else if (look === "10") {
     var ten = bar("bottom", 40);
     ownStart(ten);

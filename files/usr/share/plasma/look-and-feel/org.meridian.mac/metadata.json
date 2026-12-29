@@ -1,0 +1,1 @@
+{"KPlugin": {"Id": "org.meridian.mac", "Name": "Meridian macOS style", "Description": "macOS style, drawn by Meridian OS", "Version": "1.5", "License": "GPL-2.0", "Authors": [{"Name": "Meridian OS"}], "ServiceTypes": ["Plasma/LookAndFeel"]}, "X-Plasma-APIVersion": "2", "KPackageStructure": "Plasma/LookAndFeel"}

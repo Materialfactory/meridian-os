@@ -69,6 +69,27 @@ def beams():
     return body
 
 
+def hills():
+    """rolling hills in the late light"""
+    defs = '<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3f8fd2"/><stop offset=".30" stop-color="#9fd0ea"/><stop offset=".46" stop-color="#f6ecd0"/><stop offset="1" stop-color="#f6ecd0"/></linearGradient>'
+    defs += '<radialGradient id="sun" gradientUnits="userSpaceOnUse" cx="1980" cy="600" r="1300"><stop offset="0" stop-color="#fff7d6" stop-opacity=".95"/><stop offset=".35" stop-color="#ffe9a8" stop-opacity=".45"/><stop offset="1" stop-color="#ffe9a8" stop-opacity="0"/></radialGradient>'
+    body = '<rect width="2560" height="1600" fill="url(#sky)"/><rect width="2560" height="1600" fill="url(#sun)"/>'
+    rnd = random.Random(21)
+    tones = (('#86a9c4', '#b9cbd0'), ('#5f8fae', '#a8c3b4'), ('#4b8a86', '#a9c786'), ('#3c8462', '#b9cf6a'), ('#2f7a44', '#c6d455'), ('#25703a', '#e0d24e'), ('#1b6236', '#d2c33e'), ('#12502f', '#a8b434'))
+    for i, (dark, light) in enumerate(tones):
+        y0, amp = 690 + i * 108 + 6 * i * i / 3, 52 + i * 13
+        ph, f = rnd.uniform(0, 6.28), 620 + 70 * i
+        edge = lambda x: y0 + amp * math.sin(x / f + ph) + amp * .42 * math.sin(x / (f * .43) + ph * 2.1)
+        pts = ' '.join('L%d %.1f' % (x, edge(x)) for x in range(-40, 2620, 20))
+        defs += '<linearGradient id="h%d" gradientUnits="userSpaceOnUse" x1="0" y1="%d" x2="2560" y2="%d"><stop offset="0" stop-color="%s"/><stop offset=".55" stop-color="%s" stop-opacity=".96"/><stop offset=".84" stop-color="%s"/><stop offset="1" stop-color="%s"/></linearGradient><clipPath id="c%d"><path d="M-40 1700 %s L2600 1700Z"/></clipPath>' % (i, y0 + 200, y0 - 40, dark, dark, light, light, i, pts)
+        body += '<path d="M-40 1700 %s L2600 1700Z" fill="url(#h%d)" style="filter:drop-shadow(0 -8px 24px rgba(20,50,40,.20))"/><g clip-path="url(#c%d)">' % (pts, i, i)
+        for k, (deep, o) in enumerate(((60, .55), (150, .34), (290, .20))):   # light lies on the top of each hill and fades down its side
+            under = ' '.join('L%d %.1f' % (x, edge(x) + deep * (.55 + .45 * math.sin(x / (f * .7) + ph + k))) for x in range(2600, -60, -20))
+            body += '<path d="M-40 %.1f %s %s Z" fill="%s" opacity="%.2f" style="filter:blur(%dpx)"/>' % (edge(-40), pts, under, light, o, 14 + 14 * k)
+        body += '<path d="M-40 %.1f %s" fill="none" stroke="#fff6c8" stroke-opacity=".5" stroke-width="7" style="filter:blur(5px)"/></g>' % (edge(-40), pts)
+    return '<defs>%s</defs>%s<rect width="2560" height="1600" fill="url(#sun)" opacity=".35" style="mix-blend-mode:screen"/>' % (defs, body)
+
+
 def aubergine():
     """the wave as rings of a landscape, from aubergine to orange"""
     logo = Image.open(SHARE + 'plymouth/themes/meridian/logo.png').convert('RGBA')
@@ -173,7 +194,7 @@ def vines():
 
 tmp = tempfile.mkdtemp()
 only = sys.argv[1:2] == ['--vines']
-made = {'v': ('', vines())} if only else {'11': ('Meridian 11', bloom()), '10': ('Meridian 10', beams()), 'ubuntu': ('Meridian Ubuntu', aubergine())}
+made = {'v': ('', vines())} if only else {'11': ('Meridian 11', bloom()), '10': ('Meridian 10', beams()), 'mac': ('Meridian Hills', hills()), 'ubuntu': ('Meridian Ubuntu', aubergine())}
 for n, (_, b) in made.items():
     with open('%s/%s.html' % (tmp, n), 'w') as f:
         f.write('<body style="margin:0"><svg xmlns="http://www.w3.org/2000/svg" width="2560" height="1600">%s</svg>' % b)

@@ -44,6 +44,8 @@ colours('Meridian11', 'Meridian 11', '243,243,243', '255,255,255', '251,251,251'
         ('243,243,243', '27,27,27', '243,243,243', '140,140,140'))
 colours('Meridian10', 'Meridian 10', '240,240,240', '255,255,255', '225,225,225', '0,0,0', '100,100,100', '0,120,215', '0,120,215', '255,255,255', '255,255,255',
         ('255,255,255', '0,0,0', '255,255,255', '145,145,145'))
+colours('Meridianmac', 'Meridian Mac', '236,236,236', '255,255,255', '252,252,252', '38,38,38', '118,118,118', '0,122,255', '0,99,225', '255,255,255', '246,246,246',
+        ('236,236,236', '60,60,60', '246,246,246', '168,168,168'))
 colours('Meridianubuntu', 'Meridian Ubuntu', '235,235,235', '255,255,255', '246,246,246', '46,46,46', '110,110,110', '233,84,32', '233,84,32', '255,255,255', '40,40,40',
         ('235,235,235', '46,46,46', '250,250,250', '146,146,146'))
 
@@ -351,6 +353,29 @@ aurorae('Meridian10', 'Meridian 10', dict(ActiveTextColor='0,0,0,255', InactiveT
         frame10, '', ([(0, 0, 100, 60, '#ffffff')], [(0, 0, 100, 60, '#ffffff')]), but10, lambda b: 46, 30)
 
 
+def butmac(b, s, w, h):
+    """round lights; their signs show under the mouse"""
+    fill, line, ink = {'close': ('#ff5f57', '#e0443e', '#7a1410'), 'minimize': ('#febc2e', '#dea123', '#8a5400')}.get(b, ('#28c840', '#1aab29', '#0a5a12'))
+    if s in ('inactive', 'deactivated'):
+        fill, line = '#d5d5d5', '#c0c0c0'
+    elif s == 'pressed':
+        fill = line
+    c, m = w / 2, h / 2
+    out = '<g shape-rendering="auto"><circle cx="%g" cy="%g" r="5.750" fill="%s" stroke="%s" stroke-width=".5"/>' % (c, m, fill, line)
+    if s in ('hover', 'hover-inactive', 'pressed'):
+        out += {'close': '<path d="M%g %gl5 5m0-5l-5 5" stroke="%s" stroke-width="1.300" stroke-linecap="round" fill="none"/>' % (c - 2.5, m - 2.5, ink),
+                'minimize': '<path d="M%g %gh6" stroke="%s" stroke-width="1.400" stroke-linecap="round" fill="none"/>' % (c - 3, m, ink)}.get(
+                b, '<path d="M%g %gh3.800l-3.800 3.800zM%g %gh-3.800l3.800-3.800z" fill="%s"/>' % (c - 2.9, m - 2.9, c + 2.9, m + 2.9, ink))
+    return out + '</g>'
+
+
+framemac = lambda inactive: dict(sizes=(12, 32, 12, 12), radii=(10, 10), fill='#f6f6f6' if inactive else '#ececec', pad=PAD, shade=.16 if inactive else .36, lines=((0, '#000000', .20),))
+aurorae('Meridianmac', 'Meridian Mac', dict(ActiveTextColor='60,60,60,255', InactiveTextColor='168,168,168,255', TitleAlignment='Center', Animation=80, BorderLeft=1, BorderRight=1, BorderBottom=9,
+        TitleEdgeTop=4, TitleEdgeBottom=4, TitleEdgeLeft=9, TitleEdgeRight=9, TitleEdgeTopMaximized=4, TitleEdgeBottomMaximized=4, TitleEdgeLeftMaximized=9, TitleEdgeRightMaximized=9,
+        TitleBorderLeft=6, TitleBorderRight=6, TitleHeight=22, ButtonWidth=14, ButtonHeight=14, ButtonSpacing=6, ButtonMarginTop=4, Shadow='true', **pads),
+        framemac, '', ([(0, 0, 100, 60, '#ececec')], [(0, 0, 100, 60, '#f6f6f6')]), butmac, lambda b: 14, 14)
+
+
 def butubuntu(b, s, w, h):
     pale = s in ('inactive', 'deactivated')
     c, ink = w / 2, '#8f8f8f' if pale else '#2e2e2e'
@@ -466,6 +491,12 @@ plasma('Meridian11', 'Meridian 11', ((2, 2, 2, 1), lambda W, H: [(0, 0, W, 1, '#
        [('normal-', (soft('#ffffff', 0, 4, **under(20, '#8a8f98')), m)), ('minimized-', (soft('#ffffff', 0, 4, **under(20, '#8a8f98')), m)), ('hover-', (soft('#ffffff', .7, 4, **under(20, '#8a8f98')), m)),
         ('launcher-hover-', (soft('#ffffff', .7, 4, (6, 6)), m)), ('focus-', (soft('#ffffff', .85, 4, **under(15, '#0067c0')), m)), ('attention-', (soft('#f7d7a8', .9, 4, **under(15, '#c8501e')), m)), ('progress-', (soft('#7cc68a', .5, 4, (6, 6)), m))],
        (soft('#f6f8fb', .985, 8, (9, 9), (0, '#aeb6c2', .8)), (8, 8, 8, 8)), (soft('#f9f9f9', 1, 4, (5, 5), (0, '#b4b8be', 1)), (7, 6, 7, 6)), light=('27,27,27', '92,96,102', '0,103,192', '243,246,250'), blur=True)
+
+plasma('Meridianmac', 'Meridian Mac', ((2, 3, 2, 2), lambda W, H: [(0, 0, W, H, '#ffffff', 'fill-opacity="0.004"')], (0, 0, 0, 0)),
+       [(p + '-', (soft('#000000', a, 6, (7, 7)), (6, 4, 6, 4))) for p, a in (('normal', 0), ('minimized', 0), ('hover', .08), ('focus', .12), ('attention', .2), ('progress', .1))],
+       (soft('#f4f4f6', .97, 12, (13, 13), (0, '#9a9a9e', .55)), (10, 10, 10, 10)), (soft('#ececee', .98, 6, (7, 7), (0, '#a8a8ac', .7)), (8, 5, 8, 5)), light=('30,30,30', '110,110,112', '0,122,255', '240,240,242'),
+       sides=[('north-', ((2, 2, 2, 2), lambda W, H: [(0, 0, W, H, '#f7f9fb', 'fill-opacity="0.62"')], (4, 1, 4, 1)))])
+
 
 def task10(back, a, line, inset):
     """flat, with a line along the lower edge"""
@@ -680,6 +711,28 @@ for z in ('16', '22', '32', '48', '64', '128'):   # it has no paint program, and
         path = 'icons/Meridianubuntu/apps/%s/%s.png' % (z, n)
         if not os.path.lexists(path):
             os.symlink('../../../Meridian11/apps/%s/%s.png' % (z, n), path)
+def tilemac(inner, top, bottom, defs=''):
+    """a picture on the rounded square of Meridian's own programs"""
+    return ('<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48"><defs><linearGradient id="a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="%s"/><stop offset="1" stop-color="%s"/></linearGradient>%s</defs>'
+            '<rect x="3" y="3" width="42" height="42" rx="10" fill="url(#a)"/>%s<rect x="3.500" y="3.500" width="41" height="41" rx="9.500" fill="none" stroke="#000" stroke-opacity=".10"/></svg>') % (top, bottom, defs, inner)
+
+
+petals = ''.join('<ellipse cx="24" cy="15.500" rx="5" ry="8" fill="%s" fill-opacity=".82" transform="rotate(%d 24 24)" style="mix-blend-mode:multiply"/>' % (c, i * 45)
+                 for i, c in enumerate(('#f7a51c', '#f3d32a', '#9ccb3c', '#46b39a', '#4d8fd8', '#7f6fcf', '#c45fb0', '#ee5a4a')))
+pad9 = ''.join('<rect x="%g" y="%g" width="7.600" height="7.600" rx="2" fill="%s"/>' % (10.7 + x * 9.5, 10.7 + y * 9.5, c) for (x, y), c in
+               zip([(x, y) for y in range(3) for x in range(3)], ('#ff5f57', '#ff9f0a', '#ffd60a', '#32d74b', '#40c8e0', '#0a84ff', '#5e5ce6', '#bf5af2', '#ff6482')))
+# a smiling face in two colours, parted by a wave
+smile = tilemac('<path d="M24.500 3H35q10 0 10 10v22q0 10-10 10H22.500C17.500 38 18 32 22.800 27.500S29.500 14 24.500 3z" fill="url(#w)"/><path d="M24.500 3C29.500 14 27.600 23 22.800 27.500S17.500 38 22.500 45" fill="none" stroke="#1a3f8c" stroke-opacity=".28" stroke-width=".9"/>'
+                '<g stroke="#26313f" stroke-linecap="round" fill="none"><path d="M15 17.600v3M33.500 17.600v3" stroke-width="2.700"/><path d="M12.500 31.500q11.500 9 23 0" stroke-width="2.200"/><path d="M21.600 26.300q2.700 2.500 5.400 0" stroke-width="1.900"/></g>', '#55cdfb', '#2563ea',
+                '<linearGradient id="w" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6f8fb"/><stop offset="1" stop-color="#d3dae4"/></linearGradient>')
+mac = {'org.kde.dolphin system-file-manager': smile, 'gwenview org.kde.gwenview': tilemac(petals, '#ffffff', '#ececec'), 'meridian-launchpad': tilemac(pad9, '#dfe3ea', '#b4bcc8'),
+       'okular org.kde.okular': tilemac('<rect x="11" y="9" width="21" height="28" rx="2" fill="#fff" stroke="#9fb0c4" stroke-width=".8"/><path d="M14 14h15M14 18h15M14 22h11" stroke="#9db0c8" stroke-width="1.600"/><circle cx="29" cy="28" r="7.500" fill="#bfe2ff" fill-opacity=".75" stroke="#3f4a58" stroke-width="2"/><path d="M34.500 33.500l5 5" stroke="#3f4a58" stroke-width="3.400" stroke-linecap="round"/>', '#8fd0ff', '#2f86e6'),
+       'ark org.kde.ark': tilemac('<path d="M24 5v24" stroke="#5a5f66" stroke-width="5" stroke-dasharray="2.500 2.500"/><rect x="19.500" y="27" width="9" height="12" rx="3" fill="#fff" stroke="#5a5f66" stroke-width="1.400"/><circle cx="24" cy="35" r="1.800" fill="#5a5f66"/>', '#f2f3f5', '#c9ced6'),
+       'mpv': tilemac('<path d="M18 14.500v19l16-9.500z" fill="#fff"/>', '#8b6cf0', '#4b34b8'), 'preferences-desktop-emoticons org.kde.plasma.emojier': tilemac('<circle cx="24" cy="24" r="13" fill="#ffd84a"/><circle cx="19.500" cy="21" r="1.800" fill="#4a3000"/><circle cx="28.500" cy="21" r="1.800" fill="#4a3000"/><path d="M17.500 27q6.500 7 13 0" stroke="#4a3000" stroke-width="2" fill="none" stroke-linecap="round"/>', '#ffffff', '#e9e9ec')}
+can = lambda full: ('<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48"><defs><linearGradient id="a" x1="0" x2="1"><stop offset="0" stop-color="#e4e8ed"/><stop offset=".3" stop-color="#fbfcfd"/><stop offset="1" stop-color="#c3cad3"/></linearGradient></defs>%s'
+                    '<path d="M10 11h28l-3.200 31q-.3 2.500-2.800 2.500H16q-2.500 0-2.800-2.500z" fill="url(#a)" fill-opacity=".86" stroke="#98a2af" stroke-width=".8"/><g stroke="#aab3bf" stroke-width="1">%s</g><ellipse cx="24" cy="11" rx="14.500" ry="3.200" fill="%s" stroke="#98a2af" stroke-width="1"/>%s</svg>') % (
+    '', ''.join('<path d="M%g 16L%g 41"/>' % (x, 24 + (x - 24) * .8) for x in (14, 19, 24, 29, 34)), '#8d97a4' if full else '#dfe4ea', '<path d="M14 11l4-6 6 3 5-4 5 7q-10 3-20 0z" fill="#fff" stroke="#a9b2be" stroke-width=".7"/>' if full else '')
+icons('Meridianmac', 'Meridian Mac', 'Meridian,breeze,hicolor', {'apps': dict(own, **mac), 'places': {'user-trash': can(False), 'user-trash-full': can(True)}, 'devices': {'drive-harddisk': '<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48"><defs><linearGradient id="a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f1f3f5"/><stop offset="1" stop-color="#b9c0c9"/></linearGradient></defs><path d="M10 9h28l5 22v7q0 3-3 3H8q-3 0-3-3v-7z" fill="url(#a)" stroke="#8d96a1"/><path d="M5.500 31h37" stroke="#9aa3ae"/><circle cx="37" cy="36" r="1.600" fill="#34c759"/><path d="M10 36h14" stroke="#9aa3ae" stroke-width="1.600"/></svg>'}})
 icons('Meridian7', 'Meridian 7', 'oxygen,breeze,hicolor', {'apps': own, 'actions': {'go-previous': round7(0), 'go-next': round7(180)}},
       more=[(c, z) for c in ('apps', 'places', 'devices', 'mimetypes') for z in (16, 22, 32, 48, 64, 128)])
 
@@ -700,7 +753,7 @@ def startbutton(path, text, w, thirty_one, down=False):
 
 startbutton('meridian/themes/start98.png', 'Start', 60, False)
 startbutton('meridian/themes/start98-down.png', 'Start', 60, False, True)
-for name, tint in (('start11', ((60, 200, 255), (0, 90, 200))), ('start10', ((255, 255, 255), (255, 255, 255))), ('startubuntu', ((255, 255, 255), (255, 255, 255)))):
+for name, tint in (('start11', ((60, 200, 255), (0, 90, 200))), ('start10', ((255, 255, 255), (255, 255, 255))), ('startmac', ((24, 24, 26), (24, 24, 26))), ('startubuntu', ((255, 255, 255), (255, 255, 255)))):
     w = LOGO.resize((168, round(168 * LOGO.height / LOGO.width)), Image.LANCZOS)
     a = np.array(w)
     k = np.linspace(0, 1, w.width)[None, :, None]
@@ -804,7 +857,7 @@ for x in range(0, W, 64):
 wallpaper('Meridian31', 'Meridian 3.1', tiled.quantize(16))
 
 # ---------------------------------------------------------------- desktop themes
-for i, title, style, icons in (('11', 'Windows 11 style', 'Breeze', 'Meridian11'), ('10', 'Windows 10 style', 'Breeze', 'Meridian11'), ('ubuntu', 'Ubuntu 24.04 style', 'Breeze', 'Meridianubuntu'), ('7', 'Windows 7 style', 'Fusion', 'Meridian7'), ('98', 'Windows 98 style', 'Windows', 'MeridianPixel'), ('31', 'Windows 3.1 style', 'Windows', 'MeridianPixel')):
+for i, title, style, icons in (('11', 'Windows 11 style', 'Breeze', 'Meridian11'), ('10', 'Windows 10 style', 'Breeze', 'Meridian11'), ('mac', 'macOS style', 'Breeze', 'Meridianmac'), ('ubuntu', 'Ubuntu 24.04 style', 'Breeze', 'Meridianubuntu'), ('7', 'Windows 7 style', 'Fusion', 'Meridian7'), ('98', 'Windows 98 style', 'Windows', 'MeridianPixel'), ('31', 'Windows 3.1 style', 'Windows', 'MeridianPixel')):
     d = 'plasma/look-and-feel/org.meridian.%s/' % i
     put(d + 'metadata.json', json.dumps({'KPlugin': {'Id': 'org.meridian.' + i, 'Name': 'Meridian ' + title, 'Description': title + ', drawn by Meridian OS', 'Version': '1.5', 'License': 'GPL-2.0', 'Authors': [{'Name': 'Meridian OS'}],
         'ServiceTypes': ['Plasma/LookAndFeel']}, 'X-Plasma-APIVersion': '2', 'KPackageStructure': 'Plasma/LookAndFeel'}))

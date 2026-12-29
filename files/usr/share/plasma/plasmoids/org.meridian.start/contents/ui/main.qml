@@ -7,16 +7,17 @@ import org.kde.plasma.plasmoid 2.0
 Item {
     id: root
     readonly property string look: Plasmoid.configuration.look
-    readonly property real u: PlasmaCore.Units.gridUnit / (look === "ubuntu" || look === "activities" ? 19 : 16)
+    readonly property real u: PlasmaCore.Units.gridUnit / (mac ? 18 : look === "ubuntu" || look === "activities" ? 19 : 16)
+    readonly property bool mac: ["logo", "appname", "find", "dock"].indexOf(look) >= 0
     readonly property bool wide: look === "98"
     readonly property bool open: menu.item ? menu.item.visible : false
     property double closed: 0
 
     Plasmoid.preferredRepresentation: Plasmoid.fullRepresentation
     Plasmoid.constraintHints: PlasmaCore.Types.CanFillArea
-    Plasmoid.toolTipMainText: look === "ubuntu" ? "Show Apps" : look === "activities" ? "Activities" : look === "search" || look === "search10" ? "Search" : "Start"
+    Plasmoid.toolTipMainText: look === "ubuntu" ? "Show Apps" : look === "activities" ? "Activities" : mac ? "" : look === "search" || look === "search10" ? "Search" : "Start"
     Plasmoid.toolTipSubText: ""
-    readonly property int wanted: look === "7" ? 54 * u : look === "98" ? 62 * u : look === "11" ? 44 * u : look === "activities" ? 56 * u : look === "search" ? 206 * u : look === "10" ? 48 * u : look === "search10" ? 344 * u : 0
+    readonly property int wanted: look === "7" ? 54 * u : look === "98" ? 62 * u : look === "11" ? 44 * u : look === "activities" ? 56 * u : look === "search" ? 206 * u : look === "10" ? 48 * u : look === "search10" ? 344 * u : look === "logo" ? 40 * u : look === "find" ? 32 * u : look === "appname" || look === "dock" ? (own.item ? own.item.implicitWidth : 40 * u) : 0
     Layout.minimumWidth: wanted > 0 ? wanted : -1
     Layout.maximumWidth: wanted > 0 ? wanted : -1
     Layout.minimumHeight: look === "ubuntu" ? width : -1
@@ -24,6 +25,8 @@ Item {
 
     onOpenChanged: if (!open) closed = Date.now()
     function toggle() {
+        if (look === "find") { apps.run("qdbus org.kde.krunner /App org.kde.krunner.App.toggleDisplay"); return; }
+        if (look === "appname") return;
         menu.active = true;
         if (menu.item.visible) {
             menu.item.visible = false;
@@ -37,9 +40,12 @@ Item {
     Loader {
         id: menu
         active: false
-        source: "Menu" + ({"7": "7", "98": "98", "11": "11", "ubuntu": "Ubuntu", "activities": "Ubuntu", "search": "11", "10": "10", "search10": "10"}[root.look] || "7") + ".qml"
+        source: "Menu" + ({"7": "7", "98": "98", "11": "11", "ubuntu": "Ubuntu", "activities": "Ubuntu", "search": "11", "10": "10", "search10": "10", "logo": "Logo", "dock": "Launchpad"}[root.look] || "7") + ".qml"
     }
 
+    Loader { id: own; anchors.fill: parent; source: root.look === "dock" ? "Dock.qml" : root.look === "appname" ? "AppName.qml" : "" }
+    Rectangle { visible: root.look === "logo" || root.look === "find"; anchors { fill: parent; margins: 2 * root.u } radius: 5 * root.u; color: "#000000"; opacity: root.open || mouse.pressed ? .14 : 0 }
+    Canvas { visible: root.look === "find"; anchors.centerIn: parent; width: 16 * root.u; height: width; onPaint: { var c = getContext("2d"), k = width / 16; c.scale(k, k); c.strokeStyle = "#1c1c1e"; c.lineWidth = 1.7; c.lineCap = "round"; c.beginPath(); c.arc(6.8, 6.8, 5, 0, 7); c.stroke(); c.beginPath(); c.moveTo(10.6, 10.6); c.lineTo(14.6, 14.6); c.stroke(); } }
     Rectangle {   // hover and pressed, for the flat buttons
         visible: root.look === "11" || root.look === "ubuntu"
         anchors.centerIn: parent
@@ -80,13 +86,13 @@ Item {
         Rectangle { width: 8 * root.u; height: width; radius: width / 2; color: "#9a9a9a" }
     }
     Image {
-        visible: root.look !== "activities" && root.look.indexOf("search") !== 0
+        visible: root.look !== "activities" && root.look.indexOf("search") !== 0 && (!root.mac || root.look === "logo")
         anchors.centerIn: parent
         readonly property string base: "file:///usr/share/meridian/themes/"
         source: root.look === "98" ? base + (root.open || mouse.pressed ? "start98-down.png" : "start98.png")
               : root.look === "7" ? base + (root.open || mouse.pressed ? "orb-down.png" : mouse.containsMouse ? "orb-hot.png" : "orb.png")
-              : root.look === "11" || root.look === "10" ? base + "start" + root.look + ".png" : base + "startubuntu.png"
-        height: root.look === "98" ? 22 * root.u : root.look === "7" ? Math.min(parent.height, 40 * root.u) : root.look === "11" ? 30 * root.u : root.look === "10" ? 26 * root.u : Math.min(parent.width, parent.height) * 0.62
+              : root.look === "logo" ? base + "startmac.png" : root.look === "11" || root.look === "10" ? base + "start" + root.look + ".png" : base + "startubuntu.png"
+        height: root.look === "98" ? 22 * root.u : root.look === "7" ? Math.min(parent.height, 40 * root.u) : root.look === "11" ? 30 * root.u : root.look === "10" ? 26 * root.u : root.look === "logo" ? 21 * root.u : Math.min(parent.width, parent.height) * 0.62
         fillMode: Image.PreserveAspectFit
         smooth: root.look !== "98"
         mipmap: root.look !== "98"
@@ -95,6 +101,8 @@ Item {
         id: mouse
         anchors.fill: parent
         hoverEnabled: true
+        enabled: root.look !== "dock" && root.look !== "appname"
+        visible: enabled
         onPressed: root.toggle()
         Accessible.role: Accessible.Button
         Accessible.name: "Start"

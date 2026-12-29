@@ -36,10 +36,11 @@ jobs:
           Write the ISO to a USB stick with balenaEtcher, or Rufus in "DD image" mode, then start the computer from the stick. It needs a 64-bit Intel or AMD PC.
 
           **New in 1.5**
-          - Three new themes: Windows 11 style, Windows 10 style and Ubuntu 24.04 style. Each has its own window frames, bar, start menu, wallpaper and boot screen.
+          - Four new themes: macOS style, Windows 11 style, Windows 10 style and Ubuntu 24.04 style. Each has its own window frames, bar, start menu, wallpaper and boot screen.
           - The Windows 7, 98 and 3.1 styles look more like the originals. 7 has a new start menu, glossy icons, glass buttons, round corners and a new wallpaper. 98 has cascading menus and the small icons next to Start. In 3.1, windows you put away stand as icons on the desktop, and Program Manager has group icons.
           - A box in Meridian Mixer adds all the Windows extras: more desktop icons, a clock on the desktop in 7 and 3.1, the search field in 10 and 11.
           - With the extras on, the Windows 7 style has a Media Center for your pictures, music and videos. Its intro plays each time it opens. Under Tasks you can choose your own intro and icon.
+          - The slider between Mac and Windows is gone; the macOS and Windows themes take its place.
           - The 98 boot screen no longer has a second title.
           - The browser no longer asks you to set up a wallet when it first starts. Passwords for Wi-Fi are now kept by the system instead.
 
@@ -47,7 +48,7 @@ jobs:
 
           On the USB stick the start screen itself cannot change; it does on an installed system. File windows that are open while you change the theme keep their old folder pictures until you open them again.
 
-          The artwork of the Windows styles is our own. The Ubuntu style uses the Ubuntu font and the Yaru icons, both free to share. Meridian OS is not made or approved by Microsoft or Canonical; Windows and Ubuntu are their trademarks.
+          The artwork of the macOS and Windows styles is our own. The Ubuntu style uses the Ubuntu font and the Yaru icons, both free to share. Meridian OS is not made or approved by Apple, Microsoft or Canonical; macOS, Windows and Ubuntu are their trademarks.
 
           An installed older version does not turn into 1.5 by itself.
 
