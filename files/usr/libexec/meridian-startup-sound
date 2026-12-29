@@ -1,0 +1,18 @@
+#!/usr/bin/python3
+"""Plays the startup sound of the current theme when the desktop comes up (or the theme given): the user's own file, else the ready-made one."""
+import os, subprocess, sys, time
+from PyQt5.QtCore import QSettings
+
+st = QSettings('meridian', 'mixer')
+theme = sys.argv[1] if len(sys.argv) > 1 else st.value('theme', 'default')
+if len(sys.argv) < 2 and not st.value('sounds', True, bool):
+    sys.exit()
+sound = st.value('sound-' + theme, '')
+if not (sound and os.path.isfile(sound)):
+    sound = '/usr/share/meridian/sounds/%s.ogg' % theme
+if not os.path.isfile(sound):
+    sys.exit()
+end = time.monotonic() + 20   # the sound service may still be starting
+while subprocess.run(['wpctl', 'inspect', '@DEFAULT_AUDIO_SINK@'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode and time.monotonic() < end:
+    time.sleep(.3)
+os.execvp('mpv', ['mpv', '--no-config', '--no-video', '--no-terminal', '--force-window=no', '--audio-fallback-to-null=yes', '--length=30', '--', sound])

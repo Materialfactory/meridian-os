@@ -398,7 +398,7 @@ def scene(spec):
                 xs.append(29 * math.sin(a))
                 ys.append(ry - 29 * math.cos(a))
                 op.append(1 if k <= 75 else 0)
-            add('dot', disc(s['ink'], 40, False), 9.5, 9.5, xs, ys, 3, 1, op, 'motion')
+            add('dot', disc(s['ink'], 40, False), 9.02, 9.02, xs, ys, 3, 1, op, 'motion')
     elif anim == 'ring':   # dots chase each other around: quick at the top, slow at the bottom, then gone for a moment
         ry = max(ay, 250) + 30
         for i in range(6):

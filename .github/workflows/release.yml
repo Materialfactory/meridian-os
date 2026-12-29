@@ -41,6 +41,7 @@ jobs:
           - A box in Meridian Mixer adds all the Windows extras: more desktop icons, a clock on the desktop in 7 and 3.1, the search field in 10 and 11.
           - With the extras on, the Windows 7 style has a Media Center for your pictures, music and videos. Its intro plays each time it opens. Under Tasks you can choose your own intro and icon.
           - The slider between Mac and Windows is gone; the macOS and Windows themes take its place.
+          - Startup sounds: every theme has its own, played when the desktop comes up. In Meridian Mixer you can switch them off or choose your own file for each theme.
           - The 98 boot screen no longer has a second title.
           - The browser no longer asks you to set up a wallet when it first starts. Passwords for Wi-Fi are now kept by the system instead.
 
@@ -48,7 +49,7 @@ jobs:
 
           On the USB stick the start screen itself cannot change; it does on an installed system. File windows that are open while you change the theme keep their old folder pictures until you open them again.
 
-          The artwork of the macOS and Windows styles is our own. The Ubuntu style uses the Ubuntu font and the Yaru icons, both free to share. Meridian OS is not made or approved by Apple, Microsoft or Canonical; macOS, Windows and Ubuntu are their trademarks.
+          The artwork and sounds of the macOS and Windows styles are our own. The Ubuntu style uses the Ubuntu font and the Yaru icons, both free to share. Meridian OS is not made or approved by Apple, Microsoft or Canonical; macOS, Windows and Ubuntu are their trademarks.
 
           An installed older version does not turn into 1.5 by itself.
 

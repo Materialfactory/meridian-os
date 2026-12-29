@@ -1,6 +1,6 @@
 #!/usr/bin/python3
 """Meridian Mixer: themes, light or dark, wallpapers, and the boot screen."""
-import argparse, fcntl, getpass, json, os, subprocess, sys, tempfile
+import argparse, fcntl, getpass, json, os, shutil, subprocess, sys, tempfile
 sys.path.insert(0, '/usr/lib/meridian')
 
 THEMES = {'default': ('Default', 'Meridian as it comes, light or dark'),
@@ -450,7 +450,60 @@ def window(st, page):
             self.extras.toggled.connect(self.toggle_extras)
             g.addWidget(self.extras, 2, 0, 1, 4)
             g.addWidget(self.match, 3, 0, 1, 4)
+            self.sounds = QCheckBox('Play the startup sound of the theme', checked=st.value('sounds', True, bool))
+            self.sounds.toggled.connect(lambda on: (st.setValue('sounds', on), st.sync()))
+            self.listen = QPushButton('Play')
+            self.listen.clicked.connect(self.play_sound)
+            self.own = QPushButton()
+            self.own.clicked.connect(self.own_sound)
+            h = QHBoxLayout()
+            h.addWidget(self.sounds, 1)
+            h.addWidget(self.listen)
+            h.addWidget(self.own)
+            g.addLayout(h, 4, 0, 1, 4)
+            self.playing = QProcess(self)
             return w
+
+        # ---- startup sounds: ready-made, or a file of the user's for each theme
+        def play_sound(self):
+            if self.playing.state() != QProcess.NotRunning:
+                self.playing.kill()
+                self.playing.waitForFinished(300)
+            self.playing.start('/usr/libexec/meridian-startup-sound', [st.value('theme', 'default')])
+
+        def show_sound(self):
+            t = st.value('theme', 'default')
+            own = os.path.isfile(st.value('sound-' + t, '') or '')
+            self.own.setText('Back to the ready-made sound' if own else 'Choose my own...')
+            self.listen.setEnabled(own or os.path.isfile('/usr/share/meridian/sounds/%s.ogg' % t))
+
+        def own_sound(self):
+            t, key = st.value('theme', 'default'), 'sound-' + st.value('theme', 'default')
+            old = st.value(key, '') or ''
+            if os.path.isfile(old):
+                st.remove(key)
+                os.remove(old)
+                self.status.setText('The ready-made sound is back.')
+            else:
+                d = os.path.expanduser('~/Music')
+                f, _ = QFileDialog.getOpenFileName(self, 'A sound for ' + THEMES[t][0], d if os.path.isdir(d) else HOME, 'Sounds (*.mp3 *.m4a *.ogg *.oga *.opus *.wav *.flac *.aac *.wma *.aif *.aiff *.mp4 *.mov *.mkv *.webm)')
+                if not f:
+                    return
+                home = os.path.join(os.environ.get('XDG_DATA_HOME') or os.path.expanduser('~/.local/share'), 'meridian')
+                to = os.path.join(home, 'startup-' + t + os.path.splitext(f)[1].lower())
+                try:   # a copy, so that it is still there when the USB stick is not
+                    if os.path.getsize(f) > 50000000:
+                        self.status.setText('That file is too large for a startup sound.')
+                        return
+                    os.makedirs(home, exist_ok=True)
+                    shutil.copyfile(f, to)
+                except OSError as e:
+                    self.status.setText('That file could not be copied: ' + (e.strerror or str(e)))
+                    return
+                st.setValue(key, to)
+                self.status.setText(THEMES[t][0] + ' starts with ' + os.path.basename(f) + ' from now on.')
+            st.sync()
+            self.show_sound()
 
         def toggle_extras(self, on):
             st.setValue('extras', on)
@@ -569,6 +622,7 @@ def window(st, page):
                     b.setChecked(b.property('value') == value)
                 group.setExclusive(True)
             self.note.setVisible(now != 'default')
+            self.show_sound()
 
         # ---- the boot screen editor
         def load_boot(self):
