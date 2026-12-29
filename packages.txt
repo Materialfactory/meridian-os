@@ -15,6 +15,9 @@ dolphin konsole kate kcalc kolourpaint gwenview okular ark kde-spectacle falkon 
 fonts-inter fonts-noto-core fonts-noto-color-emoji fonts-jetbrains-mono
 # retro themes
 oxygen-icon-theme fonts-liberation fonts-open-sans fonts-urw-base35 plasma-widgets-addons
+yaru-theme-icon fonts-ubuntu
+# Media Center
+mpv
 
 # installer and boot loader
 calamares squashfs-tools rsync efibootmgr btrfs-progs gdisk parted cryptsetup os-prober cryptsetup-initramfs qml-module-qtquick2 qml-module-qtquick-window2

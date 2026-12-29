@@ -23,10 +23,10 @@ jobs:
 
       - name: Check the ISO
         run: |
-          sha256sum -c meridian-os-1.4-amd64.iso.sha256
+          sha256sum -c meridian-os-1.5-amd64.iso.sha256
           # GitHub release files must be under 2 GiB
-          test "$(stat -c %s meridian-os-1.4-amd64.iso)" -lt 2147483648
-          xorriso -indev meridian-os-1.4-amd64.iso -report_el_torito plain
+          test "$(stat -c %s meridian-os-1.5-amd64.iso)" -lt 2147483648
+          xorriso -indev meridian-os-1.5-amd64.iso -report_el_torito plain
 
       - name: Publish the release
         env:
@@ -35,23 +35,24 @@ jobs:
           cat > notes.md <<'NOTES'
           Write the ISO to a USB stick with balenaEtcher, or Rufus in "DD image" mode, then start the computer from the stick. It needs a 64-bit Intel or AMD PC.
 
-          **New in 1.4**
-          - Three retro themes next to the Default one: Windows 7 style, Windows 98 style and Windows 3.1 style. Each has its own window frames, buttons, bar, start menu, icons and wallpaper. The 3.1 style also opens a Program Manager.
-          - Meridian Mixer has a Themes page to switch between them. The Default theme stays the default.
-          - Every theme has its own boot screen, and choosing a theme sets it. In the 7 style, a purple, a blue and a light blue dot fly around and turn into the Meridian wave.
-          - Meridian Mixer has a boot screen editor: text, picture (also your own), background, movement, speed and colours, with a preview in the window or on the full screen.
-          - Meridian Mixer does its work in the background, so its window does not freeze while a theme changes.
+          **New in 1.5**
+          - Three new themes: Windows 11 style, Windows 10 style and Ubuntu 24.04 style. Each has its own window frames, bar, start menu, wallpaper and boot screen.
+          - The Windows 7, 98 and 3.1 styles look more like the originals. 7 has a new start menu, glossy icons, glass buttons, round corners and a new wallpaper. 98 has cascading menus and the small icons next to Start. In 3.1, windows you put away stand as icons on the desktop, and Program Manager has group icons.
+          - A box in Meridian Mixer adds all the Windows extras: more desktop icons, a clock on the desktop in 7 and 3.1, the search field in 10 and 11.
+          - With the extras on, the Windows 7 style has a Media Center for your pictures, music and videos. Its intro plays each time it opens. Under Tasks you can choose your own intro and icon.
+          - The 98 boot screen no longer has a second title.
+          - The browser no longer asks you to set up a wallet when it first starts. Passwords for Wi-Fi are now kept by the system instead.
 
           Restarting from the USB stick no longer waits behind the logo for a key press. Take the stick out when the computer restarts after installing.
 
           On the USB stick the start screen itself cannot change; it does on an installed system. File windows that are open while you change the theme keep their old folder pictures until you open them again.
 
-          All artwork is our own. Meridian OS is not made or approved by Microsoft; Windows is its trademark.
+          The artwork of the Windows styles is our own. The Ubuntu style uses the Ubuntu font and the Yaru icons, both free to share. Meridian OS is not made or approved by Microsoft or Canonical; Windows and Ubuntu are their trademarks.
 
-          An installed older version does not turn into 1.4 by itself.
+          An installed older version does not turn into 1.5 by itself.
 
           Built automatically from this repository. It has not been tested on real computers. The installer can erase a whole disk, so back up your files first.
           NOTES
-          gh release view v1.4 >/dev/null 2>&1 ||
-            gh release create v1.4 --target "$GITHUB_SHA" --title "Meridian OS 1.4" --notes-file notes.md
-          gh release upload v1.4 --clobber meridian-os-1.4-amd64.iso meridian-os-1.4-amd64.iso.sha256
+          gh release view v1.5 >/dev/null 2>&1 ||
+            gh release create v1.5 --target "$GITHUB_SHA" --title "Meridian OS 1.5" --notes-file notes.md
+          gh release upload v1.5 --clobber meridian-os-1.5-amd64.iso meridian-os-1.5-amd64.iso.sha256

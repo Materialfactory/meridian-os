@@ -14,8 +14,10 @@ Item {
     readonly property var known: {
         var w = {"org.kde.kcalc": "Calculator", "org.kde.kolourpaint": "Paint", "org.kde.kate": "Notepad", "org.kde.spectacle": "Snipping Tool", "org.kde.konsole": "Command Prompt", "org.kde.gwenview": "Photo Viewer",
                  "org.kde.okular": "Document Viewer", "org.kde.discover": "Get Programs", "org.kde.plasma-systemmonitor": "Task Manager", "org.kde.dolphin": "Explorer", "org.kde.falkon": "Internet", "systemsettings": "Control Panel"};
-        if (root.look === "11") Object.assign(w, {"org.kde.konsole": "Terminal", "org.kde.gwenview": "Photos", "org.kde.discover": "Store", "org.kde.dolphin": "File Explorer", "systemsettings": "Settings", "org.kde.falkon": "Browser"});
-        if (root.look === "ubuntu") Object.assign(w, {"org.kde.kolourpaint": "Drawing", "org.kde.kate": "Text Editor", "org.kde.spectacle": "Screenshot", "org.kde.konsole": "Terminal", "org.kde.gwenview": "Image Viewer",
+        if (root.look === "98") Object.assign(w, {"org.kde.konsole": "DOS-style Prompt", "org.kde.gwenview": "Imaging", "org.kde.dolphin": "Explorer"});
+        if ((root.look === "11" || root.look === "search")) Object.assign(w, {"org.kde.konsole": "Terminal", "org.kde.gwenview": "Photos", "org.kde.discover": "Store", "org.kde.dolphin": "File Explorer", "systemsettings": "Settings", "org.kde.falkon": "Browser"});
+        if (root.look === "10" || root.look === "search10") Object.assign(w, {"org.kde.gwenview": "Photos", "org.kde.discover": "Store", "org.kde.dolphin": "File Explorer", "systemsettings": "Settings", "org.kde.falkon": "Browser"});
+        if ((root.look === "ubuntu" || root.look === "activities")) Object.assign(w, {"org.kde.kolourpaint": "Drawing", "org.kde.kate": "Text Editor", "org.kde.spectacle": "Screenshot", "org.kde.konsole": "Terminal", "org.kde.gwenview": "Image Viewer",
                  "org.kde.discover": "App Center", "org.kde.plasma-systemmonitor": "System Monitor", "org.kde.dolphin": "Files", "org.kde.falkon": "Web Browser", "systemsettings": "Settings"});
         return w;
     }
@@ -43,7 +45,8 @@ Item {
     }
     function pick(ids) {
         turn;
-        return ids.map(info).filter(function (a) { return a; });
+        return ids.filter(function (id) { var d = source.data[id + ".desktop"]; return id !== "meridian-media" || (d && d.display !== false); })
+                  .map(info).filter(function (a) { return a; });
     }
     function group(path) {   // programs and sub-groups of one menu
         turn;
@@ -57,7 +60,7 @@ Item {
                     out.push({name: g.name, icon: g.iconName || "folder", path: e});
             } else if (e !== "---") {
                 var x = source.data[e];
-                if (x && x.display !== false && x.name) out.push(info(e.replace(/\.desktop$/, "")));
+                if (x && x.display !== false && x.name && e !== "meridian-programs.desktop") out.push(info(e.replace(/\.desktop$/, "")));
             }
         }
         return out;
@@ -69,7 +72,7 @@ Item {
             if (s[i].slice(-8) !== ".desktop") continue;
             var d = source.data[s[i]];
             var n = known[s[i].slice(0, -8)] || (d && d.name);
-            if (!d || !d.name || d.display === false || seen[n]) continue;
+            if (!d || !d.name || d.display === false || seen[n] || s[i] === "meridian-programs.desktop") continue;
             seen[n] = true;
             out.push(info(s[i].slice(0, -8)));
         }
@@ -97,8 +100,8 @@ Item {
         if (a.id) launch(a.id);
         else if (a.place) place(a.place);
         else if (a.cmd) run(a.cmd);
-        else if (a.act === "off") session.requestShutdown();
-        else if (a.act === "restart") session.requestReboot();
+        else if (a.act === "off") session.requestShutdown(a.now ? 0 : -1);   // now: asked already
+        else if (a.act === "restart") session.requestReboot(a.now ? 0 : -1);
         else if (a.act === "out") session.requestLogout();
         else if (a.act === "lock") session.lock();
         else if (a.act === "sleep") session.suspend();

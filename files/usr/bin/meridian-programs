@@ -1,14 +1,31 @@
 #!/usr/bin/python3
 """Program Manager for the Windows 3.1 style: groups of icons in windows inside a window."""
-import os, shlex, subprocess, sys
-from PyQt5.QtCore import QSize, Qt
-from PyQt5.QtDBus import QDBusConnection
-from PyQt5.QtGui import QIcon
-from PyQt5.QtWidgets import QAction, QApplication, QListWidget, QListWidgetItem, QMainWindow, QMdiArea, QMdiSubWindow
+import glob, os, shlex, subprocess, sys
+from PyQt5.QtCore import QEvent, QSettings, QSize, Qt, QTimer
+from PyQt5.QtDBus import QDBusConnection, QDBusInterface
+from PyQt5.QtGui import QFontMetrics, QGuiApplication, QIcon, QPainter
+from PyQt5.QtWidgets import QAction, QApplication, QListWidget, QListWidgetItem, QMainWindow, QMdiArea, QMdiSubWindow, QMessageBox, QWidget
 
-GROUPS = (('Main', 'org.kde.dolphin systemsettings org.kde.konsole org.kde.discover meridian-mixer org.kde.plasma-systemmonitor meridian-about', (10, 10, 420, 250)),
-          ('Accessories', 'org.kde.kate org.kde.kcalc org.kde.kolourpaint org.kde.gwenview org.kde.okular org.kde.spectacle', (200, 130, 420, 250)),
-          ('Network', 'org.kde.falkon', (450, 30, 190, 150)))
+# name, programs, place (none: it starts as an icon)
+GROUPS = (('Main', 'org.kde.dolphin systemsettings org.kde.plasma-systemmonitor org.kde.discover org.kde.konsole meridian-mixer meridian-about', (22, 16, 420, 210)),
+          ('Accessories', 'org.kde.kolourpaint org.kde.kate org.kde.kcalc org.kde.gwenview org.kde.okular org.kde.spectacle', None),
+          ('Network', 'org.kde.falkon', None),
+          ('Applications', '*', None))
+NAMES = {'org.kde.dolphin': 'File Manager', 'systemsettings': 'Control Panel', 'org.kde.plasma-systemmonitor': 'Task List', 'org.kde.discover': 'Program Setup', 'org.kde.konsole': 'DOS-style Prompt', 'org.kde.kolourpaint': 'Paintbrush',
+         'org.kde.kate': 'Write', 'org.kde.kcalc': 'Calculator', 'org.kde.gwenview': 'Picture Viewer', 'org.kde.okular': 'Reader', 'org.kde.spectacle': 'Screen Capture', 'org.kde.falkon': 'Internet'}
+
+
+def others():
+    """what is installed and stands in no other group"""
+    seen, out = set(' '.join(g[1] for g in GROUPS).split()) | {'meridian-programs', 'meridian-media'}, []
+    for f in sorted(glob.glob('/usr/share/applications/*.desktop') + glob.glob(os.path.expanduser('~/.local/share/applications/*.desktop'))):
+        n = os.path.basename(f)[:-8]
+        e = entry(n)
+        if n in seen or not e or e.get('Type') != 'Application' or 'true' in (e.get('NoDisplay'), e.get('Hidden'), e.get('Terminal')) or 'KDE' not in e.get('OnlyShowIn', 'KDE') or 'KDE' in e.get('NotShowIn', ''):
+            continue
+        seen.add(n)
+        out.append(n)
+    return out
 
 
 def entry(name):
@@ -29,48 +46,102 @@ def entry(name):
 
 class Group(QListWidget):
     def __init__(self, names):
-        super().__init__(viewMode=QListWidget.IconMode, resizeMode=QListWidget.Adjust, movement=QListWidget.Static, wordWrap=True, spacing=4)
+        super().__init__(viewMode=QListWidget.IconMode, resizeMode=QListWidget.Adjust, movement=QListWidget.Static, wordWrap=True, spacing=0)
         self.setIconSize(QSize(32, 32))
-        self.setGridSize(QSize(98, 72))
-        for n in names.split():
+        self.setGridSize(QSize(92, 74))
+        for n in others() if names == '*' else names.split():
             e = entry(n)
             if e:
-                i = QListWidgetItem(QIcon.fromTheme(e.get('Icon', n)), e.get('Name', n), self)
+                i = QListWidgetItem(QIcon.fromTheme(e.get('Icon', n)), NAMES.get(n) or e.get('Name', n), self)
                 i.setData(Qt.UserRole, e.get('Exec', ''))
                 i.setTextAlignment(Qt.AlignHCenter)
         self.itemActivated.connect(self.run)
 
     def run(self, item):
-        cmd = [a for a in shlex.split(item.data(Qt.UserRole)) if not (len(a) == 2 and a[0] == '%')]
         try:
+            cmd = [a for a in shlex.split(item.data(Qt.UserRole)) if not (len(a) == 2 and a[0] == '%')]
             subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True, cwd=os.path.expanduser('~'))
-        except OSError as e:
-            self.window().statusBar().showMessage(str(e), 5000)
+        except (OSError, ValueError, IndexError) as e:
+            QMessageBox.warning(self.window(), 'Program Manager', str(e))
+            return
+        if self.window().small.isChecked():
+            self.window().showMinimized()
+
+
+class Icon(QWidget):
+    """a group that is put away: picture and name at the bottom of the window"""
+    def __init__(self, area, group):
+        super().__init__(area.viewport())
+        self.group, self.on = group, False
+        self.resize(92, 62)
+        self.setFocusPolicy(Qt.ClickFocus)
+
+    def paintEvent(self, e):
+        p = QPainter(self)
+        self.group.windowIcon().paint(p, 30, 2, 32, 32)
+        t = self.group.windowTitle()
+        w = QFontMetrics(self.font()).horizontalAdvance(t) + 6
+        q = ((self.width() - w) // 2, 38, w, 17)
+        if self.hasFocus():
+            p.fillRect(*q, self.palette().highlight())
+            p.setPen(self.palette().highlightedText().color())
+        p.drawText(*q, Qt.AlignCenter, t)
+
+    def focusInEvent(self, e):
+        self.update()
+
+    focusOutEvent = focusInEvent
+
+    def mouseDoubleClickEvent(self, e):
+        self.group.back()
+
+    def keyPressEvent(self, e):
+        self.group.back() if e.key() in (Qt.Key_Return, Qt.Key_Enter) else super().keyPressEvent(e)
 
 
 class Frame(QMdiSubWindow):
+    icon = None
+
     def closeEvent(self, e):
         """a group shrinks to an icon, it never goes away"""
+        if QApplication.instance().leaving:
+            e.accept()
+            return
         e.ignore()
-        self.showMinimized()
+        self.away()
+
+    def changeEvent(self, e):
+        super().changeEvent(e)
+        if e.type() == QEvent.WindowStateChange and self.isMinimized():
+            QTimer.singleShot(0, self.away)
+
+    def away(self):
+        if self.isMinimized():
+            self.showNormal()
+        self.hide()
+        self.icon.show()
+        self.mdiArea().window().tidy()
+
+    def back(self):
+        self.icon.hide()
+        self.showNormal()
+        self.widget().show()
+        self.mdiArea().setActiveSubWindow(self)
+        self.mdiArea().window().tidy()
 
 
 class Manager(QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle('Program Manager')
+        self.st = QSettings('meridian', 'programs')
         self.area = QMdiArea()
+        self.area.setBackground(Qt.white)
+        self.area.viewport().installEventFilter(self)
         self.setCentralWidget(self.area)
-        menu = self.menuBar().addMenu('&File')
-        for text, slot in (('&Open', self.open), ('E&xit', self.close)):
-            a = QAction(text, self)
-            a.triggered.connect(lambda _, s=slot: s())
-            menu.addAction(a)
-        menu = self.menuBar().addMenu('&Window')
-        for text, slot in (('&Cascade', self.area.cascadeSubWindows), ('&Tile', self.area.tileSubWindows)):
-            a = QAction(text, self)
-            a.triggered.connect(lambda _, s=slot: s())
-            menu.addAction(a)
+        self.small = QAction('&Minimize on Use', self, checkable=True, checked=self.st.value('minimize', False, bool))
+        self.small.toggled.connect(lambda on: self.st.setValue('minimize', on))
+        self.groups = []
         for title, names, box in reversed(GROUPS):
             s = Frame()
             s.setWidget(Group(names))
@@ -78,17 +149,67 @@ class Manager(QMainWindow):
             self.area.addSubWindow(s)
             s.setWindowTitle(title)
             s.setWindowIcon(QIcon.fromTheme('folder'))
-            s.setGeometry(*box)
-            s.show()
-        self.resize(700, 470)
+            s.icon = Icon(self.area, s)
+            s.setGeometry(*(box or (60 + 24 * len(self.groups), 40 + 24 * len(self.groups), 420, 210)))
+            self.groups.insert(0, s)
+            s.icon.setVisible(not box)
+            s.setVisible(bool(box))
+        for name, entries in (('&File', (('&Open', self.open), None, ('E&xit...', self.leave))), ('&Options', (self.small,)),
+                              ('&Window', [('&Cascade', self.area.cascadeSubWindows), ('&Tile', self.area.tileSubWindows), ('&Arrange Icons', self.tidy), None]
+                               + [('&%d %s' % (i + 1, s.windowTitle()), s.back) for i, s in enumerate(self.groups)]),
+                              ('&Help', (('&About Program Manager...', self.about),))):
+            menu = self.menuBar().addMenu(name)
+            for x in entries:
+                if x is None:
+                    menu.addSeparator()
+                elif isinstance(x, QAction):
+                    menu.addAction(x)
+                else:
+                    menu.addAction(x[0]).triggered.connect(lambda _, f=x[1]: f())
+        self.resize(640, 430)
+
+    def eventFilter(self, o, e):
+        if e.type() == QEvent.Resize:
+            QTimer.singleShot(0, self.tidy)
+        return False
+
+    def tidy(self):
+        """the icons in rows, from the lower left"""
+        w, h = self.area.viewport().width(), self.area.viewport().height()
+        n = max(1, w // 92)
+        for i, s in enumerate(s for s in self.groups if s.icon.isVisibleTo(self.area.viewport())):
+            s.icon.move(4 + i % n * 92, h - 64 * (1 + i // n))
+            s.icon.lower()
 
     def open(self):
+        f = QApplication.focusWidget()
         s = self.area.activeSubWindow()
-        if s and s.widget().currentItem():
+        if isinstance(f, Icon):
+            f.group.back()
+        elif s and s.widget().currentItem():
             s.widget().run(s.widget().currentItem())
 
+    def about(self):
+        QMessageBox.about(self, 'About Program Manager', '<b>Program Manager</b><br>of the Windows 3.1 style in Meridian OS')
 
+    def leave(self):
+        b = QMessageBox(QMessageBox.Information, 'Exit', 'This will end your Meridian session.', QMessageBox.Ok | QMessageBox.Cancel, self)
+        if b.exec_() == QMessageBox.Ok:
+            QDBusInterface('org.kde.Shutdown', '/Shutdown', 'org.kde.Shutdown', QDBusConnection.sessionBus()).asyncCall('logout')
+
+    def closeEvent(self, e):
+        """it stays, as an icon on the desktop, for as long as the session lasts"""
+        if QApplication.instance().leaving or QApplication.instance().isSavingSession():
+            e.accept()
+        else:
+            e.ignore()
+            self.showMinimized()
+
+
+QGuiApplication.setFallbackSessionManagementEnabled(False)   # logging out must not wait for this window
 app = QApplication(sys.argv)
+app.leaving = False
+app.aboutToQuit.connect(lambda: setattr(app, 'leaving', True))
 app.setApplicationDisplayName('')
 app.setDesktopFileName('meridian-programs')
 app.setWindowIcon(QIcon.fromTheme('meridian-start'))

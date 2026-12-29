@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Media Center
+GenericName=Pictures, music and videos
+Exec=meridian-media
+Icon=meridian-media
+Categories=AudioVideo;Player;
+StartupWMClass=meridian-media
+NoDisplay=true

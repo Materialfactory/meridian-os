@@ -8,7 +8,7 @@ LOGO = '/usr/share/plymouth/themes/meridian/logo.png'
 WAVE = ('#8b5cf6', '#3b82f6', '#35cff5')
 FPS = 25
 STEPS = 24   # pictures of the wave while the dots draw it
-ANIMS = {'orbit': 'Three dots', 'lights': 'Dots that become the logo', 'blocks': 'Moving blocks', 'band': 'Colour band at the bottom', 'none': 'Nothing moves'}
+ANIMS = {'orbit': 'Three dots', 'lights': 'Dots that become the logo', 'blocks': 'Moving blocks', 'band': 'Colour band at the bottom', 'ring': 'Dots in a ring', 'none': 'Nothing moves'}
 LOGOS = {'wave': 'Meridian wave', 'pixel': 'Wave in pixels', 'picture': 'My own picture', 'none': 'No picture'}
 BACKS = {'plain': 'Two colours', 'clouds': 'Sky with clouds'}
 
@@ -23,13 +23,16 @@ def version():
 
 STYLES = {
     'default': dict(text='', text2='', top='#0b0f16', bottom='#0b0f16', ink='#ffffff', back='plain', logo='wave', anim='orbit', speed=1.0),
+    '11': dict(text='', text2='', top='#000000', bottom='#000000', ink='#ffffff', back='plain', logo='wave', anim='ring', speed=1.0),
+    '10': dict(text='', text2='', top='#000000', bottom='#000000', ink='#ffffff', back='plain', logo='wave', anim='ring', speed=1.0),
+    'ubuntu': dict(text='Meridian OS', text2='', top='#1f1f1f', bottom='#1f1f1f', ink='#ffffff', back='plain', logo='wave', anim='ring', speed=1.0),
     '7': dict(text='Starting Meridian', text2='', top='#000000', bottom='#000000', ink='#ffffff', back='plain', logo='wave', anim='lights', speed=1.0),
-    '98': dict(text='Meridian', text2='98 style', top='#3f7fd0', bottom='#cfe6fb', ink='#10204c', back='clouds', logo='wave', anim='band', speed=1.0),
+    '98': dict(text='Meridian', text2='', top='#3f7fd0', bottom='#cfe6fb', ink='#10204c', back='clouds', logo='wave', anim='band', speed=1.0),
     '31': dict(text='Meridian OS', text2=('Version ' + version()).strip(), top='#000000', bottom='#000000', ink='#000000', back='plain', logo='pixel', anim='blocks', speed=1.0),
 }
 for _k, _v in STYLES.items():
     _v['style'] = _k
-FONTS = {'default': ('Inter', 57), '7': ('Open Sans', 50), '98': ('Liberation Sans', 75), '31': ('P052', 50)}
+FONTS = {'default': ('Inter', 57), '11': ('Meridian UI', 50), '10': ('Meridian UI', 50), 'ubuntu': ('Ubuntu', 50), '7': ('Open Sans', 50), '98': ('Liberation Sans', 75), '31': ('P052', 50)}
 
 
 def png(im):
@@ -277,6 +280,8 @@ def scene(spec):
         intro, frames = round(100 / speed), round(70 / speed)
     elif anim in ('blocks', 'band'):
         frames = round(65 / speed)
+    elif anim == 'ring':
+        frames = round(100 / speed)
     total, land = intro + frames, round(intro * .62)
     # ---- picture
     logo, lw, lh = None, 0, 0
@@ -300,7 +305,7 @@ def scene(spec):
                     best = min(pal, key=lambda q: (q.red() - c.red()) ** 2 + (q.green() - c.green()) ** 2 + (q.blue() - c.blue()) ** 2)
                     small.setPixelColor(x, y, best if c.alpha() > 110 else QColor(0, 0, 0, 0))
             logo = small if s['style'] == '31' else small.scaled(small.width() * 14, small.height() * 14)
-        lw = 309 if s['style'] in ('default', '7') else 540 if s['style'] == '31' else 400
+        lw = 309 if s['style'] in ('default', '7', '11', '10', 'ubuntu') else 540 if s['style'] == '31' else 400
         lh = lw * logo.height() / logo.width()
         if s['logo'] == 'pixel' and s['style'] == '31':
             logo, lw, lh = stamped(small)
@@ -332,14 +337,14 @@ def scene(spec):
         im, w, h = lettering(text, family, 62, s['ink'], True)
         add('starting' if text.startswith('Starting') else 'name', im, w, h, 0, y, 2)
     elif text:
-        im, w, h = words(text, family, 50 if s['style'] in ('default', '7') else 75, {'7': 34, 'default': 44}.get(s['style'], 66), s['ink'])
+        im, w, h = words(text, family, 50 if s['style'] not in ('98', '31') else 75, {'7': 34, 'default': 44, '11': 34, '10': 34, 'ubuntu': 40}.get(s['style'], 66), s['ink'])
         add('starting' if text.startswith('Starting') else 'name', im, w, h, 0, y, 2)
     if s['text2'].strip() and s['style'] == '31':
         im, w, h = lettering(s['text2'].strip()[:60], family, 30, s['ink'], False)
         add('line', im, w, h, 0, row(356), 2)
     elif s['text2'].strip():
-        im, w, h = words(s['text2'].strip()[:60], family, 50, 26 if s['style'] in ('default', '7') else 32, s['ink'])
-        add('line', im, w, h, 0, y + (48 if s['style'] in ('default', '7') else 60), 2)
+        im, w, h = words(s['text2'].strip()[:60], family, 50, 26 if s['style'] not in ('98', '31') else 32, s['ink'])
+        add('line', im, w, h, 0, y + (48 if s['style'] not in ('98', '31') else 60), 2)
     # ---- movement
     ay = 280 if s['style'] == 'default' else row(420) if s['style'] == '31' else y + (120 if s['text2'].strip() else 90)
     if anim == 'orbit':   # each dot glides through the centre on its own line, largest at the ends
@@ -366,6 +371,18 @@ def scene(spec):
             for q in range(STEPS):
                 a, b = (land + round((intro - land) * v / STEPS) for v in (q, q + 1))
                 add('morph%d' % q, stripes((q + 1) / STEPS), lw, lh, 0, ly, 2, 1, [1 if a <= t < b else 0 for t in range(total)], 'motion')
+    elif anim == 'ring':   # dots chase each other around: quick at the top, slow at the bottom, then gone for a moment
+        ry = max(ay, 250) + 30
+        for i in range(6):
+            xs, ys, op = [], [], []
+            for t in range(frames):
+                k = ((t / frames) - i * .032) % 1.0
+                turn = min(1.0, k / .80) * 2
+                a = 2 * math.pi * (turn + .085 * math.sin(2 * math.pi * turn)) + math.pi - i * .10
+                xs.append(30 * math.sin(a))
+                ys.append(ry - 30 * math.cos(a))
+                op.append(smooth(k / .03) * (1 - smooth((k - .77) / .03)))
+            add('ring%d' % i, disc('#e95420' if s['style'] == 'ubuntu' else s['ink'], 40, False), 8, 8, xs, ys, 3, 1, op, 'motion')
     elif anim == 'blocks':
         im, p = canvas(480, 44)
         p.setPen(QPen(QColor(s['ink']), 4))

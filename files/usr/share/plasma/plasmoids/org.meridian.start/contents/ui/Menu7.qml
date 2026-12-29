@@ -15,7 +15,7 @@ Popup {
     onOpened: { box.all = false; box.more = false; search.text = ""; openGroups = {}; list.currentIndex = -1; search.forceActiveFocus(); }
     function start(a) { visible = false; apps.go(a); }
 
-    readonly property var pinned: ["meridian-mixer", "org.kde.kcalc", "org.kde.kate", "org.kde.spectacle", "org.kde.kolourpaint", "org.kde.konsole", "org.kde.gwenview", "org.kde.okular", "org.kde.discover", "org.kde.plasma-systemmonitor"]
+    readonly property var pinned: ["meridian-mixer", "meridian-media", "org.kde.kcalc", "org.kde.kate", "org.kde.spectacle", "org.kde.kolourpaint", "org.kde.konsole", "org.kde.gwenview", "org.kde.okular", "org.kde.discover", "org.kde.plasma-systemmonitor"]
     function tree() {
         var out = [];
         apps.group("/").forEach(function (g) {
@@ -78,7 +78,7 @@ Popup {
                 boundsBehavior: Flickable.StopAtBounds
                 currentIndex: -1
                 readonly property bool big: !search.text && !box.all
-                model: search.text ? apps.search(search.text) : box.all ? menu.tree() : apps.pick(menu.pinned)
+                model: search.text ? apps.search(search.text) : box.all ? menu.tree() : apps.pick(menu.pinned).slice(0, 10)
                 delegate: Item {
                     width: list.width
                     height: (list.big ? 41.2 : 24) * menu.u

@@ -1,23 +1,30 @@
 #!/usr/bin/python3
 """Meridian Mixer: themes, the blend of Mac and Windows habits, and the boot screen."""
-import argparse, fcntl, json, os, subprocess, sys, tempfile
+import argparse, fcntl, getpass, json, os, subprocess, sys, tempfile
 sys.path.insert(0, '/usr/lib/meridian')
 
 THEMES = {'default': ('Default', 'Meridian as it comes: mix Mac and Windows habits, light or dark'),
           '11': ('Windows 11 style', 'Rounded windows, a centred bar and a floating start menu'),
+          '10': ('Windows 10 style', 'Square windows, a dark bar and a start menu with tiles'),
           'ubuntu': ('Ubuntu 24.04 style', 'A dock on the left, a black top bar and orange details'),
           '7': ('Windows 7 style', 'Glass, a round start button and glossy icons'),
           '98': ('Windows 98 style', 'Grey bars, a Start button and pixel icons'),
           '31': ('Windows 3.1 style', 'Program Manager, and icons at the bottom of the desktop')}
-FONTS = {'default': ('Inter,10', 'Inter,9', 'Inter,10,-1,5,57'), '11': ('Meridian UI,9', 'Meridian UI,8', 'Meridian UI,9,-1,5,50'), 'ubuntu': ('Ubuntu,11', 'Ubuntu,9', 'Ubuntu,11,-1,5,75'),
+FONTS = {'default': ('Inter,10', 'Inter,9', 'Inter,10,-1,5,57'), '11': ('Meridian UI,9', 'Meridian UI,8', 'Meridian UI,9,-1,5,50'), '10': ('Meridian UI,9', 'Meridian UI,8', 'Meridian UI,9,-1,5,50'), 'ubuntu': ('Ubuntu,11', 'Ubuntu,9', 'Ubuntu,11,-1,5,75'),
          '7': ('Meridian UI,9', 'Meridian UI,8', 'Meridian UI,9,-1,5,50'), '98': ('Meridian Pixel,9', 'Meridian Pixel,8', 'Meridian Pixel,9,-1,5,75'), '31': ('Meridian Pixel,9', 'Meridian Pixel,8', 'Meridian Pixel,10,-1,5,75')}
 STYLES = {'7': 'Fusion', '98': 'Windows', '31': 'Windows'}   # of buttons and menus
 # what stands on the desktop: file name, name, icon, address
-DESK = {'11': [('bin', 'Recycle Bin', 'user-trash', 'trash:/')], '7': [('bin', 'Recycle Bin', 'user-trash', 'trash:/')], 'ubuntu': [('home', 'Home', 'user-home', 'file://$HOME')],
-        '98': [('a', 'My Computer', 'computer', 'file:///'), ('b', 'My Documents', 'folder-documents', 'file://$DOCS'), ('c', 'Network Neighborhood', 'folder-network', 'remote:/'), ('d', 'Recycle Bin', 'user-trash', 'trash:/')]}
+DESK = {'11': [('d', 'Recycle Bin', 'user-trash', 'trash:/')], '7': [('d', 'Recycle Bin', 'user-trash', 'trash:/')], 'ubuntu': [('home', 'Home', 'user-home', 'file://$HOME')],
+        '98': [('a', 'My Computer', 'computer', 'file:///'), ('d', 'Recycle Bin', 'user-trash', 'trash:/')]}
+# and what the box "Windows extras" adds to that
+MORE = {'11': [('a', 'This PC', 'computer', 'file:///'), ('b', '$USER', 'folder', 'file://$HOME'), ('c', 'Network', 'folder-network', 'remote:/'), ('e', 'Control Panel', 'preferences-system', 'app:systemsettings')],
+        '7': [('a', 'Computer', 'computer', 'file:///'), ('b', '$USER', 'folder', 'file://$HOME'), ('c', 'Network', 'folder-network', 'remote:/'), ('e', 'Control Panel', 'preferences-system', 'app:systemsettings'), ('f', 'Media Center', 'meridian-media', 'app:meridian-media')],
+        '98': [('b', 'My Documents', 'folder-documents', 'file://$DOCS'), ('c', 'Network Neighborhood', 'folder-network', 'remote:/'), ('e', 'The Internet', 'internet-web-browser', 'app:falkon'), ('f', 'Control Panel', 'preferences-system', 'app:systemsettings')]}
+DESK['10'], MORE['10'] = DESK['11'], MORE['11']
+WINDOWS = ('11', '10', '7', '98', '31')
 LAYOUT = '/usr/share/meridian/layout.js'
-BUTTONS = {0: ('XIA', ''), 1: ('', 'IAX'), 2: ('', 'IAX'), '11': ('', 'IAX'), 'ubuntu': ('', 'IAX'), '7': ('', 'IAX'), '98': ('', 'IAX'), '31': ('X', 'IA')}
-WALLS = {'Horizon': 'Horizon', 'Ridge': 'Ridge', 'Slate': 'Slate', '11': 'Bloom', 'ubuntu': 'Aubergine', '7': 'Blue light', '98': 'Teal', '31': 'Small waves'}
+BUTTONS = {0: ('XIA', ''), 1: ('', 'IAX'), 2: ('', 'IAX'), '11': ('M', 'IAX'), '10': ('M', 'IAX'), 'ubuntu': ('', 'IAX'), '7': ('', 'IAX'), '98': ('M', 'IAX'), '31': ('X', 'IA')}
+WALLS = {'Horizon': 'Horizon', 'Ridge': 'Ridge', 'Slate': 'Slate', '11': 'Bloom', '10': 'Light beams', 'ubuntu': 'Aubergine', '7': 'Blue light', '98': 'Teal', '31': 'Small waves'}
 NAMES = ['Mac side', 'Even blend', 'Windows side']
 BOOT = ['pkexec', '/usr/libexec/meridian-boot-screen']
 HOME = os.path.expanduser('~')
@@ -52,7 +59,7 @@ class Work:
     def layout(self, mix, look):
         from PyQt5.QtDBus import QDBusInterface, QDBusMessage
         with open(LAYOUT) as f:
-            js = 'var mix = %d, look = "%s";\n%s' % (mix, look, f.read())
+            js = 'var mix = %d, look = "%s", extras = %s;\n%s' % (mix, look, 'true' if look in WINDOWS and self.st.value('extras', True, bool) else 'false', f.read())
         shell = QDBusInterface('org.kde.plasmashell', '/PlasmaShell', 'org.kde.PlasmaShell', self.bus)
         shell.setTimeout(120000)
         reply = shell.call('evaluateScript', js)
@@ -87,6 +94,7 @@ class Work:
 
     def desk(self, theme):
         """the icons that stood on that desktop; only files put there by this program are ever touched"""
+        self.media(theme == '7' and self.st.value('extras', True, bool))
         def folder(kind, other):
             try:
                 return subprocess.run(['xdg-user-dir', kind], stdout=subprocess.PIPE, text=True, timeout=10).stdout.strip() or other
@@ -95,16 +103,36 @@ class Work:
         where, docs = folder('DESKTOP', HOME + '/Desktop'), folder('DOCUMENTS', HOME)
         if not os.path.isdir(where) or os.path.realpath(where) == os.path.realpath(HOME):
             return
-        wanted = {'meridian-place-%s.desktop' % n: (name, icon, url) for n, name, icon, url in DESK.get(theme, [])}
+        wanted = {'meridian-place-%s.desktop' % n: (name, icon, url) for n, name, icon, url in DESK.get(theme, []) + (MORE.get(theme, []) if self.st.value('extras', True, bool) else [])}
         for f in os.listdir(where):
             if f.startswith('meridian-place-') and f.endswith('.desktop') and f not in wanted:
                 os.unlink(os.path.join(where, f))
         for f, (name, icon, url) in wanted.items():
+            name = name.replace('$USER', getpass.getuser())
+            icon = self.media_icon() if icon == 'meridian-media' else icon
             text = '[Desktop Entry]\nType=Link\nName=%s\nIcon=%s\nURL=%s\n' % (name, icon, url.replace('$HOME', HOME).replace('$DOCS', docs))
+            if url.startswith('app:'):
+                text = '[Desktop Entry]\nType=Application\nName=%s\nIcon=%s\nExec=%s\n' % (name, icon, url[4:])
             if icon == 'user-trash':
                 text = text.replace('Icon=user-trash', 'Icon=user-trash-full\nEmptyIcon=user-trash')
             with open(os.path.join(where, f), 'w') as out:
                 out.write(text)
+            if url.startswith('app:'):
+                os.chmod(os.path.join(where, f), 0o755)   # else it asks before starting
+
+    def media_icon(self):
+        own = os.path.join(os.path.dirname(PICTURE), 'media-icon.png')   # chosen in the Media Center
+        return own if os.path.exists(own) else 'meridian-media'
+
+    def media(self, wanted):
+        """the Media Center belongs to the extras of the 7 style: in the menus then, else out of sight"""
+        path = os.path.join(os.environ.get('XDG_DATA_HOME') or HOME + '/.local/share', 'applications', 'meridian-media.desktop')
+        if wanted:
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open('/usr/share/applications/meridian-media.desktop') as a, open(path, 'w') as b:
+                b.write(a.read().replace('NoDisplay=true\n', '').replace('Icon=meridian-media', 'Icon=' + self.media_icon()))
+        elif os.path.exists(path):
+            os.unlink(path)
 
     def manager(self, wanted):
         """Program Manager opens by itself with the 3.1 theme, and only then"""
@@ -160,6 +188,12 @@ def work(a, st):
     if a.theme:
         w.theme(a.theme)
         now = a.theme
+    if a.extras:
+        st.setValue('extras', a.extras == 'on')
+        if now in WINDOWS and not a.theme:
+            w.say('Changing the desktop')
+            w.layout(2, now)
+            w.desk(now)
     if a.mode:
         st.setValue('mode', a.mode)
         if now != 'default':
@@ -411,15 +445,25 @@ def window(st, page):
                 b = QToolButton(text=name, checkable=True, toolButtonStyle=Qt.ToolButtonTextUnderIcon, toolTip=tip)
                 b.setProperty('value', t)
                 b.setIcon(QIcon('/usr/share/meridian/themes/preview-%s.png' % t))
-                b.setIconSize(QSize(262, 164))
+                b.setIconSize(QSize(196, 122))
                 b.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
                 b.clicked.connect(lambda _, t=t: self.work(['--theme', t], 'Changing to ' + THEMES[t][0], after=self.load_boot))
                 self.themes.addButton(b)
-                g.addWidget(b, i // 3, i % 3)
+                g.addWidget(b, i // 4, i % 4)
             self.match = QCheckBox('Change the boot screen together with the theme', checked=st.value('match', True, bool))
             self.match.toggled.connect(lambda on: (st.setValue('match', on), st.sync()))
-            g.addWidget(self.match, 2, 0, 1, 3)
+            self.extras = QCheckBox('Add all the Windows extras (7, 10, 11, 98 and 3.1)', checked=st.value('extras', True, bool))
+            self.extras.setToolTip('All the desktop icons, a clock on the desktop in 7 and 3.1, the Media Center in 7, the search field in 10 and 11, the small icons next to Start in 98')
+            self.extras.toggled.connect(self.toggle_extras)
+            g.addWidget(self.extras, 2, 0, 1, 4)
+            g.addWidget(self.match, 3, 0, 1, 4)
             return w
+
+        def toggle_extras(self, on):
+            st.setValue('extras', on)
+            st.sync()
+            if st.value('theme', 'default') in WINDOWS:
+                self.work(['--extras', 'on' if on else 'off'], 'Adding the extras' if on else 'Taking the extras away')
 
         def page_blend(self):
             w = QWidget()
@@ -671,10 +715,11 @@ def main():
     p.add_argument('--mode', choices=('light', 'dark'))
     p.add_argument('--wall', choices=WALLS)
     p.add_argument('--boot', choices=THEMES, help='only the boot screen')
+    p.add_argument('--extras', choices=('on', 'off'), help='desktop icons, clock and search field of the Windows themes')
     p.add_argument('--page', type=int, choices=(0, 1, 2), default=0, help='page to open')
     a = p.parse_args()
     from PyQt5.QtCore import QCoreApplication, QSettings
-    if a.mix is None and not (a.mode or a.wall or a.theme or a.boot):
+    if a.mix is None and not (a.mode or a.wall or a.theme or a.boot or a.extras):
         from PyQt5.QtGui import QIcon
         from PyQt5.QtWidgets import QApplication
         app = QApplication(sys.argv[:1])

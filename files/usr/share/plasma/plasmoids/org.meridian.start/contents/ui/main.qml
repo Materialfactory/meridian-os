@@ -7,16 +7,16 @@ import org.kde.plasma.plasmoid 2.0
 Item {
     id: root
     readonly property string look: Plasmoid.configuration.look
-    readonly property real u: PlasmaCore.Units.gridUnit / (look === "ubuntu" ? 19 : 16)
+    readonly property real u: PlasmaCore.Units.gridUnit / (look === "ubuntu" || look === "activities" ? 19 : 16)
     readonly property bool wide: look === "98"
     readonly property bool open: menu.item ? menu.item.visible : false
     property double closed: 0
 
     Plasmoid.preferredRepresentation: Plasmoid.fullRepresentation
     Plasmoid.constraintHints: PlasmaCore.Types.CanFillArea
-    Plasmoid.toolTipMainText: look === "ubuntu" ? "Show Apps" : "Start"
+    Plasmoid.toolTipMainText: look === "ubuntu" ? "Show Apps" : look === "activities" ? "Activities" : look === "search" || look === "search10" ? "Search" : "Start"
     Plasmoid.toolTipSubText: ""
-    readonly property int wanted: look === "7" ? 54 * u : look === "98" ? 62 * u : look === "11" ? 44 * u : 0
+    readonly property int wanted: look === "7" ? 54 * u : look === "98" ? 62 * u : look === "11" ? 44 * u : look === "activities" ? 56 * u : look === "search" ? 206 * u : look === "10" ? 48 * u : look === "search10" ? 344 * u : 0
     Layout.minimumWidth: wanted > 0 ? wanted : -1
     Layout.maximumWidth: wanted > 0 ? wanted : -1
     Layout.minimumHeight: look === "ubuntu" ? width : -1
@@ -37,7 +37,7 @@ Item {
     Loader {
         id: menu
         active: false
-        source: "Menu" + ({"7": "7", "98": "98", "11": "11", "ubuntu": "Ubuntu"}[root.look] || "7") + ".qml"
+        source: "Menu" + ({"7": "7", "98": "98", "11": "11", "ubuntu": "Ubuntu", "activities": "Ubuntu", "search": "11", "10": "10", "search10": "10"}[root.look] || "7") + ".qml"
     }
 
     Rectangle {   // hover and pressed, for the flat buttons
@@ -49,13 +49,44 @@ Item {
         color: root.look === "11" ? "#ffffff" : "#ffffff"
         opacity: (mouse.containsMouse || root.open) ? (root.look === "11" ? 0.75 : 0.14) : 0
     }
+    Rectangle {   // the search field in the bar
+        visible: root.look === "search"
+        anchors.centerIn: parent
+        width: 198 * root.u; height: 32 * root.u; radius: height / 2
+        color: mouse.containsMouse || root.open ? "#ffffff" : "#f9fbfe"
+        border { width: 1; color: "#d3dae4" }
+        Canvas { x: 12 * root.u; anchors.verticalCenter: parent.verticalCenter; width: 15 * root.u; height: width; onPaint: { var c = getContext("2d"), k = width / 15; c.scale(k, k); c.strokeStyle = "#1b1b1b"; c.lineWidth = 1.5; c.beginPath(); c.arc(6, 6, 4.6, 0, 7); c.stroke(); c.beginPath(); c.moveTo(9.4, 9.4); c.lineTo(14, 14); c.stroke(); } }
+        Text { x: 36 * root.u; anchors.verticalCenter: parent.verticalCenter; text: "Search"; color: "#51565e"; font { family: "Meridian UI"; pixelSize: 14 * root.u } renderType: Text.NativeRendering }
+    }
+    Rectangle {   // square: the whole height of the bar
+        visible: root.look === "10"
+        anchors.fill: parent
+        color: "#ffffff"
+        opacity: root.open || mouse.pressed ? .2 : mouse.containsMouse ? .11 : 0
+    }
+    Rectangle {
+        visible: root.look === "search10"
+        anchors.fill: parent
+        color: root.open || mouse.containsMouse ? "#ffffff" : "#f0f0f0"
+        border { width: 1; color: root.open ? "#0078d7" : "#c8c8c8" }
+        Canvas { x: 13 * root.u; anchors.verticalCenter: parent.verticalCenter; width: 16 * root.u; height: width; onPaint: { var c = getContext("2d"), k = width / 16; c.scale(k, k); c.strokeStyle = "#1b1b1b"; c.lineWidth = 1.4; c.beginPath(); c.arc(10, 6, 4.8, 0, 7); c.stroke(); c.beginPath(); c.moveTo(6.5, 9.5); c.lineTo(1, 15); c.stroke(); } }
+        Text { x: 42 * root.u; anchors.verticalCenter: parent.verticalCenter; text: "Type here to search"; color: "#4c4c4c"; font { family: "Meridian UI"; pixelSize: 15 * root.u } renderType: Text.NativeRendering }
+    }
+    Row {   // the workspace shown as a pill, the next one as a dot
+        visible: root.look === "activities"
+        anchors.centerIn: parent
+        spacing: 6 * root.u
+        Rectangle { width: 28 * root.u; height: 8 * root.u; radius: height / 2; color: "#ffffff" }
+        Rectangle { width: 8 * root.u; height: width; radius: width / 2; color: "#9a9a9a" }
+    }
     Image {
+        visible: root.look !== "activities" && root.look.indexOf("search") !== 0
         anchors.centerIn: parent
         readonly property string base: "file:///usr/share/meridian/themes/"
         source: root.look === "98" ? base + (root.open || mouse.pressed ? "start98-down.png" : "start98.png")
               : root.look === "7" ? base + (root.open || mouse.pressed ? "orb-down.png" : mouse.containsMouse ? "orb-hot.png" : "orb.png")
-              : root.look === "11" ? base + "start11.png" : base + "startubuntu.png"
-        height: root.look === "98" ? 22 * root.u : root.look === "7" ? Math.min(parent.height, 40 * root.u) : root.look === "11" ? 26 * root.u : Math.min(parent.width, parent.height) * 0.62
+              : root.look === "11" || root.look === "10" ? base + "start" + root.look + ".png" : base + "startubuntu.png"
+        height: root.look === "98" ? 22 * root.u : root.look === "7" ? Math.min(parent.height, 40 * root.u) : root.look === "11" ? 30 * root.u : root.look === "10" ? 26 * root.u : Math.min(parent.width, parent.height) * 0.62
         fillMode: Image.PreserveAspectFit
         smooth: root.look !== "98"
         mipmap: root.look !== "98"

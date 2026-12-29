@@ -1,7 +1,7 @@
 #!/usr/bin/python3
-"""Renders the glossy icons of the 7 style, with light, depth and soft shadows, through Chromium (Playwright for Node). Run by hand after a change.
+"""Renders the icons of the 7 style (glossy, with depth) and of the 11 style (soft gradients) through Chromium (Playwright for Node). Run by hand after a change.
 Original artwork in the style of the time. Everything is drawn on a grid of 256."""
-import json, os, subprocess, sys, tempfile
+import json, math, os, subprocess, sys, tempfile
 from PIL import Image
 
 OUT = os.path.dirname(os.path.abspath(__file__)) + '/../files/usr/share/'
@@ -435,21 +435,242 @@ def frame():
     return a
 
 
+def media():
+    """a green glass button with the wave"""
+    import base64
+    a = Art().shadow(128, 244, 76, 7)
+    a.oval(128, 124, 112, 112, a.fill([(0, '#1d5a1c'), (.55, '#4c8a22'), (1, '#c4f542')]))
+    a.oval(128, 125, 104, 104, a.fill([(0, '#5c8a5e'), (.36, '#3f7a25'), (.62, '#6fae26'), (1, '#c9f36a')]))
+    a.oval(128, 206, 78, 26, '#e4ff9c', o=.55, more='style="filter:blur(12px)"')
+    with open(OUT + 'plymouth/themes/meridian/logo.png', 'rb') as f:
+        wave = base64.b64encode(f.read()).decode()
+    a.add('<g style="filter:drop-shadow(0 6px 5px rgba(8,34,6,.6)) drop-shadow(0 0 1.500px #fff) saturate(1.15) brightness(1.12)"><image href="data:image/png;base64,%s" x="40" y="38" width="176" height="176"/></g>' % wave)
+    a.path('M31 104Q40 24 128 22t97 82Q176 84 128 92 72 100 31 104z', a.fill([(0, '#fff', .62), (1, '#fff', .06)]))
+    a.oval(128, 125, 103, 103, 'none', '#ffffff', 2, .35)
+    return a
+
+
 APPS = {'accessories-calculator kcalc org.kde.kcalc': calculator(), 'accessories-text-editor kate org.kde.kate kwrite': notepad(), 'org.kde.spectacle spectacle': snipping(), 'kolourpaint org.kde.kolourpaint': paint(),
         'org.kde.konsole utilities-terminal': console(), 'gwenview org.kde.gwenview': photos(), 'okular org.kde.okular': document(), 'org.kde.discover plasmadiscover system-software-install': programs(),
         'org.kde.plasma-systemmonitor utilities-system-monitor': tasks(), 'preferences-system systemsettings': control(), 'preferences-system-network': network(), 'org.kde.falkon falkon internet-web-browser': globe(),
-        'org.kde.dolphin system-file-manager': explorer(), 'meridian-mixer': mixer(), 'meridian-install system-installer': install(), 'help-browser help-about system-help': help_()}
+        'org.kde.dolphin system-file-manager': explorer(), 'meridian-mixer': mixer(), 'meridian-install system-installer': install(), 'help-browser help-about system-help': help_(), 'meridian-media': media()}
 PLACES = {'folder folder-open inode-directory folder-publicshare folder-templates': folder(), 'folder-documents': folder('doc'), 'folder-download folder-downloads': folder('down'), 'folder-images folder-pictures': folder('pic'),
           'folder-music': folder('music'), 'folder-video folder-videos': folder('video'), 'user-trash': bin_(False), 'user-trash-full': bin_(True), 'folder-network network-workgroup': network()}
-SETS = {'apps': APPS, 'places': PLACES, 'devices': {'computer video-display': computer()}, 'mimetypes': {'text-plain text-x-generic': text()}}
+SETS = {'apps': APPS, 'places': PLACES, 'devices': {'computer video-display user-desktop': computer()}, 'mimetypes': {'text-plain text-x-generic': text()}}
+
+
+# ------------------------------------------------------------------ the 11 style
+SOFT = 'style="filter:drop-shadow(0 3px 4px rgba(20,30,60,.30))"'
+
+
+def tile(a, stops, x=24, y=24, w=208, h=208, r=44):
+    a.group(SOFT, lambda a: a.rect(x, y, w, h, r, a.fill(stops, 0, 0, .7, 1)))
+    a.rect(x + 1.5, y + 1.5, w - 3, h - 3, r - 1, 'none', a.fill([(0, '#fff', .55), (.4, '#fff', .08), (1, '#fff', .0)]), 3)
+    return a
+
+
+def f_folder(mark=None):
+    a = Art()
+
+    def body(a):
+        a.path('M20 66q0-22 22-22h48q10 0 17 7l15 15h94q20 0 20 20v104q0 22-22 22H42q-22 0-22-22z', a.fill([(0, '#e9a21b'), (1, '#c87d10')]))
+        a.rect(20, 82, 216, 130, 20, a.fill([(0, '#ffe08a'), (.45, '#ffd05a'), (1, '#f7b733')], 0, 0, .5, 1))
+        a.rect(21.5, 83.5, 213, 127, 19, 'none', a.fill([(0, '#fff', .9), (.25, '#fff', .1), (1, '#fff', 0)]), 3)
+    a.group(SOFT, body)
+    if mark:
+        a.add('<g transform="translate(128 152)">')
+        ink = {'doc': [(0, '#8a7bff'), (1, '#5547d6')], 'down': [(0, '#3fbf8a'), (1, '#0e8a5c')], 'pic': [(0, '#46b4ff'), (1, '#0f6cd0')], 'music': [(0, '#ff8a6b'), (1, '#d8432f')], 'video': [(0, '#b98aff'), (1, '#7a3fd8')]}[mark]
+        k = a.fill(ink)
+        if mark == 'doc':
+            a.path('M-26-38h34l20 20v50q0 6-6 6h-48q-6 0-6-6v-64q0-6 6-6z', k).path('M-16-4h30M-16 10h30M-16 24h18', 'none', '#fff', 6)
+        elif mark == 'down':
+            a.path('M0-34V22M-24 0L0 24 24 0M-28 40H28', 'none', k, 13)
+        elif mark == 'pic':
+            a.rect(-38, -32, 76, 64, 10, k).oval(16, -12, 8, 8, '#fff').path('M-32 24L-10-4 6 14 14 6 32 24z', '#fff')
+        elif mark == 'music':
+            a.path('M-14 26V-28L26-36V16', 'none', k, 10).oval(-25, 26, 15, 12, k).oval(15, 17, 15, 12, k)
+        else:
+            a.rect(-38, -28, 76, 56, 10, k).path('M-10-15L16 0-10 15z', '#fff', '#fff', 4)
+        a.add('</g>')
+    return a
+
+
+def f_explorer():
+    a = f_folder()
+    a.path('M20 152h216v38q0 22-22 22H42q-22 0-22-22z', a.fill([(0, '#5cc0ff'), (1, '#0f6fd4')]))
+    a.path('M76 152h104v14q0 12-12 12H88q-12 0-12-12z', a.fill([(0, '#0b4f9f'), (1, '#1666bd')]))
+    return a
+
+
+def f_browser():
+    a = Art()
+    a.group(SOFT, lambda a: a.oval(128, 128, 104, 104, a.fill([(0, '#57e0d0'), (.45, '#1f9be0'), (1, '#1747b8')], 0, 0, .8, 1)))
+    a.oval(128, 128, 46, 104, 'none', '#ffffff', 9, .85).path('M24 128h208M40 76h176M40 180h176', 'none', '#ffffff', 9, .85)
+    a.oval(128, 128, 103, 103, 'none', '#ffffff', 2, .5)
+    return a
+
+
+def f_store():
+    a = Art()
+    a.path('M84 80V66q0-38 44-38t44 38v14', 'none', a.fill([(0, '#0c59a8'), (1, '#1277cc')]), 15)
+    a.group(SOFT, lambda a: a.path('M30 88q0-16 16-16h164q16 0 16 16v118q0 26-26 26H56q-26 0-26-26z', a.fill([(0, '#48b4f5'), (.5, '#1c86de'), (1, '#0c5bb6')], 0, 0, .6, 1)))
+    for x, y, c in ((84, 106, '#ffffff'), (134, 106, '#c8ecff'), (84, 156, '#c8ecff'), (134, 156, '#ffffff')):
+        a.oval(x + 19, y + 19, 19, 19, c)
+    return a
+
+
+def f_terminal():
+    a = tile(Art(), [(0, '#4a4f57'), (.25, '#2b2f35'), (1, '#15171b')], 18, 34, 220, 188, 26)
+    a.path('M18 74V60q0-26 26-26h168q26 0 26 26v14z', a.fill([(0, '#8b929c'), (1, '#666d77')])).rect(40, 48, 60, 14, 5, '#d8dce2')
+    a.path('M58 104l34 30-34 30', 'none', '#ffffff', 15).path('M112 172h58', 'none', '#ffffff', 15)
+    return a
+
+
+def f_notepad():
+    a = Art()
+    a.group(SOFT, lambda a: a.rect(42, 34, 172, 196, 22, a.fill([(0, '#dff4ff'), (.5, '#a5dcf8'), (1, '#6cbdec')], 0, 0, .5, 1)))
+    a.path('M42 78V56q0-22 22-22h128q22 0 22 22v22z', a.fill([(0, '#2f9fe0'), (1, '#1a78c2')]))
+    for i in range(5):
+        a.rect(66 + i * 28, 20, 11, 32, 5.5, a.fill([(0, '#0f5a9a'), (1, '#0b3f70')]))
+    a.path('M70 110h116M70 142h116M70 174h70', 'none', '#1a78c2', 12, .9)
+    return a
+
+
+def f_calculator():
+    a = tile(Art(), [(0, '#5a6573'), (1, '#2c343f')], 40, 24, 176, 208, 26)
+    a.rect(60, 44, 136, 44, 9, a.fill([(0, '#bfe9ff'), (1, '#72c4f5')]))
+    for j in range(3):
+        for i in range(3):
+            last = i == 2
+            a.rect(60 + i * 48, 104 + j * 38, 40, 30, 8, a.fill([(0, '#5cc3ff'), (1, '#0f7ad8')]) if last else a.fill([(0, '#ffffff'), (1, '#c4ccd6')]))
+    return a
+
+
+def f_paint():
+    a = Art()
+    a.group(SOFT, lambda a: a.path('M124 34c-60 0-104 42-104 96 0 56 46 92 98 92 24 0 32-16 26-34-8-24 6-38 34-36 32 2 54-16 52-46-4-44-48-72-106-72z', a.fill([(0, '#ffffff'), (.5, '#e8effa'), (1, '#bccbe4')], 0, 0, .5, 1)))
+    for x, y, c, d in ((70, 100, '#ff8f7a', '#e2412c'), (116, 74, '#ffd76a', '#f0a010'), (168, 88, '#86e08a', '#2ca24a'), (62, 148, '#7cc6ff', '#1a78e0'), (96, 188, '#c7a2ff', '#7f45dc')):
+        a.oval(x, y, 18, 18, a.fill([(0, c), (1, d)]))
+    a.add('<g transform="translate(182 126) rotate(40)">').rect(-9, -112, 18, 112, 9, a.fill([(0, '#ffb347'), (1, '#e06a12')])).rect(-10, -12, 20, 24, 3, a.fill([(0, '#dfe6ee'), (.5, '#ffffff'), (1, '#9aa6b4')], 0, 0, 1, 0))
+    a.path('M-11 12h22q8 26-11 54-19-28-11-54z', a.fill([(0, '#2f9fe0'), (1, '#0f4fa8')])).add('</g>')
+    return a
+
+
+def f_snip():
+    a = tile(Art(), [(0, '#ffffff'), (1, '#dfe6f0')], 24, 24, 208, 208, 40)
+    a.rect(50, 50, 156, 156, 18, 'none', '#8a97a8', 9, more='stroke-dasharray="22 17"')
+    for m in (1, -1):
+        a.add('<g transform="translate(128 124) rotate(%d)">' % (28 * m)).rect(-7, -78, 14, 96, 7, a.fill([(0, '#f5698a'), (1, '#c42466')] if m > 0 else [(0, '#b07cff'), (1, '#6a35cf')]))
+        a.oval(0, 40, 22, 24, 'none', a.fill([(0, '#c42466'), (1, '#e24a7a')] if m > 0 else [(0, '#6a35cf'), (1, '#9560f0')]), 13).add('</g>')
+    return a
+
+
+def f_photos():
+    a = tile(Art(), [(0, '#59c8ff'), (1, '#1463d8')])
+    a.add('<clipPath id="pc"><rect x="24" y="24" width="208" height="208" rx="44"/></clipPath><g clip-path="url(#pc)">')
+    a.oval(178, 84, 22, 22, '#ffffff', o=.95).path('M10 216l74-92q14-16 28 0l92 116H10z', a.fill([(0, '#ffffff'), (1, '#b8dcff')])).path('M120 240l50-60q12-14 24 0l60 66z', a.fill([(0, '#8fd0ff'), (1, '#4a9ef0')])).add('</g>')
+    return a
+
+
+def f_doc():
+    a = Art()
+    a.group(SOFT, lambda a: a.path('M70 20h82l58 58v132q0 24-24 24H70q-24 0-24-24V44q0-24 24-24z', a.fill([(0, '#ffffff'), (1, '#dbe3ee')], 0, 0, .5, 1)))
+    a.path('M152 20l58 58h-40q-18 0-18-18z', a.fill([(0, '#c9d4e3'), (1, '#a8b6ca')], 0, 0, 1, 1)).path('M78 100h100M78 128h100', 'none', '#9fadbf', 10)
+    a.rect(24, 152, 134, 54, 14, a.fill([(0, '#f2604c'), (1, '#c62a1c')])).add('<text x="91" y="193" font-family="Inter" font-size="40" font-weight="800" text-anchor="middle" fill="#fff">DOC</text>')
+    return a
+
+
+def f_tasks():
+    a = tile(Art(), [(0, '#f4f7fb'), (1, '#cfd9e6')], 20, 34, 216, 188, 28)
+    a.path('M42 150l34-10 24-52 32 84 28-56 18 26h36', 'none', a.fill([(0, '#12b5a6'), (1, '#1467c8')], 0, 0, 1, 0), 15)
+    return a
+
+
+def f_gear():
+    a = Art()
+    pts, n = '', 8
+    for i in range(n):
+        for d, q in ((-.30, 84), (-.20, 108), (.20, 108), (.30, 84)):
+            t = (i + d) * 2 * math.pi / n
+            pts += '%s%.1f %.1f' % ('L' if pts else 'M', 128 + q * math.sin(t), 128 - q * math.cos(t))
+    a.group(SOFT, lambda a: a.path(pts + 'zM128 88a40 40 0 1 0 .1 0z', a.fill([(0, '#aab6c6'), (.5, '#77859a'), (1, '#4b586c')], 0, 0, .6, 1), a.fill([(0, '#aab6c6'), (1, '#4b586c')]), 10, more='fill-rule="evenodd"'))
+    a.oval(128, 128, 60, 60, 'none', '#ffffff', 5, .35)
+    return a
+
+
+def f_mixer():
+    a = tile(Art(), [(0, '#8f6bff'), (.5, '#4a7df6'), (1, '#24b6ea')])
+    for y, x in ((84, 160), (128, 96), (172, 144)):
+        a.path('M64 %dh128' % y, 'none', '#fff', 12, .5).path('M64 %dH%d' % (y, x), 'none', '#fff', 12).oval(x, y, 17, 17, '#fff')
+    return a
+
+
+def f_install():
+    a = Art()
+    a.group(SOFT, lambda a: a.rect(24, 138, 208, 88, 26, a.fill([(0, '#e9eef5'), (1, '#a9b7c9')])))
+    a.path('M56 182h84', 'none', '#7f8ea3', 12).oval(196, 182, 10, 10, '#22b573').path('M128 26v112M84 100l44 44 44-44', 'none', a.fill([(0, '#5cc0ff'), (1, '#0f6fd4')]), 24)
+    return a
+
+
+def f_help():
+    a = tile(Art(), [(0, '#5ec6ff'), (1, '#1663d4')])
+    a.path('M94 102q0-34 35-34t35 32q0 20-20 32-15 9-15 24', 'none', '#fff', 17).oval(129, 188, 11, 11, '#fff')
+    return a
+
+
+def f_computer():
+    a = Art()
+    a.path('M108 178h40l5 36H103z', a.fill([(0, '#8795a8'), (1, '#b7c3d2')])).rect(76, 208, 104, 16, 8, a.fill([(0, '#c7d1de'), (1, '#8d9bae')]))
+    a.group(SOFT, lambda a: a.rect(18, 34, 220, 150, 20, a.fill([(0, '#5b6878'), (1, '#323c49')])))
+    a.rect(29, 45, 198, 128, 11, a.fill([(0, '#62d0ff'), (.6, '#1f86e6'), (1, '#1652c0')], 0, 0, .7, 1))
+    return a
+
+
+def f_network():
+    a = f_computer()
+    a.oval(182, 176, 50, 50, a.fill([(0, '#57e0b0'), (1, '#0f8f6a')]), '#ffffff', 7).oval(182, 176, 21, 48, 'none', '#fff', 6).path('M134 176h96', 'none', '#fff', 6)
+    return a
+
+
+def f_bin(full):
+    a = Art()
+    if full:
+        a.path('M78 76l18-44 40 14 34-20 16 50z', a.fill([(0, '#ffffff'), (1, '#c3d3e6')], 0, 0, 1, 1), '#a9bcd2', 3)
+    a.group(SOFT, lambda a: a.path('M46 70h164l-17 146q-2 18-20 18H83q-18 0-20-18z', a.fill([(0, '#eaf5fd', .95), (1, '#a8cbe6', .95)], 0, 0, .4, 1)))
+    a.rect(38, 58, 180, 24, 12, a.fill([(0, '#ffffff'), (1, '#bcd4e8')]), '#9ab8d2', 2)
+    a.add('<g transform="translate(128 156) scale(.9)">')
+    for t in (0, 120, 240):
+        a.add('<g transform="rotate(%d)">' % t).path('M-20-38h26l20 34', 'none', '#1a7fd6', 13).path('M36-16l-8 24-20-16z', '#1a7fd6', '#1a7fd6', 3).add('</g>')
+    a.add('</g>')
+    return a
+
+
+def f_text():
+    a = Art()
+    a.group(SOFT, lambda a: a.path('M66 20h86l58 58v132q0 24-24 24H66q-24 0-24-24V44q0-24 24-24z', a.fill([(0, '#ffffff'), (1, '#dbe3ee')], 0, 0, .5, 1)))
+    a.path('M152 20l58 58h-40q-18 0-18-18z', a.fill([(0, '#c9d4e3'), (1, '#a8b6ca')], 0, 0, 1, 1)).path('M76 108h104M76 138h104M76 168h104M76 198h60', 'none', '#6f9fd8', 10)
+    return a
+
+
+def like(group, new):
+    """the same names, other pictures"""
+    return dict(zip(group, new))
+
+
+APPS11 = like(APPS, [f_calculator(), f_notepad(), f_snip(), f_paint(), f_terminal(), f_photos(), f_doc(), f_store(), f_tasks(), f_gear(), f_network(), f_browser(), f_explorer(), f_mixer(), f_install(), f_help(), media()])
+PLACES11 = like(PLACES, [f_folder(), f_folder('doc'), f_folder('down'), f_folder('pic'), f_folder('music'), f_folder('video'), f_bin(False), f_bin(True), f_network()])
+SETS11 = {'apps': APPS11, 'places': PLACES11, 'devices': {'computer video-display user-desktop': f_computer()}, 'mimetypes': {'text-plain text-x-generic': f_text()}}
+
 
 jobs, where = [], []
 tmp = tempfile.mkdtemp()
-for ctx, group in SETS.items():
-    for names, art in group.items():
-        where.append((ctx, names.split()))
-        jobs.append(art.svg())
+for theme, sets in (('Meridian7', SETS), ('Meridian11', SETS11)):
+    for ctx, group in sets.items():
+        for names, art in group.items():
+            where.append((theme, ctx, names.split()))
+            jobs.append(art.svg())
 jobs.append(frame().svg())
+jobs.append(media().svg())
 with open(tmp + '/jobs.json', 'w') as f:
     json.dump(jobs, f)
 with open(tmp + '/run.js', 'w') as f:
@@ -459,11 +680,10 @@ const jobs = JSON.parse(fs.readFileSync(process.argv[2] + '/jobs.json'));
 for (let i = 0; i < jobs.length; i++) { await p.setContent('<body style="margin:0;background:transparent">' + jobs[i]); await p.screenshot({path: process.argv[2] + '/' + i + '.png', omitBackground: true}); }
 await b.close(); })();''')
 subprocess.run(['node', tmp + '/run.js', tmp], check=True)
-base = OUT + 'icons/Meridian7/'
-for i, (ctx, names) in enumerate(where):
+for i, (theme, ctx, names) in enumerate(where):
     im = Image.open('%s/%d.png' % (tmp, i)).convert('RGBA')
     for size in (16, 22, 32, 48, 64, 128):
-        d = '%s%s/%d/' % (base, ctx, size)
+        d = '%sicons/%s/%s/%d/' % (OUT, theme, ctx, size)
         os.makedirs(d, exist_ok=True)
         im.resize((size, size), Image.LANCZOS, reducing_gap=3).save(d + names[0] + '.png', optimize=True)
         for n in names[1:]:
@@ -471,6 +691,10 @@ for i, (ctx, names) in enumerate(where):
                 os.unlink(d + n + '.png')
             os.symlink(names[0] + '.png', d + n + '.png')
 Image.open('%s/%d.png' % (tmp, len(where))).resize((192, 192), Image.LANCZOS).save(OUT + 'meridian/themes/userframe.png', optimize=True)
+os.makedirs(OUT + 'meridian/media', exist_ok=True)
+Image.open('%s/%d.png' % (tmp, len(where) + 1)).save(OUT + 'meridian/media/orb.png', optimize=True)
+os.makedirs(OUT + 'icons/hicolor/128x128/apps', exist_ok=True)
+Image.open('%s/%d.png' % (tmp, len(where) + 1)).resize((128, 128), Image.LANCZOS).save(OUT + 'icons/hicolor/128x128/apps/meridian-media.png', optimize=True)
 if len(sys.argv) > 1:   # a sheet to look at
     n = len(where) + 1
     sheet = Image.new('RGB', (8 * 150, (n + 7) // 8 * 150), '#ffffff')

@@ -1,8 +1,31 @@
 // mix: 0 = Mac side, 1 = even blend, 2 = Windows side
-// look: default, or a theme of its own (11, 7, 98, 31, ubuntu)
+// look: default, or a theme of its own (11, 10, 7, 98, 31, ubuntu)
+var u = gridUnit / 18;   // follow the user's font size and scaling
 var old = panels();
 for (var i = 0; i < old.length; i++) old[i].remove();
-var u = gridUnit / 18;   // follow the user's font size and scaling
+// a clock this file put on the desktop goes away again; one the user added stays
+desktops().forEach(function (d) {
+    d.widgets("org.kde.plasma.analogclock").forEach(function (w) {
+        w.currentConfigGroup = ["General"];
+        if (String(w.readConfig("meridian", "")) === "1") w.remove();
+    });
+});
+// icons in columns from the upper left, as on Windows; or in rows
+desktops().forEach(function (d) {
+    d.currentConfigGroup = ["General"];
+    d.writeConfig("arrangement", ["11", "10", "7", "98"].indexOf(look) >= 0 ? 1 : 0);
+    d.writeConfig("sortMode", 0);
+    d.writeConfig("positions", "");
+    d.reloadConfig();
+});
+function deskClock() {
+    var d = desktops()[0];
+    if (!d) return;
+    var g = screenGeometry(d.screen), n = Math.round(140 * u);
+    var w = d.addWidget("org.kde.plasma.analogclock", g.width - n - Math.round(24 * u), Math.round(20 * u), n, n);
+    w.currentConfigGroup = ["General"];
+    w.writeConfig("meridian", "1");
+}
 
 // Plasma 5 has no scripting property for floating, and a panel reads its setting only as it
 // appears. So learn the next panel number from a throwaway panel and store the setting first.
@@ -21,10 +44,10 @@ function start(p) {
     k.writeConfig("favoritesPortedToKAstats", false);
 }
 // the start menu that goes with the theme
-function ownStart(p) {
+function ownStart(p, as) {
     var k = p.addWidget("org.meridian.start");
     k.currentConfigGroup = ["General"];
-    k.writeConfig("look", look);
+    k.writeConfig("look", as || look);
 }
 function urls(names) {
     return names.map(function (a) { return "applications:" + a + ".desktop"; });
@@ -60,7 +83,7 @@ function bar(place, high) {
 if (look === "98") {
     var b98 = bar("bottom", 28);
     ownStart(b98);
-    var q = b98.addWidget("org.kde.plasma.quicklaunch");   // the small icons next to Start
+    var q = extras && b98.addWidget("org.kde.plasma.quicklaunch");   // the small icons next to Start
     if (q) {
         q.currentConfigGroup = ["General"];
         q.writeConfig("launcherUrls", ["org.kde.dolphin", "org.kde.falkon", "org.kde.konsole", "meridian-mixer"]
@@ -78,6 +101,7 @@ if (look === "98") {
     low.hiding = "windowscover";
     low.addWidget("org.meridian.icons");
     low.addWidget("org.kde.plasma.systemtray");
+    if (extras) deskClock();
 } else if (look === "7") {
     var seven = bar("bottom", 40);
     ownStart(seven);
@@ -85,10 +109,20 @@ if (look === "98") {
     seven.addWidget("org.kde.plasma.systemtray");
     clock(seven, "M/d/yyyy", "Meridian UI", 9, 2);
     seven.addWidget("org.meridian.edge");
+    if (extras) deskClock();
+} else if (look === "10") {
+    var ten = bar("bottom", 40);
+    ownStart(ten);
+    if (extras) ownStart(ten, "search10");
+    tasks(ten, ["org.kde.dolphin", "org.kde.falkon", "org.kde.discover", "meridian-mixer"]);
+    ten.addWidget("org.kde.plasma.systemtray");
+    clock(ten, "M/d/yyyy", "Meridian UI", 9, 2);
+    ten.addWidget("org.meridian.edge");
 } else if (look === "11") {
     var eleven = bar("bottom", 48);
     eleven.addWidget("org.kde.plasma.panelspacer");
     ownStart(eleven);
+    if (extras) ownStart(eleven, "search");
     tasks(eleven, ["org.kde.dolphin", "org.kde.falkon", "org.kde.discover", "org.kde.konsole", "meridian-mixer"]);
     eleven.addWidget("org.kde.plasma.panelspacer");
     eleven.addWidget("org.kde.plasma.systemtray");
@@ -96,12 +130,16 @@ if (look === "98") {
     eleven.addWidget("org.meridian.edge");
 } else if (look === "ubuntu") {
     var top = bar("top", 28);
-    top.addWidget("org.meridian.places");
+    ownStart(top, "activities");
     top.addWidget("org.kde.plasma.panelspacer");
     clock(top, "MMM d", "Ubuntu", 10, 1);
     top.addWidget("org.kde.plasma.panelspacer");
     top.addWidget("org.kde.plasma.systemtray");
-    var side = bar("left", 66);
+    var side = bar("left", 66);   // stands below the top bar
+    var tall = screenGeometry(side.screen).height - top.height;
+    side.alignment = "right";
+    side.minimumLength = tall;
+    side.maximumLength = tall;
     tasks(side, ["org.kde.falkon", "org.kde.dolphin", "org.kde.kate", "org.kde.discover", "meridian-mixer", "systemsettings", "org.kde.konsole"]).writeConfig("fill", true);
     side.addWidget("org.kde.plasma.trash");
     ownStart(side);

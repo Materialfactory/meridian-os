@@ -6,7 +6,7 @@ trap 'umount -l "$R/dev/pts" "$R/dev" "$R/proc" "$R/sys" 2>/dev/null || true' EX
 mount --bind /dev "$R/dev"; mount --bind /dev/pts "$R/dev/pts"; mount -t proc proc "$R/proc"; mount -t sysfs sys "$R/sys"
 cr() { chroot "$R" env -i HOME=/root PATH=/usr/sbin:/usr/bin:/sbin:/bin LC_ALL=C DEBIAN_FRONTEND=noninteractive "$@"; }
 cp -r --no-preserve=ownership files/. "$R/"
-for m in light dark 7 98 31; do
+for m in light dark 11 10 ubuntu 7 98 31; do
   L=$R/usr/share/plasma/look-and-feel/org.meridian.$m/contents
   case $m in light|dark) mix='var mix = 1, look = "default";';; *) mix="var mix = 2, look = \"$m\";";; esac
   mkdir -p "$L/layouts" "$L/previews"; { echo "$mix"; cat files/usr/share/meridian/layout.js; } > "$L/layouts/org.kde.plasma.desktop-layout.js"
@@ -18,7 +18,7 @@ done
 } > "$R/etc/xdg/kdeglobals"
 # dark icon set shares the light set's app icons
 for d in apps places; do ln -sfn "../Meridian/$d" "$R/usr/share/icons/MeridianDark/$d"; done
-printf 'DISTRIB_ID=Meridian\nDISTRIB_RELEASE=1.4\nDISTRIB_CODENAME=noble\nDISTRIB_DESCRIPTION="Meridian OS 1.4"\n' > "$R/etc/lsb-release"
+printf 'DISTRIB_ID=Meridian\nDISTRIB_RELEASE=1.5\nDISTRIB_CODENAME=noble\nDISTRIB_DESCRIPTION="Meridian OS 1.5"\n' > "$R/etc/lsb-release"
 chmod -x "$R"/etc/update-motd.d/* 2>/dev/null || true
 rm -f "$R/usr/share/applications/calamares.desktop"
 # the password screen needs the safe drawing settings too
@@ -26,17 +26,17 @@ grep -q meridian "$R/etc/pam.d/sddm-greeter" || echo 'session optional        pa
 # identity (diverted, so base-files updates do not undo it)
 cr dpkg-divert --quiet --local --no-rename --divert /usr/lib/os-release.ubuntu --add /usr/lib/os-release
 cat > "$R/usr/lib/os-release" <<'O'
-PRETTY_NAME="Meridian OS 1.4"
+PRETTY_NAME="Meridian OS 1.5"
 NAME="Meridian OS"
-VERSION_ID="1.4"
-VERSION="1.4"
+VERSION_ID="1.5"
+VERSION="1.5"
 VERSION_CODENAME=noble
 ID=meridian
 ID_LIKE="ubuntu debian"
 UBUNTU_CODENAME=noble
 LOGO=meridian-logo
 O
-printf 'Meridian OS 1.4 \\n \\l\n\n' > "$R/etc/issue"
+printf 'Meridian OS 1.5 \\n \\l\n\n' > "$R/etc/issue"
 echo meridian > "$R/etc/hostname"; printf '127.0.0.1 localhost\n127.0.1.1 meridian\n' > "$R/etc/hosts"
 mkdir -p "$R/etc/netplan"; printf 'network:\n  version: 2\n  renderer: NetworkManager\n' > "$R/etc/netplan/01-network-manager.yaml"; chmod 600 "$R/etc/netplan/01-network-manager.yaml"
 cr locale-gen en_US.UTF-8 >/dev/null; cr update-locale LANG=en_US.UTF-8

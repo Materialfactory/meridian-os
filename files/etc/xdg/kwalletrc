@@ -1,0 +1,4 @@
+# no wallet: it would ask for a password of its own before the first web page
+[Wallet]
+Enabled=false
+First Use=false

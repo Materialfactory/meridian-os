@@ -8,7 +8,7 @@ sys.path.insert(0, '/usr/lib/meridian')
 import bootfiles
 
 READY = '/usr/share/meridian/boot-screens/%s.json'
-WALLS = {'default': 'MeridianHorizon', '7': 'Meridian7', '98': 'Meridian98', '31': 'Meridian31'}
+WALLS = {'default': 'MeridianHorizon', '11': 'Meridian11', '10': 'Meridian10', 'ubuntu': 'Meridianubuntu', '7': 'Meridian7', '98': 'Meridian98', '31': 'Meridian31'}
 
 
 def main(a):
@@ -26,7 +26,7 @@ def main(a):
             sc = json.load(f)
         bootfiles.write(bootfiles.check(sc), boot=not live)
         # the password screen gets the same wallpaper
-        bootfiles.keep('/usr/share/sddm/themes/breeze/theme.conf.user', ('[General]\ntype=image\nbackground=/usr/share/wallpapers/%s/contents/images/2560x1600.png\n' % WALLS[a[1]]).encode())
+        bootfiles.keep('/usr/share/sddm/themes/breeze/theme.conf.user', ('[General]\ntype=image\nbackground=/usr/share/wallpapers/%s/contents/images/2560x1600.%s\n' % (WALLS[a[1]], 'jpg' if a[1] in ('11', '10', 'ubuntu') else 'png')).encode())
         return 0
     if a == ['custom']:
         data = sys.stdin.buffer.read(12000001)
