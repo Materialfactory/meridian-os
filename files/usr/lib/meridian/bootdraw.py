@@ -381,6 +381,24 @@ def scene(spec):
             for q in range(STEPS):
                 a, b = (land + round((intro - land) * v / STEPS) for v in (q, q + 1))
                 add('morph%d' % q, stripes((q + 1) / STEPS), lw, lh, 0, ly, 2, 1, [1 if a <= t < b else 0 for t in range(total)], 'motion')
+    elif anim == 'ring' and s['style'] != 'ubuntu':   # five dots, twice round: slow over the top, quick along the bottom, then a short rest
+        ry = max(ay, 250) + 30
+        # where a dot is, in degrees, so many hundredths of the time after it came
+        way = ((0, 180), (2, 222), (4, 251), (6, 276), (8, 296), (10, 310), (12, 321), (15, 336), (18, 351), (22, 370), (26, 390), (29, 404), (32, 424), (34, 445), (35, 468), (36, 495), (37, 530), (38, 566), (39, 594), (40, 614), (42, 634),
+               (44, 650), (46, 666), (49, 684), (53, 702), (57, 722), (60, 737), (63, 752), (66, 770), (68, 783), (70, 799), (71, 811), (72, 826), (73, 846), (74, 872), (75, 900))
+        for i in range(5):
+            xs, ys, op = [], [], []
+            for t in range(frames):
+                k = (100 * t / frames - i * 5) % 100
+                a = 180
+                for (k0, a0), (k1, a1) in zip(way, way[1:]):
+                    if k0 <= k <= k1:
+                        a = a0 + (a1 - a0) * (k - k0) / (k1 - k0)
+                a = math.radians(a)
+                xs.append(29 * math.sin(a))
+                ys.append(ry - 29 * math.cos(a))
+                op.append(1 if k <= 75 else 0)
+            add('dot', disc(s['ink'], 40, False), 9.5, 9.5, xs, ys, 3, 1, op, 'motion')
     elif anim == 'ring':   # dots chase each other around: quick at the top, slow at the bottom, then gone for a moment
         ry = max(ay, 250) + 30
         for i in range(6):
