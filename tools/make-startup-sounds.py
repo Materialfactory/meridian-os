@@ -171,30 +171,39 @@ def seven():   # glass: a pad that opens and five bells that fall and rise again
     s.save('7', .48, 1.6)
 
 
-def ninety_eight():   # wide and dreamy, in two waves, with a sparkle at the end
-    s = Sound(6.6, 98)
-    for n, a in (('F2', .05), ('C3', .15), ('A3', .3), ('G4', .5)):
-        s.pad(n, a, .8, 1.9, 1.0, .26, .6, 6, .003)
-    for n, a in (('A#2', 1.9), ('F3', 1.95), ('D4', 2.05), ('A4', 2.2), ('C5', 2.4)):
-        s.pad(n, a, .8, 3.7, 2.4, .26, .58, 6, .003)
-    s.put(s.noise(2600, 1500) * s.ramp(.9, 2.1) * (1 - s.ramp(2.15, 3.4)) * .22)
-    for i, n in enumerate(('F5', 'A5', 'C6', 'D6', 'F6', 'A6')):
-        s.bell(n, 2.75 + .11 * i, .13, 2.4, .2 + .12 * i)
-    x = np.clip(s.t - .05, 0, None)
-    s.put(np.sin(2 * np.pi * hz('F1') * x) * s.ramp(.05, .2) * np.exp(-x * 1.1) * .5)
-    s.room(3.2, .55, 4200)
-    s.save('98', .5, 2.0, (2, 14))
+def ninety_eight():   # wide and dreamy: one long swell in C that opens slowly, sparkles at the top and drifts away
+    s = Sound(7.88, 98)
+    for n, a, rise, end, fall, l in (('C2', .10, 2.4, 3.4, 3.4, .30), ('G2', .20, 2.6, 3.4, 3.2, .24), ('C3', .30, 2.6, 3.6, 3.4, .26), ('E4', .70, 2.2, 2.3, 1.2, .16), ('D4', 2.6, 1.0, 3.7, 3.2, .14),
+                                     ('G4', 1.0, 2.0, 3.6, 3.4, .16), ('B4', 1.5, 1.6, 2.9, 1.4, .10), ('C5', 2.8, .9, 3.9, 3.6, .11)):
+        s.pad(n, a, rise, end, fall, l, .66, 7, .0034)
+    s.put(s.noise(2900, 1500) * s.ramp(.6, 3.0) * (1 - s.ramp(3.1, 5.6)) * .18)
+    # the end: glass that shimmers from side to side while it drifts away
+    for i, n in enumerate(('G5', 'C6', 'D6', 'G6')):
+        x = np.clip(s.t - 2.7 - .16 * i, 0, None)
+        env = s.ramp(2.7 + .16 * i, 3.5 + .16 * i) * np.exp(-x * (.62 + .10 * i)) * (1 - s.ramp(5.6, 7.8))
+        for v in range(3):
+            sway = .5 + .5 * np.sin(2 * np.pi * (.9 + .23 * v + .17 * i) * s.t + 2.1 * v + i)
+            f = hz(n) * (1 + .0018 * (v - 1))
+            tone = np.sin(2 * np.pi * f * s.t + .8 * np.exp(-x * 1.2) * np.sin(2 * np.pi * f * 2.0 * s.t)) * env * (.35 + .65 * sway) * (.11 - .017 * i)
+            s.put(tone, .1 + .4 * v)
+    for i, (n, a) in enumerate((('E6', 3.05), ('G6', 3.30), ('C7', 3.62), ('D7', 4.05), ('G6', 4.60), ('E7', 5.10))):
+        s.bell(n, a, .10 - .010 * i, 1.6, .5 + .36 * (-1) ** i, rise=.03)
+    s.room(3.8, .55, 7000)
+    s.save('98', .5, 2.2, (2, 15))
 
 
-def three_one():   # a short fanfare from a small brass band, through an early sound card
-    s = Sound(2.3, 31)
-    for n, p in (('G3', .4), ('D4', .5), ('G4', .6)):
-        s.brass(n, .04, .07, .30, p)
-    for n, p, l in (('C3', .5, .34), ('G3', .4, .28), ('E4', .6, .28), ('A4', .45, .24), ('C5', .55, .26)):
-        s.brass(n, .25, .95, l, p)
-    s.put(s.noise(6000, 2500) * (s.t > .25) * np.exp(-np.clip(s.t - .25, 0, None) * 3.2) * .16)   # a cymbal
-    s.room(.9, .22, 3600)
-    s.save('31', .5, .5, (3, 9))
+def three_one():   # ta-daa: C major from a bright little brass band, through an early sound card
+    s = Sound(1.75, 31)
+    chord = (('C3', .5, .32), ('G3', .4, .18), ('C4', .55, .36), ('E4', .6, .20), ('G4', .45, .15), ('C5', .5, .30))   # both times, with C on top and below
+    for n, p, l in chord:
+        for d in (-.004, .004):
+            s.brass(n, .03 + abs(d), .06, l * .55, p + d * 30, 1.9)
+            s.brass(n, .20 + abs(d), .42, l * .60, p + d * 30, 1.9)
+    for a, l in ((.03, .10), (.20, .30)):   # cymbal
+        s.put(s.noise(6500, 2600) * (s.t > a) * np.exp(-np.clip(s.t - a, 0, None) * 3.4) * l)
+    s.out *= np.where(s.t > .24, np.exp(-np.clip(s.t - .24, 0, None) * 1.3), 1)[:, None]
+    s.room(1.1, .26, 5200)
+    s.save('31', .5, .45, (2, 9))
 
 
 for f in (default, mac, eleven, ten, ubuntu, seven, ninety_eight, three_one):
