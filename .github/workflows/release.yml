@@ -37,7 +37,7 @@ jobs:
 
           **New in 2.0**
           - A new logo: an M with a dot. It is everywhere the wave was: boot screens, Start buttons, icons, wallpapers, the installer and the menu of the USB stick. It is white on dark backgrounds and blue on light ones.
-          - The boot screen of the Windows 7 style is new: a dark blue and a light blue dot fly around and draw the M from its feet to the middle. Where they meet, a ball drops out and is its dot.
+          - The boot screen of the Windows 7 style is new: a dark blue and a light blue dot fly around, become one and draw the M in one line. When the line touches the middle, a ball drops out there and becomes the dot.
           - The Default boot screen keeps its three dots, in blue tones.
 
           Themes: Default, macOS, Windows 11, Windows 10, Ubuntu 24.04, Windows 7, Windows 98 and Windows 3.1 style, each with its own boot screen and startup sound. Change them in Meridian Mixer.
