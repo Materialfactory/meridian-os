@@ -15,4 +15,5 @@ if not os.path.isfile(sound):
 end = time.monotonic() + 20   # the sound service may still be starting
 while subprocess.run(['wpctl', 'inspect', '@DEFAULT_AUDIO_SINK@'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode and time.monotonic() < end:
     time.sleep(.3)
-os.execvp('mpv', ['mpv', '--no-config', '--no-video', '--no-terminal', '--force-window=no', '--audio-fallback-to-null=yes', '--length=30', '--', sound])
+# through pulse: mpv's own pipewire output runs in real time, and the kernel kills it for that on a slow computer
+os.execvp('mpv', ['mpv', '--no-config', '--ao=pulse,pipewire,alsa', '--no-video', '--no-terminal', '--force-window=no', '--audio-fallback-to-null=yes', '--length=30', '--', sound])

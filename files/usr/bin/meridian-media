@@ -63,7 +63,7 @@ class Player(QObject):
         path = self.dir + '/socket'
         if os.path.exists(path):
             os.unlink(path)
-        self.proc = subprocess.Popen(['mpv', '--no-config', '--idle=yes', '--no-terminal', '--force-window=no', '--osc=no', '--osd-level=0', '--input-default-bindings=no', '--input-vo-keyboard=no', '--cursor-autohide=no',
+        self.proc = subprocess.Popen(['mpv', '--no-config', '--ao=pulse,pipewire,alsa', '--idle=yes', '--no-terminal', '--force-window=no', '--osc=no', '--osd-level=0', '--input-default-bindings=no', '--input-vo-keyboard=no', '--cursor-autohide=no',
                                       '--audio-display=no', '--hwdec=auto-safe', '--vo=gpu,xv,x11', '--audio-fallback-to-null=yes', '--wid=%d' % int(self.screen.winId()), '--input-ipc-server=' + path], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, preexec_fn=with_us)
         self.tries = 0
         QTimer.singleShot(60, self.connect)
