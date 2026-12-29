@@ -1,0 +1,2 @@
+{"KPlugin": {"Authors": [{"Name": "Meridian OS"}], "Category": "Application Launchers", "Description": "The start menu of the current theme", "Icon": "meridian-start", "Id": "org.meridian.start", "License": "GPL-2.0+", "Name": "Meridian Start", "Version": "1.5"},
+ "X-Plasma-API": "declarativeappletscript", "X-Plasma-MainScript": "ui/main.qml", "X-Plasma-Provides": ["org.kde.plasma.launchermenu"], "KPackageStructure": "Plasma/Applet"}

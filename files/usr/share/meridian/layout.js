@@ -1,5 +1,5 @@
 // mix: 0 = Mac side, 1 = even blend, 2 = Windows side
-// look: default, or a retro theme (7, 98, 31), each with one bar at the bottom
+// look: default, or a theme of its own (11, 7, 98, 31, ubuntu)
 var old = panels();
 for (var i = 0; i < old.length; i++) old[i].remove();
 var u = gridUnit / 18;   // follow the user's font size and scaling
@@ -17,66 +17,102 @@ function floatingPanel() {
 function start(p) {
     var k = p.addWidget("org.kde.plasma.kickoff");
     k.currentConfigGroup = ["General"];
-    k.writeConfig("icon", look === "7" ? "/usr/share/meridian/themes/orb.png" : "meridian-start");
+    k.writeConfig("icon", "meridian-start");
     k.writeConfig("favoritesPortedToKAstats", false);
 }
-// the cascading menu, with a wide button
-function oldStart(p) {
-    var k = p.addWidget("org.kde.plasma.kicker");
+// the start menu that goes with the theme
+function ownStart(p) {
+    var k = p.addWidget("org.meridian.start");
     k.currentConfigGroup = ["General"];
-    k.writeConfig("useCustomButtonImage", true);
-    k.writeConfig("customButtonImage", "file:///usr/share/meridian/themes/start" + look + ".png");
-    k.writeConfig("favoritesPortedToKAstats", false);
-    k.writeConfig("showRecentContacts", false);
+    k.writeConfig("look", look);
 }
-function tasks(p, kind) {
-    var t = p.addWidget(kind || "org.kde.plasma.icontasks");
+function urls(names) {
+    return names.map(function (a) { return "applications:" + a + ".desktop"; });
+}
+function tasks(p, names) {
+    var t = p.addWidget("org.kde.plasma.icontasks");
     t.currentConfigGroup = ["General"];
-    t.writeConfig("launchers", ["org.kde.dolphin", "org.kde.falkon", "org.kde.konsole", "org.kde.kate", "org.kde.kolourpaint",
-        "org.kde.kcalc", "org.kde.discover", "meridian-mixer", "systemsettings"]
-        .map(function (a) { return "applications:" + a + ".desktop"; }));
+    t.writeConfig("launchers", urls(names || ["org.kde.dolphin", "org.kde.falkon", "org.kde.konsole", "org.kde.kate", "org.kde.kolourpaint",
+        "org.kde.kcalc", "org.kde.discover", "meridian-mixer", "systemsettings"]));
+    return t;
 }
-function tray(p) {
-    p.addWidget("org.kde.plasma.systemtray");
+function clock(p, format, family, size, date) {   // date: 0 beside or below as it fits, 1 beside, 2 below
     var c = p.addWidget("org.kde.plasma.digitalclock");
     c.currentConfigGroup = ["Appearance"];
     c.writeConfig("dateFormat", "custom");
-    c.writeConfig("customDateFormat", "ddd d MMM");
-    c.writeConfig("dateDisplayFormat", mix < 2 ? 1 : 0);
-    if (look !== "default") {
-        c.writeConfig("showDate", look === "7");
+    c.writeConfig("customDateFormat", format || "ddd d MMM");
+    c.writeConfig("showDate", format !== "");
+    c.writeConfig("dateDisplayFormat", date);
+    if (family) {
         c.writeConfig("autoFontAndSize", false);
-        c.writeConfig("fontFamily", look === "7" ? "Open Sans" : "Liberation Sans");
-        c.writeConfig("fontSize", 9);
+        c.writeConfig("fontFamily", family);
+        c.writeConfig("fontSize", size);
+        c.writeConfig("fontWeight", 50);
     }
 }
+function bar(place, high) {
+    var p = new Panel;
+    p.location = place;
+    p.height = Math.round(high * u);
+    return p;
+}
 
-if (look === "98" || look === "31") {
-    var old98 = new Panel;
-    old98.location = "bottom";
-    old98.height = Math.round(30 * u);
-    oldStart(old98);
-    if (look === "98") {   // the small icons next to Start
-        var q = old98.addWidget("org.kde.plasma.quicklaunch");
-        if (q) {
-            q.currentConfigGroup = ["General"];
-            q.writeConfig("launcherUrls", ["org.kde.dolphin", "org.kde.falkon", "org.kde.konsole", "meridian-mixer"]
-                .map(function (a) { return "file:///usr/share/applications/" + a + ".desktop"; }));
-        }
+if (look === "98") {
+    var b98 = bar("bottom", 28);
+    ownStart(b98);
+    var q = b98.addWidget("org.kde.plasma.quicklaunch");   // the small icons next to Start
+    if (q) {
+        q.currentConfigGroup = ["General"];
+        q.writeConfig("launcherUrls", ["org.kde.dolphin", "org.kde.falkon", "org.kde.konsole", "meridian-mixer"]
+            .map(function (a) { return "file:///usr/share/applications/" + a + ".desktop"; }));
     }
-    var list = old98.addWidget("org.kde.plasma.taskmanager");
+    var list = b98.addWidget("org.kde.plasma.taskmanager");
     list.currentConfigGroup = ["General"];
     list.writeConfig("launchers", []);
     list.writeConfig("maxStripes", 1);
     list.writeConfig("groupingStrategy", 0);
-    tray(old98);
+    b98.addWidget("org.kde.plasma.systemtray");
+    clock(b98, "", "Meridian Pixel", 9, 1);
+} else if (look === "31") {   // no bar: icons of put away windows stand at the bottom of the desktop
+    var low = bar("bottom", 76);
+    low.hiding = "windowscover";
+    low.addWidget("org.meridian.icons");
+    low.addWidget("org.kde.plasma.systemtray");
+} else if (look === "7") {
+    var seven = bar("bottom", 40);
+    ownStart(seven);
+    tasks(seven, ["org.kde.falkon", "org.kde.dolphin", "meridian-mixer", "org.kde.discover"]);
+    seven.addWidget("org.kde.plasma.systemtray");
+    clock(seven, "M/d/yyyy", "Meridian UI", 9, 2);
+    seven.addWidget("org.meridian.edge");
+} else if (look === "11") {
+    var eleven = bar("bottom", 48);
+    eleven.addWidget("org.kde.plasma.panelspacer");
+    ownStart(eleven);
+    tasks(eleven, ["org.kde.dolphin", "org.kde.falkon", "org.kde.discover", "org.kde.konsole", "meridian-mixer"]);
+    eleven.addWidget("org.kde.plasma.panelspacer");
+    eleven.addWidget("org.kde.plasma.systemtray");
+    clock(eleven, "M/d/yyyy", "Meridian UI", 9, 2);
+    eleven.addWidget("org.meridian.edge");
+} else if (look === "ubuntu") {
+    var top = bar("top", 28);
+    top.addWidget("org.meridian.places");
+    top.addWidget("org.kde.plasma.panelspacer");
+    clock(top, "MMM d", "Ubuntu", 10, 1);
+    top.addWidget("org.kde.plasma.panelspacer");
+    top.addWidget("org.kde.plasma.systemtray");
+    var side = bar("left", 66);
+    tasks(side, ["org.kde.falkon", "org.kde.dolphin", "org.kde.kate", "org.kde.discover", "meridian-mixer", "systemsettings", "org.kde.konsole"]).writeConfig("fill", true);
+    side.addWidget("org.kde.plasma.trash");
+    ownStart(side);
 } else if (mix < 2) {
-    var bar = new Panel;
-    bar.location = "top";
-    bar.height = Math.round(30 * u);
-    bar.addWidget("org.kde.plasma.appmenu");
-    bar.addWidget("org.kde.plasma.panelspacer");
-    tray(bar);
+    var up = new Panel;
+    up.location = "top";
+    up.height = Math.round(30 * u);
+    up.addWidget("org.kde.plasma.appmenu");
+    up.addWidget("org.kde.plasma.panelspacer");
+    up.addWidget("org.kde.plasma.systemtray");
+    clock(up, "ddd d MMM", "", 0, 1);
 
     var dock = floatingPanel();
     dock.location = "bottom";
@@ -90,9 +126,10 @@ if (look === "98" || look === "31") {
 } else {
     var task = new Panel;
     task.location = "bottom";
-    task.height = Math.round((look === "7" ? 42 : 48) * u);
+    task.height = Math.round(48 * u);
     start(task);
     tasks(task);
-    tray(task);
+    task.addWidget("org.kde.plasma.systemtray");
+    clock(task, "ddd d MMM", "", 0, 0);
     task.addWidget("org.kde.plasma.showdesktop");
 }

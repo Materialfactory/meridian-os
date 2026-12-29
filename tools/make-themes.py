@@ -85,6 +85,52 @@ def grad(i, stops, horizontal=True, x0=0, x1=100):
     return '<linearGradient id="%s" gradientUnits="userSpaceOnUse" x1="%g" y1="%g" x2="%g" y2="%g">%s</linearGradient>' % ((i,) + p + (s,))
 
 
+def rounded(prefix, sizes, radii, fill, lines, inner=(), pad=0, shade=0.0, y=0):
+    """A frame with round corners, see-through where the fill is, and a soft shadow of width pad around it.
+    lines: (inset, colour, opacity) along the outside; inner: (distance from the contents, colour, opacity)"""
+    l, t, rr, b = sizes
+    top, bottom = radii
+    M = 40
+    W, H = 2 * pad + l + M + rr, 2 * pad + t + M + b
+    dark = [(k, shade * (1 - k / (pad + 1)) ** 2.2) for k in range(1, pad + 1)]
+    out = ''
+    for n, cw, ch, R, sx, sy in (('topleft', l, t, top, 1, 1), ('topright', rr, t, top, -1, 1), ('bottomleft', l, b, bottom, 1, -1), ('bottomright', rr, b, bottom, -1, -1)):
+        X, Y = pad if sx > 0 else W - pad, pad if sy > 0 else H - pad
+        at = lambda x, y: '%g %g' % (X + sx * x, Y + sy * y)
+        turn = 1 if sx * sy > 0 else 0
+
+        def edge(i):   # the outline, i inside the frame (or outside when negative)
+            q = max(R - i, .01)
+            return 'M%sL%sA%g %g 0 0 %d %sL%s' % (at(i, ch), at(i, R), q, q, turn, at(R, i), at(cw, i))
+
+        def ring(i):   # one pixel wide, from i to i + 1 inside
+            q = max(R - i - 1, .01)
+            return edge(i) + 'L%sL%sA%g %g 0 0 %d %sL%sz' % (at(cw, i + 1), at(R, i + 1), q, q, 1 - turn, at(i + 1, R), at(i + 1, ch))
+        g = r(X - pad if sx > 0 else X - cw, Y - pad if sy > 0 else Y - ch, cw + pad, ch + pad, '#000', 'fill-opacity="0"')
+        g += '<path d="%sL%sz" fill="%s"/>' % (edge(0), at(cw, ch), fill)
+        g += ''.join('<path d="%s" fill="#000" fill-opacity="%.3f"/>' % (ring(-k), a) for k, a in dark)
+        g += ''.join('<path d="%s" fill="%s" fill-opacity="%g"/>' % (ring(i), c, a) for i, c, a in lines)
+        for k, c, a in inner:
+            for x, yy_, w, h in ((cw - k - 1, ch - k - 1, k + 1, 1), (cw - k - 1, ch - k, 1, k)):
+                if h > 0:
+                    g += r(X + x if sx > 0 else X - x - w, Y + yy_ if sy > 0 else Y - yy_ - h, w, h, c, 'fill-opacity="%g"' % a)
+        out += '<g id="%s%s" shape-rendering="auto">%s</g>' % (prefix, n, g)
+    for n, s_, vertical, near in (('top', t, True, True), ('bottom', b, True, False), ('left', l, False, True), ('right', rr, False, False)):
+        bars = [(0, s_, fill, 1)] + [(-k, 1, '#000', a) for k, a in dark] + [(i, 1, c, a) for i, c, a in lines] + [(s_ - k - 1, 1, c, a) for k, c, a in inner]
+        g = ''
+        for d_, w, c, a in bars:
+            if vertical:
+                yy_ = pad + d_ if near else H - pad - d_ - w
+                g += r(pad + l, yy_, M, w, c, 'fill-opacity="%.3f"' % a if a != 1 else '')
+            else:
+                x = pad + d_ if near else W - pad - d_ - w
+                g += r(x, pad + t, w, M, c, 'fill-opacity="%.3f"' % a if a != 1 else '')
+        out += '<g id="%s%s">%s</g>' % (prefix, n, g)
+    out += '<g id="%scenter">%s</g>' % (prefix, r(pad + l, pad + t, M, M, fill))
+    out += '<rect id="%shint-stretch-borders" x="%g" y="0" width="2" height="2" fill="#f0f" fill-opacity="0.01"/>' % (prefix, W + 4)
+    return out, W + 10, H + 6
+
+
 def aurorae(name, title, rc, frame, defs, maxi, buttons, bw, bh):
     d = 'aurorae/themes/%s/' % name
     base = open('aurorae/themes/MeridianLight/MeridianLightrc').read().splitlines()
@@ -95,16 +141,21 @@ def aurorae(name, title, rc, frame, defs, maxi, buttons, bw, bh):
         lines.append('%s=%s' % (k, keys.pop(k)) if k in keys else ln)
     lines += ['%s=%s' % kv for kv in keys.items()]
     put(d + name + 'rc', '\n'.join(lines) + '\n')
-    put(d + 'metadata.desktop', '[Desktop Entry]\nName=%s\nComment=%s\nX-KDE-PluginInfo-Author=Meridian OS\nX-KDE-PluginInfo-Name=%s\nX-KDE-PluginInfo-Version=1.4\nX-KDE-PluginInfo-License=GPL-2.0\n' % (title, title, name))
+    put(d + 'metadata.desktop', '[Desktop Entry]\nName=%s\nComment=%s\nX-KDE-PluginInfo-Author=Meridian OS\nX-KDE-PluginInfo-Name=%s\nX-KDE-PluginInfo-Version=1.5\nX-KDE-PluginInfo-License=GPL-2.0\n' % (title, title, name))
     body, y = '', 0
     for state in ('decoration-', 'decoration-inactive-'):
-        g, w, h = nine(state, *frame(state != 'decoration-'))
+        made = frame(state != 'decoration-')
+        g, w, h = nine(state, *made) if len(made) == 2 else rounded(state, **made)
         body += '<g transform="translate(0 %d)">%s</g>' % (y, g)
-        y += 120
+        y += round(h) + 20
+    if len(made) != 2:   # where the background may be blurred
+        g, w, h = rounded('mask-', made['sizes'], made['radii'], '#000', ())
+        body += '<g transform="translate(0 %d)">%s</g>' % (y, g)
+        y += round(h) + 20
     for state, fill in (('decoration-maximized-center', maxi[0]), ('decoration-maximized-inactive-center', maxi[1])):
         body += '<g transform="translate(0 %d)"><g id="%s">%s</g></g>' % (y, state, ''.join(clip((0, 0, 100, 60), s) for s in fill))
         y += 70
-    put(d + 'decoration.svg', svg(110, y, body, defs))
+    put(d + 'decoration.svg', svg(180, y, body, defs))
     states = ('active', 'hover', 'pressed', 'inactive', 'hover-inactive', 'deactivated')
     for b in ('close', 'maximize', 'restore', 'minimize', 'help', 'keepabove', 'keepbelow', 'alldesktops', 'shade'):
         w = bw(b)
@@ -179,48 +230,57 @@ aurorae('Meridian31', 'Meridian 3.1', dict(ActiveTextColor='255,255,255,255', In
 
 
 def but7(b, s, w, h):
+    """three buttons joined into one strip that hangs from the edge of the window"""
     red = b == 'close' and s in ('active', 'hover', 'hover-inactive', 'pressed')
     k = ('r' if red else 'b') + {'hover': 'h', 'hover-inactive': 'h', 'pressed': 'p'}.get(s, 'n')
-    op = '0.55' if s in ('inactive', 'deactivated') else '1'
-    q = 4 if b == 'close' else 0
-    path = 'M.5 0H%gV%gQ%g %g %g %gH%gQ.5 %g .5 %gZ' % (w - .5, h - .5 - q, w - .5, h - .5, w - .5 - q, h - .5, .5 + (4 if b == 'minimize' else 0), h - .5, h - .5 - (4 if b == 'minimize' else 0))
-    out = '<g shape-rendering="auto" opacity="%s"><path d="%s" fill="url(#%s)" stroke="%s" stroke-width="1"/><path d="M1.5 1H%g" stroke="#fff" stroke-opacity=".6"/>' % (op, path, k, '#5a1a12' if red else '#5f7387', w - 1.5)
+    pale = s in ('inactive', 'deactivated')
+    left, right = 5 if b == 'minimize' else 0, 5 if b == 'close' else 0
+    x0, x1 = .5, w + (.5 if b != 'close' else -.5)   # each shares its right line with the next one
+
+    def shape(i, f):   # i: how far inside
+        l, r_, bot = x0 + i, x1 - i, h - .5 - i
+        a, c = max(0, left - i), max(0, right - i)
+        return 'M%g %gH%gV%gQ%g %g %g %gH%gQ%g %g %g %gZ' % (l, i, r_, bot - c, r_, bot, r_ - c, bot, l + a, l, bot, l, bot - a) if f else ''
+    out = '<g shape-rendering="auto"><path d="%s" fill="url(#%s)" fill-opacity="%s" stroke="%s" stroke-opacity="%s" stroke-width="1"/>' % (shape(0, 1), k, '.35' if pale else '1', '#3a0d08' if red else '#1c2f42', '.55' if pale else '.9')
+    out += '<path d="%s" fill="none" stroke="#fff" stroke-opacity="%s" stroke-width="1"/>' % (shape(1, 1), '.3' if pale else '.45')
     c, m = w / 2, h / 2 - .5
-    st = 'fill="#fff" stroke="#3c4a5a" stroke-width="1"'
+    ink, line = ('#ffffff', '#33424f') if not pale else ('#eef3f8', '#6d7d8c')
+    st = 'fill="%s" stroke="%s" stroke-width="1" stroke-linejoin="round"' % (ink, line)
     if b == 'close':
-        out += '<path d="M%g %gl8 7m0 -7l-8 7" stroke="#3c2a2a" stroke-width="4"/><path d="M%g %gl8 7m0 -7l-8 7" stroke="#fff" stroke-width="2.2"/>' % (c - 4, m - 3.5, c - 4, m - 3.5)
+        x = 'M%g %gl3.600 0 2.400 2.600 2.400-2.600 3.600 0-4 4.400 4 4.400-3.600 0-2.400-2.600-2.400 2.600-3.600 0 4-4.400z' % (c - 6, m - 4.4)
+        out += '<path d="%s" fill="%s" stroke="%s" stroke-width="1.100" stroke-linejoin="round"/>' % (x, ink, '#4a1d17' if red else line)
     elif b == 'minimize':
-        out += '<rect x="%g" y="%g" width="11" height="3.5" %s/>' % (c - 5.5, m + 1.5, st)
+        out += '<rect x="%g" y="%g" width="12" height="4" rx=".8" %s/>' % (c - 6, m + 1, st)
     elif b == 'maximize':
-        out += '<path fill-rule="evenodd" d="M%g %gh11v9h-11zm3 3v3h5v-3z" %s/>' % (c - 5.5, m - 4.5, st)
+        out += '<path fill-rule="evenodd" d="M%g %gh12v9.500h-12zm3.500 3.300v2.900h5v-2.900z" %s/>' % (c - 6, m - 4.8, st)
     elif b == 'restore':
-        out += '<path fill-rule="evenodd" d="M%g %gh8v7h-8zm2.500 2.500v2h3v-2z" %s/><path fill-rule="evenodd" d="M%g %gh8v7h-8zm2.500 2.500v2h3v-2z" %s/>' % (c - 2.5, m - 5.5, st, c - 5.5, m - 2.5, st)
+        out += '<path fill-rule="evenodd" d="M%g %gh9v7h-9zm2.600 2.600v1.800h3.800v-1.800z" %s/><path fill-rule="evenodd" d="M%g %gh9v7h-9zm2.600 2.600v1.800h3.800v-1.800z" %s/>' % (c - 3, m - 5.5, st, c - 6, m - 1.8, st)
     else:
         out += '<circle cx="%g" cy="%g" r="3" %s/>' % (c, m, st)
     return out + '</g>'
 
 
 def vert(i, a, b, c, d):
-    return grad(i, [(0, a, 1), (.48, b, 1), (.5, c, 1), (1, d, 1)], False, 0, 19)
+    return grad(i, [(0, a, .92), (.44, b, .88), (.47, c, .9), (1, d, .92)], False, 0, 20)
+
+
+PAD = 22
 
 
 def frame7(inactive):
     k = 'i' if inactive else 'a'
-    edge, inner = ('#8a95a1', '#eef4fa') if inactive else ('#3a4a5c', '#e4f0fb')
-
-    def paint(W, H):
-        return [(0, 0, W, H, edge), (1, 1, W - 2, H - 2, inner), (2, 2, W - 4, H - 4, 'url(#g%s)' % k), (6, 29, W - 12, H - 35, inner), (7, 30, W - 14, H - 37, edge)]
-    return (8, 30, 8, 8), paint
+    return dict(sizes=(8, 30, 8, 8), radii=(8, 8), fill='url(#g%s)' % k, pad=PAD, shade=.16 if inactive else .30, lines=((0, '#1b2a39', .75), (1, '#ffffff', .55)), inner=((1, '#ffffff', .5), (0, '#22384d', .8)))
 
 
-glass = [grad('g' + k, [(0, a, 1), (.17, b, 1), (.19, c, 1), (.4, d, 1), (1, d, 1)], False, 0, 78) for k, a, b, c, d in
-         (('a', '#dcebfa', '#b4d0ec', '#9fc1e4', '#b9d4ee'), ('i', '#f1f6fb', '#dfe8f2', '#d6e2ee', '#dde8f2'))]
+pads = dict(PaddingTop=PAD, PaddingBottom=PAD, PaddingLeft=PAD, PaddingRight=PAD)
+glass = [grad('g' + k, [(0, a, .88), (.17, b, .78), (.19, c, .76), (.4, d, .8), (1, d, .8)], False, PAD, 78 + PAD) for k, a, b, c, d in
+         (('a', '#a9c3dd', '#7fa2c6', '#6e94bb', '#88aacb'), ('i', '#cbdae9', '#afc4d9', '#a6bdd4', '#b8cbde'))]
 aurorae('Meridian7', 'Meridian 7', dict(ActiveTextColor='0,0,0,255', InactiveTextColor='80,88,98,255', TitleAlignment='Left', Animation=120, BorderLeft=8, BorderRight=8, BorderBottom=8,
         TitleEdgeTop=1, TitleEdgeBottom=5, TitleEdgeLeft=9, TitleEdgeRight=7, TitleEdgeTopMaximized=0, TitleEdgeBottomMaximized=3, TitleEdgeLeftMaximized=6, TitleEdgeRightMaximized=2,
-        TitleBorderLeft=4, TitleBorderRight=6, TitleHeight=24, ButtonWidth=28, ButtonWidthClose=46, ButtonHeight=19, ButtonSpacing=0, ButtonMarginTop=0, Shadow='true'),
-        frame7, ''.join(glass) + vert('bn', '#e3eef9', '#c3d7ea', '#a9c4de', '#c9dff2') + vert('bh', '#e6f7ff', '#a8dcfb', '#55b3ee', '#9be2ff') + vert('bp', '#9cc3dd', '#6fa3c6', '#3b7eaa', '#6cb5dc') +
-        vert('rn', '#f0b3a6', '#d9705c', '#b8321a', '#dd7a5c') + vert('rh', '#ffc6b8', '#f0806a', '#dc2f0e', '#ff9d6a') + vert('rp', '#c98a7e', '#a34a38', '#7d1a08', '#b0583c'),
-        ([(0, 0, 100, 60, 'url(#ga)')], [(0, 0, 100, 60, 'url(#gi)')]), but7, lambda b: 46 if b == 'close' else 28, 19)
+        TitleBorderLeft=4, TitleBorderRight=6, TitleHeight=24, ButtonWidth=28, ButtonWidthClose=48, ButtonHeight=20, ButtonSpacing=0, ButtonMarginTop=0, Shadow='true', **pads),
+        frame7, ''.join(glass) + ''.join(q.replace('id="g', 'id="m').replace('y1="%d"' % PAD, 'y1="0"') for q in glass) + vert('bn', '#c9d8e6', '#94abc2', '#5c7894', '#a3c0da') + vert('bh', '#d5eefc', '#7cc0ea', '#1f7fc4', '#6fdcff') + vert('bp', '#7fa4bd', '#4a7899', '#164a70', '#3f8fba') +
+        vert('rn', '#e3a99c', '#cb6a57', '#a92a17', '#d98468') + vert('rh', '#f9c0b0', '#ee7259', '#d3230a', '#ffa56a') + vert('rp', '#c08073', '#99402f', '#6e1405', '#a5502f'),
+        ([(0, 0, 100, 60, 'url(#ma)')], [(0, 0, 100, 60, 'url(#mi)')]), but7, lambda b: 48 if b == 'close' else 28, 20)
 
 
 # ---------------------------------------------------------------- bars, task buttons, pop-ups (Plasma theme)
@@ -240,11 +300,17 @@ def sheet(path, items, defs=''):
     put(path, svg(260, y, body, defs))
 
 
-def plasma(name, title, panel, tasks, popup, tip, defs=''):
+def plasma(name, title, panel, tasks, popup, tip, defs='', light=None, blur=False, radius=0):
+    """light: (text, dim, accent, background) of bars and pop-ups, when they differ from the windows"""
     d = 'plasma/desktoptheme/%s/' % name
-    put(d + 'metadata.json', json.dumps({'KPlugin': {'Authors': [{'Name': 'Meridian OS'}], 'Id': name, 'Name': title, 'License': 'GPL-2.0', 'Version': '1.4.0', 'EnabledByDefault': True}, 'X-Plasma-API': '5.0'}))
-    put(d + 'metadata.desktop', '[Desktop Entry]\nName=%s\nType=Service\nX-KDE-PluginInfo-Name=%s\nX-KDE-PluginInfo-Version=1.4.0\nX-KDE-PluginInfo-License=GPL-2.0\nX-Plasma-API=5.0\n' % (title, name))
-    put(d + 'plasmarc', '[ContrastEffect]\nenabled=false\n\n[AdaptiveTransparency]\nenabled=false\n')
+    if light:
+        text, dim, accent, back = light
+        put(d + 'colors', ''.join('[Colors:%s]\nBackgroundNormal=%s\nBackgroundAlternate=%s\nForegroundNormal=%s\nForegroundInactive=%s\nForegroundActive=%s\nForegroundLink=%s\nForegroundVisited=%s\nForegroundNegative=230,80,70\nForegroundNeutral=240,170,40\nForegroundPositive=80,190,100\nDecorationFocus=%s\nDecorationHover=%s\n\n'
+                                  % ((n, back, back, text, dim) + (accent,) * 5) for n in ('Window', 'View', 'Button', 'Tooltip', 'Complementary', 'Header')) +
+            '[Colors:Selection]\nBackgroundNormal=%s\nBackgroundAlternate=%s\nForegroundNormal=255,255,255\nForegroundInactive=230,230,230\nForegroundActive=255,255,255\nDecorationFocus=%s\nDecorationHover=%s\n' % ((accent,) * 4))
+    put(d + 'metadata.json', json.dumps({'KPlugin': {'Authors': [{'Name': 'Meridian OS'}], 'Id': name, 'Name': title, 'License': 'GPL-2.0', 'Version': '1.5.0', 'EnabledByDefault': True}, 'X-Plasma-API': '5.0'}))
+    put(d + 'metadata.desktop', '[Desktop Entry]\nName=%s\nType=Service\nX-KDE-PluginInfo-Name=%s\nX-KDE-PluginInfo-Version=1.5.0\nX-KDE-PluginInfo-License=GPL-2.0\nX-Plasma-API=5.0\n' % (title, name))
+    put(d + 'plasmarc', '[ContrastEffect]\nenabled=false\n\n[AdaptiveTransparency]\nenabled=false\n\n[BlurBehindEffect]\nenabled=%s\n' % ('true' if blur else 'false'))
     sheet(d + 'widgets/panel-background.svg', [('',) + panel], defs)
     sheet(d + 'widgets/tasks.svg', [(p,) + v for p, v in tasks], defs)
     sheet(d + 'dialogs/background.svg', [('',) + popup], defs)
@@ -283,21 +349,22 @@ plasma('Meridian31', 'Meridian 3.1', ((2, 3, 2, 2), lambda W, H: [(0, 0, W, H, '
        ((2, 2, 2, 2), lambda W, H: [(0, 0, W, H, '#000'), (2, 2, W - 4, H - 4, '#fff')], (4, 4, 4, 4)), ((1, 1, 1, 1), boxed('#ffffe1'), (6, 6, 6, 6)))
 
 
-def glassbutton(fill, line):
-    return lambda W, H: [(1, 0, W - 2, H, line), (0, 1, W, H - 2, line), (1, 1, W - 2, H - 2, '#f2f9ff'), (2, 2, W - 4, H - 4, 'url(#%s)' % fill)]
+def glassbutton(fill, line, shine='#ffffff'):
+    return lambda W, H: [(1, 0, W - 2, H, line, 'fill-opacity="0.75"'), (0, 1, W, H - 2, line, 'fill-opacity="0.4"'), (1, 1, W - 2, H - 2, shine, 'fill-opacity="0.35"'), (2, 2, W - 4, H - 4, 'url(#%s)' % fill)]
 
 
-defs7 = grad('bar', [(0, '#d3e5f6', 1), (.45, '#aecbe7', 1), (.5, '#98bbdc', 1), (1, '#b7d2ea', 1)], False, 2, 46) + \
-    grad('tn', [(0, '#e6f1fb', 1), (.5, '#c6dcf0', 1), (.52, '#b3cee7', 1), (1, '#cfe2f3', 1)], False, 0, 48) + \
-    grad('th', [(0, '#f6fcff', 1), (.5, '#d5edfd', 1), (.52, '#b5e0fb', 1), (1, '#dcf4ff', 1)], False, 0, 48) + \
-    grad('tf', [(0, '#ffffff', 1), (.5, '#eaf4fd', 1), (.52, '#d8e9f8', 1), (1, '#f1f8fe', 1)], False, 0, 48) + \
-    grad('ta', [(0, '#fff3d6', 1), (.5, '#ffd98a', 1), (.52, '#ffc75a', 1), (1, '#ffe2a0', 1)], False, 0, 48)
+defs7 = grad('bar', [(0, '#6d93b3', .82), (.1, '#3a617f', .84), (.5, '#1d4362', .86), (.52, '#143651', .88), (1, '#1f4f74', .86)], False, 1, 41) + \
+    grad('tn', [(0, '#d9ecfa', .42), (.48, '#9cc4e0', .26), (.52, '#5d8fb4', .2), (1, '#a9d4ee', .34)], False, 0, 40) + \
+    grad('th', [(0, '#f1fbff', .62), (.48, '#b8e2f8', .44), (.52, '#6db6de', .4), (1, '#c4f0ff', .66)], False, 0, 40) + \
+    grad('tf', [(0, '#ffffff', .66), (.48, '#d3e8f6', .5), (.52, '#a3c8e0', .42), (1, '#d5eefb', .58)], False, 0, 40) + \
+    grad('ta', [(0, '#fff0c8', .9), (.48, '#ffcf73', .8), (.52, '#f3a62c', .8), (1, '#ffdb8e', .9)], False, 0, 40) + \
+    grad('pop', [(0, '#3d617d', .95), (1, '#1d3e58', .95)], False, 0, 60)
 k = (3, 3, 3, 3)
-plasma('Meridian7', 'Meridian 7', ((2, 2, 2, 1), lambda W, H: [(0, 0, W, H, '#5b738c'), (0, 1, W, 1, '#f3f9ff'), (0, 2, W, H - 2, 'url(#bar)')], (2, 2, 2, 1)),
-       [('normal-', (k, glassbutton('tn', '#7690aa'), m)), ('minimized-', (k, lambda W, H: [(2, 2, W - 4, H - 4, '#fff', 'fill-opacity="0.12"')], m)), ('hover-', (k, glassbutton('th', '#5b8db8'), m)),
-        ('focus-', (k, glassbutton('tf', '#4c6681'), m)), ('attention-', (k, glassbutton('ta', '#a8791a'), m)), ('progress-', (k, prog('#7fd68a'), m))],
-       ((6, 6, 6, 6), lambda W, H: [(0, 0, W, H, '#5b738c'), (1, 1, W - 2, H - 2, '#eef6fe'), (2, 2, W - 4, H - 4, '#b9d3ec'), (4, 4, W - 8, H - 8, '#8aa5c0'), (5, 5, W - 10, H - 10, '#f7fafd')], (7, 7, 7, 7)),
-       ((2, 2, 2, 2), lambda W, H: [(0, 0, W, H, '#767676'), (1, 1, W - 2, H - 2, '#fbfcff')], (6, 6, 6, 6)), defs7)
+plasma('Meridian7', 'Meridian 7', ((2, 2, 2, 1), lambda W, H: [(0, 0, W, 1, '#0c1d2b', 'fill-opacity="0.9"'), (0, 1, W, 1, '#d8ecfa', 'fill-opacity="0.55"'), (0, 2, W, H - 2, 'url(#bar)')], (2, 2, 2, 1)),
+       [('normal-', (k, glassbutton('tn', '#0b1c29'), m)), ('minimized-', (k, glassbutton('tn', '#0b1c29'), m)), ('hover-', (k, glassbutton('th', '#0b1c29'), m)),
+        ('focus-', (k, glassbutton('tf', '#0b1c29'), m)), ('attention-', (k, glassbutton('ta', '#5b3a05'), m)), ('progress-', (k, prog('#5fd06f'), m))],
+       ((4, 4, 4, 4), lambda W, H: [(0, 0, W, H, '#0a1722'), (1, 1, W - 2, H - 2, '#8fb2cb'), (2, 2, W - 4, H - 4, 'url(#pop)')], (7, 7, 7, 7)),
+       ((2, 2, 2, 2), lambda W, H: [(0, 0, W, H, '#767676'), (1, 1, W - 2, H - 2, '#24435b')], (6, 6, 6, 6)), defs7, light=('255,255,255', '190,210,225', '120,195,245', '30,62,88'), blur=True)
 
 # ---------------------------------------------------------------- pixel icons
 P = dict(k='#000000', w='#ffffff', g='#c0c0c0', d='#808080', y='#ffff00', o='#c0a000', Y='#ffe08a', b='#0000ff', n='#000080', t='#008080', c='#00ffff', r='#ff0000', m='#800000', G='#008000', l='#00d000',
@@ -441,10 +508,37 @@ for ctx, group, cname in (('apps', apps, 'Applications'), ('places', places, 'Pl
         for n in names.split():
             put('icons/MeridianPixel/%s/scalable/%s.svg' % (ctx, n), p.svg())
 put('icons/MeridianPixel/index.theme', idx)
-# Meridian's own app icons over the glossy icons of that time
-put('icons/Meridian7/index.theme', '[Icon Theme]\nName=Meridian 7\nComment=Glossy icons\nInherits=oxygen,breeze,hicolor\nDirectories=apps/scalable\n\n[apps/scalable]\nSize=48\nMinSize=8\nMaxSize=512\nType=Scalable\nContext=Applications\n')
-for n in ('meridian-install', 'meridian-logo', 'meridian-mixer', 'meridian-start', 'system-installer', 'org.kde.konsole', 'org.kde.discover', 'plasmadiscover', 'org.kde.falkon', 'falkon'):
-    put('icons/Meridian7/apps/scalable/%s.svg' % n, open('icons/Meridian/apps/scalable/%s.svg' % n).read())
+
+
+# ---------------------------------------------------------------- smooth icons (7 and 11), on a grid of 48
+def lg(i, a, b, x1=0, y1=48, oa=1, ob=1):
+    return '<linearGradient id="%s" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="%g" y2="%g"><stop offset="0" stop-color="%s" stop-opacity="%g"/><stop offset="1" stop-color="%s" stop-opacity="%g"/></linearGradient>' % (i, x1, y1, a, oa, b, ob)
+
+
+def smooth(body, defs=''):
+    return '<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48"><defs>%s</defs>%s</svg>' % (defs, body)
+
+
+def icons(theme, title, inherits, sets, index_extra='', more=()):
+    idx = '[Icon Theme]\nName=%s\nComment=Drawn by Meridian OS\nInherits=%s\n%sDirectories=%s\n' % (title, inherits, index_extra, ','.join([c + '/scalable' for c in sets] + ['%s/%d' % q for q in more]))
+    kinds = {'apps': 'Applications', 'places': 'Places', 'mimetypes': 'MimeTypes', 'devices': 'Devices', 'actions': 'Actions', 'status': 'Status'}
+    for ctx, z in more:
+        idx += '\n[%s/%d]\nSize=%d\nType=Threshold\nContext=%s\n' % (ctx, z, z, kinds[ctx])
+    for ctx, group in sets.items():
+        idx += '\n[%s/scalable]\nSize=48\nMinSize=8\nMaxSize=512\nType=Scalable\nContext=%s\n' % (ctx, kinds[ctx])
+        for names, body in group.items():
+            for n in names.split():
+                put('icons/%s/%s/scalable/%s.svg' % (theme, ctx, n), body)
+    put('icons/%s/index.theme' % theme, idx)
+
+
+round7 = lambda turn: smooth('<circle cx="24" cy="24" r="22" fill="#e9f3fc" stroke="#27456b" stroke-width="1.500"/><circle cx="24" cy="24" r="19.500" fill="url(#n)" stroke="#16315c" stroke-width="1"/><path d="M5.500 24a18.500 18.500 0 0137 0q-18.500 6-37 0z" fill="url(#w)"/>'
+                              '<g transform="rotate(%d 24 24)"><path d="M12 24l11-11h6l-7.500 7.500H36v7H21.500L29 35h-6z" fill="#fff" stroke="#0f2c5c" stroke-width="1" stroke-linejoin="round"/></g>' % turn,
+                              '<radialGradient id="n" gradientUnits="userSpaceOnUse" cx="24" cy="42" r="32"><stop offset="0" stop-color="#5cc6ff"/><stop offset=".45" stop-color="#1f62c4"/><stop offset="1" stop-color="#123a86"/></radialGradient>' + lg('w', '#ffffff', '#9cc0ee', y1=26, oa=.75, ob=.25))
+own = {n: open('icons/Meridian/apps/scalable/%s.svg' % n).read() for n in ('meridian-logo', 'meridian-start')}
+# the glossy pictures of 7 come from make-icons7.py
+icons('Meridian7', 'Meridian 7', 'oxygen,breeze,hicolor', {'apps': own, 'actions': {'go-previous': round7(0), 'go-next': round7(180)}},
+      more=[(c, z) for c in ('apps', 'places', 'devices', 'mimetypes') for z in (16, 22, 32, 48, 64, 128)])
 
 
 # ---------------------------------------------------------------- start buttons
@@ -466,22 +560,38 @@ startbutton('meridian/themes/start31.png', 'Programs', 88, True)
 S = 256
 yy, xx = np.mgrid[0:S * 2, 0:S * 2] / S - 1.0
 rad = np.hypot(xx, yy)
-base = np.zeros((S * 2, S * 2, 4))
-glow = np.clip(1 - np.hypot(xx, yy - .75) / 1.25, 0, 1)[..., None]
-col = np.array([18, 52, 110]) + glow * np.array([90, 170, 145])
-col = np.where((rad > .9)[..., None], np.array([200, 224, 245]), col)
-base[..., :3], base[..., 3] = col, np.clip((.985 - rad) * 90, 0, 1) * 255
-orb = Image.fromarray(base.astype(np.uint8), 'RGBA')
-w = LOGO.resize((350, round(350 * LOGO.height / LOGO.width)), Image.LANCZOS)
-halo = Image.new('RGBA', orb.size, (255, 255, 255, 0))
-halo.paste((255, 255, 255, 190), (81, 150), w)
-orb.alpha_composite(halo.filter(ImageFilter.GaussianBlur(12)))
-orb.alpha_composite(w, (81, 150))
-shine = np.zeros((S * 2, S * 2, 4))
-inside = (np.hypot(xx / .8, (yy + .52) / .42) < 1)
-shine[..., :3], shine[..., 3] = 255, np.where(inside, np.clip(.62 - (yy + .9) * .62, 0, .62) * 255, 0)
-orb.alpha_composite(Image.fromarray(shine.astype(np.uint8), 'RGBA').filter(ImageFilter.GaussianBlur(3)))
-orb.resize((128, 128), Image.LANCZOS).save('meridian/themes/orb.png', optimize=True)
+for state, lift in (('', 0), ('-hot', 38), ('-down', -26)):
+    base = np.zeros((S * 2, S * 2, 4))
+    glow = np.clip(1 - np.hypot(xx, yy - .8) / 1.3, 0, 1)[..., None]
+    col = np.array([16, 60, 122]) + lift + glow * np.array([95, 185, 140])
+    col = np.where((rad > .885)[..., None], np.array([28, 52, 78]), col)
+    col = np.where(((rad > .885) & (rad < .93))[..., None], np.array([188, 218, 240]), col)
+    base[..., :3], base[..., 3] = np.clip(col, 0, 255), np.clip((.985 - rad) * 90, 0, 1) * 255
+    orb = Image.fromarray(base.astype(np.uint8), 'RGBA')
+    w = LOGO.resize((360, round(360 * LOGO.height / LOGO.width)), Image.LANCZOS)
+    halo = Image.new('RGBA', orb.size, (255, 255, 255, 0))
+    halo.paste((255, 255, 255, 255 if state == '-hot' else 215), (76, 148), w)
+    orb.alpha_composite(halo.filter(ImageFilter.GaussianBlur(20 if state == '-hot' else 10)))
+    orb.alpha_composite(w, (76, 148))
+    shine = np.zeros((S * 2, S * 2, 4))
+    inside = (np.hypot(xx / .78, (yy + .5) / .4) < 1)
+    shine[..., :3], shine[..., 3] = 255, np.where(inside, np.clip(.6 - (yy + .9) * .62, 0, .6) * 255, 0)
+    orb.alpha_composite(Image.fromarray(shine.astype(np.uint8), 'RGBA').filter(ImageFilter.GaussianBlur(3)))
+    orb.resize((160, 160), Image.LANCZOS).save('meridian/themes/orb%s.png' % state, optimize=True)
+# the picture of an account without one: a flower
+im = Image.new('RGB', (384, 384), '#f7a21b')
+d = ImageDraw.Draw(im)
+for ring, (n, length, width, c1) in enumerate(((22, 300, 40, '#d9480f'), (20, 270, 36, '#f76707'), (18, 225, 30, '#fd7e14'), (16, 170, 24, '#ff922b'))):
+    for i in range(n):
+        t = 2 * np.pi * (i + ring * .5) / n
+        petal = Image.new('L', (length * 2, width * 2), 0)
+        ImageDraw.Draw(petal).ellipse([length, 4, length * 2 - 2, width * 2 - 4], fill=255)
+        petal = petal.rotate(-np.degrees(t), expand=True, resample=Image.BICUBIC)
+        shade = tuple(min(255, int(int(c1[q:q + 2], 16) * (1 + .09 * (i % 3)))) for q in (1, 3, 5))
+        im.paste(shade, (192 - petal.width // 2, 235 - petal.height // 2), petal)
+d.ellipse([140, 183, 244, 287], fill='#7a2e0a')
+d.ellipse([156, 199, 228, 271], fill='#a8480f')
+im.resize((128, 128), Image.LANCZOS).save('meridian/themes/user.png', optimize=True)
 
 
 # ---------------------------------------------------------------- wallpapers
@@ -496,26 +606,41 @@ def wallpaper(name, title, im):
 W, H = 2560, 1600
 yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
 u, v = xx / W, yy / H
-a = np.zeros((H, W, 3), np.float32) + np.array([14, 62, 128], np.float32)
-a += np.exp(-(((u - .5) / .42) ** 2 + ((v - .48) / .5) ** 2))[..., None] * np.array([30, 130, 118], np.float32)
-a += np.exp(-(((u - .5) / .17) ** 2 + ((v - .46) / .22) ** 2))[..., None] * np.array([110, 62, 10], np.float32)
-for k, (amp, ph, width, tint) in enumerate(((.10, 0, .05, (60, 90, 40)), (.13, .9, .09, (24, 70, 60)), (.08, 2.1, .035, (80, 100, 60)), (.16, 3.0, .12, (30, 40, 70)))):   # ribbons of light
-    mid = .56 + k * .07 + amp * np.sin(u * 4.4 + ph)
-    e = v - mid
-    a += (np.where(e > 0, np.exp(-(e / width)), np.exp(-(e / .006) ** 2)) * (.35 + .65 * np.sin(u * np.pi)))[..., None] * np.array(tint, np.float32)
-ang = np.arctan2(v - .46, u - .5)
-a += (np.clip(np.sin(ang * 9 + 1) * np.sin(ang * 5), 0, 1) ** 2 * np.exp(-np.hypot(u - .5, v - .46) / .33) * 38)[..., None]
-a += np.random.default_rng(7).normal(0, 1.1, (H, W, 1)).astype(np.float32)
+base = np.stack([np.interp(v, [0, .5, 1], c) for c in ([8, 10, 12], [70, 104, 116], [170, 214, 226])], -1).astype(np.float32)
+a = base * (1 - .42 * np.clip((u - .55) / .45, 0, 1) ** 1.3 * (1 - .35 * v))[..., None]
+a += np.exp(-(((u - .43) / .30) ** 2 + ((v - .72) / .46) ** 2))[..., None] * np.array([46, 104, 34], np.float32)
+a += np.exp(-(((u - .47) / .13) ** 2 + ((v - .54) / .22) ** 2))[..., None] * np.array([70, 60, 12], np.float32)
+
+
+def arc(cx, cy, r, wide, bright, inside, u0, u1, soft=.12):
+    """a thin line of light, with a wash of light on one side of it"""
+    global a
+    x, y = u * 1.6, v
+    e = np.hypot(x - cx, y - cy) - r
+    along = np.clip((u - u0) / soft, 0, 1) * np.clip((u1 - u) / soft, 0, 1)
+    a += ((np.exp(-(e / wide) ** 2) * bright + np.where(e < 0, np.exp(e / .10), 0) * inside) * along)[..., None] * np.array([.62, .95, 1], np.float32)
+
+
+arc(.98, 1.62, .715, .0022, 150, 26, .26, .80, .22)
+arc(.72, 1.95, 1.08, .0014, 70, 16, .30, .98, .3)
+arc(1.98, .62, .78, .0018, 80, 14, .74, 1.05, .1)
+arc(2.05, .80, 1.02, .0012, 46, 9, .66, 1.05, .14)
+arc(-.35, 1.35, 1.05, .0014, 44, 12, -.05, .42, .16)
+a += np.random.default_rng(7).normal(0, .9, (H, W, 1)).astype(np.float32)
 seven = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).convert('RGBA')
-w = LOGO.resize((560, round(560 * LOGO.height / LOGO.width)), Image.LANCZOS)
+w = LOGO.resize((640, round(640 * LOGO.height / LOGO.width)), Image.LANCZOS)
 halo = Image.new('RGBA', seven.size, (235, 250, 255, 0))
-pos = (1000, 560)
-halo.paste((235, 250, 255, 255), pos, w)
-for blur, op in ((70, 1), (22, .8)):
+pos = (960, 560)
+halo.paste((225, 246, 255, 255), pos, w)
+for blur, op in ((90, .75), (16, .5)):
     h = halo.filter(ImageFilter.GaussianBlur(blur))
     h.putalpha(h.getchannel('A').point(lambda z: int(z * op)))
     seven.alpha_composite(h)
 seven.alpha_composite(w, pos)
+sh = np.zeros((w.height, w.width, 4), np.uint8)   # light on the upper side of the wave
+sh[..., :3] = 255
+sh[..., 3] = (np.array(w)[..., 3] / 255 * np.linspace(105, 0, w.height)[:, None]).astype(np.uint8)
+seven.alpha_composite(Image.fromarray(sh, 'RGBA'), pos)
 wallpaper('Meridian7', 'Meridian 7', seven.convert('RGB'))
 wallpaper('Meridian98', 'Meridian 98', Image.new('RGB', (W, H), '#008080'))
 tile = Image.new('RGB', (32, 32), '#848484')   # small waves, as the tiled wallpapers of 1992
@@ -533,7 +658,7 @@ wallpaper('Meridian31', 'Meridian 3.1', tiled.quantize(16))
 # ---------------------------------------------------------------- desktop themes
 for i, title, style, icons in (('7', 'Windows 7 style', 'Fusion', 'Meridian7'), ('98', 'Windows 98 style', 'Windows', 'MeridianPixel'), ('31', 'Windows 3.1 style', 'Windows', 'MeridianPixel')):
     d = 'plasma/look-and-feel/org.meridian.%s/' % i
-    put(d + 'metadata.json', json.dumps({'KPlugin': {'Id': 'org.meridian.' + i, 'Name': 'Meridian ' + title, 'Description': title + ', drawn by Meridian OS', 'Version': '1.4', 'License': 'GPL-2.0', 'Authors': [{'Name': 'Meridian OS'}],
+    put(d + 'metadata.json', json.dumps({'KPlugin': {'Id': 'org.meridian.' + i, 'Name': 'Meridian ' + title, 'Description': title + ', drawn by Meridian OS', 'Version': '1.5', 'License': 'GPL-2.0', 'Authors': [{'Name': 'Meridian OS'}],
         'ServiceTypes': ['Plasma/LookAndFeel']}, 'X-Plasma-APIVersion': '2', 'KPackageStructure': 'Plasma/LookAndFeel'}))
     put(d + 'contents/defaults', '[kdeglobals][KDE]\nwidgetStyle=%s\n\n[kdeglobals][General]\nColorScheme=Meridian%s\n\n[kdeglobals][Icons]\nTheme=%s\n\n[plasmarc][Theme]\nname=Meridian%s\n\n[Wallpaper]\nImage=Meridian%s\n\n[kcminputrc][Mouse]\ncursorTheme=Breeze_Snow\n\n[kwinrc][org.kde.kdecoration2]\nlibrary=org.kde.kwin.aurorae\ntheme=__aurorae__svg__Meridian%s\n\n[KSplash]\nTheme=org.meridian.%s\n' % (style, i, icons, i, i, i, i))
 print('done')

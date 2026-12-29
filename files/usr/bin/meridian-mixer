@@ -4,14 +4,20 @@ import argparse, fcntl, json, os, subprocess, sys, tempfile
 sys.path.insert(0, '/usr/lib/meridian')
 
 THEMES = {'default': ('Default', 'Meridian as it comes: mix Mac and Windows habits, light or dark'),
-          '7': ('Windows 7 style', 'Glass frames, a round start button and glossy icons'),
+          '11': ('Windows 11 style', 'Rounded windows, a centred bar and a floating start menu'),
+          'ubuntu': ('Ubuntu 24.04 style', 'A dock on the left, a black top bar and orange details'),
+          '7': ('Windows 7 style', 'Glass, a round start button and glossy icons'),
           '98': ('Windows 98 style', 'Grey bars, a Start button and pixel icons'),
-          '31': ('Windows 3.1 style', 'Thick frames and a Program Manager')}
-FONTS = {'default': ('Inter,10', 'Inter,9', 'Inter,10,-1,5,57'),
-         '7': ('Open Sans,10', 'Open Sans,9', 'Open Sans,10,-1,5,50'), '98': ('Liberation Sans,9', 'Liberation Sans,8', 'Liberation Sans,9,-1,5,75'), '31': ('Liberation Sans,10', 'Liberation Sans,8', 'Liberation Sans,10,-1,5,75')}
+          '31': ('Windows 3.1 style', 'Program Manager, and icons at the bottom of the desktop')}
+FONTS = {'default': ('Inter,10', 'Inter,9', 'Inter,10,-1,5,57'), '11': ('Meridian UI,9', 'Meridian UI,8', 'Meridian UI,9,-1,5,50'), 'ubuntu': ('Ubuntu,11', 'Ubuntu,9', 'Ubuntu,11,-1,5,75'),
+         '7': ('Meridian UI,9', 'Meridian UI,8', 'Meridian UI,9,-1,5,50'), '98': ('Meridian Pixel,9', 'Meridian Pixel,8', 'Meridian Pixel,9,-1,5,75'), '31': ('Meridian Pixel,9', 'Meridian Pixel,8', 'Meridian Pixel,10,-1,5,75')}
+STYLES = {'7': 'Fusion', '98': 'Windows', '31': 'Windows'}   # of buttons and menus
+# what stands on the desktop: file name, name, icon, address
+DESK = {'11': [('bin', 'Recycle Bin', 'user-trash', 'trash:/')], '7': [('bin', 'Recycle Bin', 'user-trash', 'trash:/')], 'ubuntu': [('home', 'Home', 'user-home', 'file://$HOME')],
+        '98': [('a', 'My Computer', 'computer', 'file:///'), ('b', 'My Documents', 'folder-documents', 'file://$DOCS'), ('c', 'Network Neighborhood', 'folder-network', 'remote:/'), ('d', 'Recycle Bin', 'user-trash', 'trash:/')]}
 LAYOUT = '/usr/share/meridian/layout.js'
-BUTTONS = {0: ('XIA', ''), 1: ('', 'IAX'), 2: ('', 'IAX'), '7': ('', 'IAX'), '98': ('', 'IAX'), '31': ('X', 'IA')}
-WALLS = {'Horizon': 'Horizon', 'Ridge': 'Ridge', 'Slate': 'Slate', '7': 'Blue light', '98': 'Teal', '31': 'Small waves'}
+BUTTONS = {0: ('XIA', ''), 1: ('', 'IAX'), 2: ('', 'IAX'), '11': ('', 'IAX'), 'ubuntu': ('', 'IAX'), '7': ('', 'IAX'), '98': ('', 'IAX'), '31': ('X', 'IA')}
+WALLS = {'Horizon': 'Horizon', 'Ridge': 'Ridge', 'Slate': 'Slate', '11': 'Bloom', 'ubuntu': 'Aubergine', '7': 'Blue light', '98': 'Teal', '31': 'Small waves'}
 NAMES = ['Mac side', 'Even blend', 'Windows side']
 BOOT = ['pkexec', '/usr/libexec/meridian-boot-screen']
 HOME = os.path.expanduser('~')
@@ -72,12 +78,33 @@ class Work:
             self.conf('kdeglobals', ['General'], key, f[0] + ',-1,5,50,0,0,0,0,0')
         self.conf('kdeglobals', ['General'], 'smallestReadableFont', f[1] + ',-1,5,50,0,0,0,0,0')
         self.conf('kdeglobals', ['WM'], 'activeFont', f[2] + ',0,0,0,0,0')
-        self.conf('kdeglobals', ['KDE'], 'widgetStyle', {'7': 'Fusion', '98': 'Windows', '31': 'Windows'}.get(theme, 'Breeze'))
+        self.conf('kdeglobals', ['KDE'], 'widgetStyle', STYLES.get(theme, 'Breeze'))
         for kind in (1, 2):   # fonts, style of buttons and menus
             m = QDBusMessage.createSignal('/KGlobalSettings', 'org.kde.KGlobalSettings', 'notifyChange')
             m.setArguments([kind, 0])
             self.bus.send(m)
         self.bus.send(QDBusMessage.createSignal('/KDEPlatformTheme', 'org.kde.KDEPlatformTheme', 'refreshFonts'))
+
+    def desk(self, theme):
+        """the icons that stood on that desktop; only files put there by this program are ever touched"""
+        def folder(kind, other):
+            try:
+                return subprocess.run(['xdg-user-dir', kind], stdout=subprocess.PIPE, text=True, timeout=10).stdout.strip() or other
+            except (OSError, subprocess.TimeoutExpired):
+                return other
+        where, docs = folder('DESKTOP', HOME + '/Desktop'), folder('DOCUMENTS', HOME)
+        if not os.path.isdir(where) or os.path.realpath(where) == os.path.realpath(HOME):
+            return
+        wanted = {'meridian-place-%s.desktop' % n: (name, icon, url) for n, name, icon, url in DESK.get(theme, [])}
+        for f in os.listdir(where):
+            if f.startswith('meridian-place-') and f.endswith('.desktop') and f not in wanted:
+                os.unlink(os.path.join(where, f))
+        for f, (name, icon, url) in wanted.items():
+            text = '[Desktop Entry]\nType=Link\nName=%s\nIcon=%s\nURL=%s\n' % (name, icon, url.replace('$HOME', HOME).replace('$DOCS', docs))
+            if icon == 'user-trash':
+                text = text.replace('Icon=user-trash', 'Icon=user-trash-full\nEmptyIcon=user-trash')
+            with open(os.path.join(where, f), 'w') as out:
+                out.write(text)
 
     def manager(self, wanted):
         """Program Manager opens by itself with the 3.1 theme, and only then"""
@@ -107,12 +134,15 @@ class Work:
         for name in ('breeze-light', 'default' if plain else 'Meridian' + t):
             self.run('plasma-apply-desktoptheme', name)
         self.fonts(t)
+        # the old file managers had their menus in view
+        self.conf('dolphinrc', ['MainWindow'], 'MenuBar', 'Enabled' if t in ('98', '31') else 'Disabled')
         self.say('Moving the bars')
         self.layout(self.st.value('mix', 1, int) if plain else 2, t)
         self.buttons(self.st.value('mix', 1, int) if plain else t)
         self.say('Changing the wallpaper')
         self.st.setValue('shown', self.st.value('wall', 'Horizon') if plain else t)
         self.wall(self.st.value('shown'))
+        self.desk(t)
         if t == '31':
             self.manager(True)
         if self.st.value('match', True, bool):
@@ -381,14 +411,14 @@ def window(st, page):
                 b = QToolButton(text=name, checkable=True, toolButtonStyle=Qt.ToolButtonTextUnderIcon, toolTip=tip)
                 b.setProperty('value', t)
                 b.setIcon(QIcon('/usr/share/meridian/themes/preview-%s.png' % t))
-                b.setIconSize(QSize(320, 200))
+                b.setIconSize(QSize(262, 164))
                 b.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
                 b.clicked.connect(lambda _, t=t: self.work(['--theme', t], 'Changing to ' + THEMES[t][0], after=self.load_boot))
                 self.themes.addButton(b)
-                g.addWidget(b, i // 2, i % 2)
+                g.addWidget(b, i // 3, i % 3)
             self.match = QCheckBox('Change the boot screen together with the theme', checked=st.value('match', True, bool))
             self.match.toggled.connect(lambda on: (st.setValue('match', on), st.sync()))
-            g.addWidget(self.match, 2, 0, 1, 2)
+            g.addWidget(self.match, 2, 0, 1, 3)
             return w
 
         def page_blend(self):
@@ -431,7 +461,7 @@ def window(st, page):
                 b.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
                 b.clicked.connect(lambda _, n=n: self.work(['--wall', n], 'Changing the wallpaper'))
                 self.walls.addButton(b)
-                g.addWidget(b, i // 3, i % 3)
+                g.addWidget(b, i // 4, i % 4)
             v.addLayout(g)
             v.addStretch(1)
             return w
@@ -629,7 +659,7 @@ def window(st, page):
             self.work(BOOT + ['custom'], 'Saving the boot screen', stdin=path, after=done)
 
     w = Mixer()
-    w.resize(880, 640)
+    w.resize(940, 620)
     w.show()
     return w
 

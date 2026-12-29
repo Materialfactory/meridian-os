@@ -1,0 +1,1 @@
+{"KPlugin": {"Authors": [{"Name": "Meridian OS"}], "Category": "Windows and Tasks", "Description": "The strip at the end of the bar", "Icon": "user-desktop", "Id": "org.meridian.edge", "License": "GPL-2.0+", "Name": "Show Desktop Strip", "Version": "1.5"}, "X-Plasma-API": "declarativeappletscript", "X-Plasma-MainScript": "ui/main.qml", "KPackageStructure": "Plasma/Applet"}
