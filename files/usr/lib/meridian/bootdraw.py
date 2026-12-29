@@ -1,15 +1,18 @@
 """Turns the settings of a boot screen into pictures and movements (a "scene").
 The mixer's preview, the boot screen itself and the loading screen after login all play the same scene."""
 import base64, math, re
-from PyQt5.QtCore import QBuffer, QByteArray, QIODevice, QPointF, QRect, QRectF, Qt
-from PyQt5.QtGui import QColor, QFont, QFontMetricsF, QImage, QLinearGradient, QPainter, QPen, QPolygonF, QRadialGradient
+from PyQt5.QtCore import QBuffer, QByteArray, QIODevice, QPointF, QRectF, Qt
+from PyQt5.QtGui import QColor, QFont, QFontMetricsF, QImage, QLinearGradient, QPainter, QPainterPath, QPen, QRadialGradient, QTransform
 
-LOGO = '/usr/share/plymouth/themes/meridian/logo.png'
-WAVE = ('#8b5cf6', '#3b82f6', '#35cff5')
+NAME = '/usr/share/plymouth/themes/meridian/name.png'
+DOTS = ('#2650d0', '#3b82f6', '#35cff5')
+# the logo on a grid of 48, as in gen/logo.js: the apex and foot of a leg with the point that bends it, the middle of the M, the dot; and the part of the grid it fills
+APEX, BEND, FOOT, DEEP, STROKE, SPOT, BOX = (8.4, 6.8), (1.7, 24), (8.4, 41.2), (24, 27.3), 6.4, (24, 40.2, 4), (1.4, 3.2, 45.2, 41.6)
+BLUE, WHITE, BALL = '#4272d2', '#ffffff', '#89afee'
 FPS = 25
-STEPS = 24   # pictures of the wave while the dots draw it
+STEPS = 22   # pictures of the M while the dots draw it
 ANIMS = {'orbit': 'Three dots', 'lights': 'Dots that become the logo', 'blocks': 'Moving blocks', 'band': 'Colour band at the bottom', 'ring': 'Dots in a ring', 'bar': 'Bar that fills', 'arc': 'Turning ring', 'none': 'Nothing moves'}
-LOGOS = {'wave': 'Meridian wave', 'white': 'Wave in one colour', 'blue': 'Wave in blue', 'pixel': 'Wave in pixels', 'picture': 'My own picture', 'none': 'No picture'}
+LOGOS = {'wave': 'Meridian logo', 'white': 'Logo in one colour', 'blue': 'Logo in blue', 'pixel': 'Logo in pixels', 'picture': 'My own picture', 'none': 'No picture'}
 BACKS = {'plain': 'Two colours', 'clouds': 'Sky with clouds'}
 
 
@@ -25,7 +28,7 @@ STYLES = {
     'default': dict(text='', text2='', top='#0b0f16', bottom='#0b0f16', ink='#ffffff', back='plain', logo='wave', anim='orbit', speed=1.0),
     '11': dict(text='', text2='', top='#000000', bottom='#000000', ink='#ffffff', back='plain', logo='blue', anim='arc', speed=1.0),
     '10': dict(text='', text2='', top='#000000', bottom='#000000', ink='#ffffff', back='plain', logo='blue', anim='ring', speed=1.0),
-    'mac': dict(text='', text2='', top='#000000', bottom='#000000', ink='#ffffff', back='plain', logo='white', anim='bar', speed=1.0),
+    'mac': dict(text='', text2='', top='#000000', bottom='#000000', ink='#ffffff', back='plain', logo='wave', anim='bar', speed=1.0),
     'ubuntu': dict(text='Meridian OS', text2='', top='#1f1f1f', bottom='#1f1f1f', ink='#ffffff', back='plain', logo='wave', anim='ring', speed=1.0),
     '7': dict(text='Starting Meridian', text2='', top='#000000', bottom='#000000', ink='#ffffff', back='plain', logo='wave', anim='lights', speed=1.0),
     '98': dict(text='Meridian', text2='', top='#3f7fd0', bottom='#cfe6fb', ink='#10204c', back='clouds', logo='wave', anim='band', speed=1.0),
@@ -178,84 +181,91 @@ def clouds(top, bottom):
     return im.convertToFormat(QImage.Format_RGB32)
 
 
-def rim(im):
-    """the part of a picture that is not empty"""
-    a = im.convertToFormat(QImage.Format_ARGB32)
-    small = a.scaled(64, 64)
-    xs = [x for x in range(64) for y in range(64) if small.pixelColor(x, y).alpha() > 8]
-    ys = [y for x in range(64) for y in range(64) if small.pixelColor(x, y).alpha() > 8]
-    if not xs:
-        return a.rect()
-    fx, fy = a.width() / 64, a.height() / 64
-    return QRect(int(min(xs) * fx), int(min(ys) * fy), int((max(xs) - min(xs) + 1) * fx + .5), int((max(ys) - min(ys) + 1) * fy + .5))
-
-
 def smooth(t):
     t = max(0.0, min(1.0, t))
     return t * t * (3 - 2 * t)
 
 
-def outlines():
-    """the wave's three stripes, outer one first: the two edges of each from the tip to the middle of the curl"""
-    out = {}
-    with open(LOGO.replace('.png', '.svg'), encoding='utf-8') as f:
-        svg = f.read()
-    box = float(re.search(r'viewBox="0 0 ([\d.]+)', svg)[1])
-    for d, fill in re.findall(r'<path d="([^"]+)"[^>]*?fill="(#\w+)"', svg):
-        pts = [tuple(float(v) / box for v in q) for q in re.findall(r'(-?[\d.]+)[ ,](-?[\d.]+)', d.split('A')[0])]   # without the arc of the round tip
-        out[fill.lower()] = pts[:len(pts) // 2], pts[len(pts) // 2:][::-1]
-    return [out[c] for c in WAVE]
+def leg(k):
+    """the left half of the M from its foot to its middle: the points up to the share k of the way (the right half is its mirror)"""
+    pts = [tuple((1 - t) ** 2 * a + 2 * t * (1 - t) * b + t * t * c for a, b, c in zip(APEX, BEND, FOOT)) for t in (i / 24 for i in range(24, -1, -1))] + [DEEP]
+    left, out = k * sum(math.dist(a, b) for a, b in zip(pts, pts[1:])), [pts[0]]
+    for a, b in zip(pts, pts[1:]):
+        d = math.dist(a, b)
+        if d >= left - 1e-6:
+            out.append(tuple(p + (q - p) * left / d for p, q in zip(a, b)))
+            break
+        out.append(b)
+        left -= d
+    return out
 
 
-def heads(edge, k):
-    """how far (as a point number) and where the front of a stripe is when the share k of its length is drawn"""
-    mid = [((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) for a, b in zip(*edge)]
-    way = [0.0]
-    for a, b in zip(mid, mid[1:]):
-        way.append(way[-1] + math.hypot(b[0] - a[0], b[1] - a[1]))
-    n = next(i for i, v in enumerate(way) if v >= k * way[-1] - 1e-9)
-    return n, mid[n], math.hypot(edge[0][n][0] - edge[1][n][0], edge[0][n][1] - edge[1][n][1])
-
-
-def stripes(k):
-    """the wave as far as the dots have drawn it, cut out exactly like the finished logo"""
-    im, p = canvas(640, 640)
-    p.setPen(Qt.NoPen)
-    k = smooth(k)
-    for c, edge in zip(WAVE, outlines()):
-        n, (x, y), wide = heads(edge, k)
-        p.setBrush(QColor(c))
-        p.drawPolygon(QPolygonF([QPointF(x * 640, y * 640) for x, y in edge[0][:n + 1] + edge[1][:n + 1][::-1]]))
-        _, (tx, ty), tip = heads(edge, 0)
-        for q, r in ((QPointF(tx * 640, ty * 640), tip * 320), (QPointF(x * 640, y * 640), wide * 320 if k < 1 else 0)):
-            p.drawEllipse(q, r, r)
+def mark(px, ink, ball=None, k=1.0, sharp=False, edge=None):
+    """the logo, px wide; with less than k = 1 only as far as the two dots have drawn it"""
+    im, p = canvas(px, px * BOX[3] / BOX[2])
+    p.setRenderHint(QPainter.Antialiasing, not sharp)
+    p.scale(px / BOX[2], px / BOX[2])
+    p.translate(-BOX[0], -BOX[1])
+    way, half = QPainterPath(), leg(k)
+    way.moveTo(*half[0])
+    for q in half[1:]:
+        way.lineTo(*q)
+    if k < 1:   # two lines on their way to each other
+        way.moveTo(48 - half[0][0], half[0][1])
+        half = half[1:]
+    for x, y in half if k < 1 else half[-2::-1]:
+        way.lineTo(48 - x, y)
+    if edge:   # a rim, where the background is as bright as the logo
+        way = QTransform(.93, 0, 0, .93, 24 * .07, 24 * .07).map(way)
+        p.setPen(QPen(QColor(edge), STROKE + 1.6, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+        p.drawPath(way)
+        p.setPen(Qt.NoPen)
+        p.setBrush(QColor(edge))
+        p.drawEllipse(QPointF(*SPOT[:2]), SPOT[2] + .3, SPOT[2] + .3)
+        p.setBrush(Qt.NoBrush)
+    p.setPen(QPen(QColor(ink), STROKE - (.6 if edge else 0), Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+    p.drawPath(way)
+    if ball:
+        p.setPen(Qt.NoPen)
+        p.setBrush(QColor(ball))
+        p.drawEllipse(QPointF(*SPOT[:2]), SPOT[2] - (.7 if edge else 0), SPOT[2] - (.7 if edge else 0))
     p.end()
-    return im.copy(rim(QImage(LOGO)))
+    return im
 
 
-def flights(intro, land, lw, lh, ly, morph):
-    """for each dot: frame -> x, y, size. They swing around each other, come together, and run along their stripes."""
-    if morph:
-        full, cut = QImage(LOGO).width(), rim(QImage(LOGO))
-        place = lambda q: ((q[0] * full - cut.x()) * lw / cut.width() - lw / 2, ly + (q[1] * full - cut.y()) * lh / cut.height() - lh / 2)
-        edges = outlines()
-        goals = [place(heads(e, 0)[1]) for e in edges]
-    else:
-        goals = [(0, ly)] * 3
+def bright(*colours):
+    """whether the background is a light one"""
+    return sum(.3 * c.red() + .59 * c.green() + .11 * c.blue() for c in map(QColor, colours)) / len(colours) > 140
 
+
+def between(a, b, k):
+    a, b = QColor(a), QColor(b)
+    return QColor(*(round(x + (y - x) * k) for x, y in ((a.red(), b.red()), (a.green(), b.green()), (a.blue(), b.blue())))).name()
+
+
+def drawing(t):
+    t = max(0.0, min(1.0, t))
+    return .5 * t + .5 * smooth(t)
+
+
+def flights(intro, meet, drawn, place, ly, morph):
+    """for both dots: frame -> x, y, size. They swing around each other, go to the feet of the M, and draw it until they meet in its middle."""
     def path(i):
+        gx, gy = place(FOOT) if morph else (0, ly)
+        gx = -gx if i else gx
+
         def at(t):
-            if t >= land and morph:
-                k = smooth((t - land) / (intro - land))
-                return (*place(heads(edges[i], k)[1]), .42 - .1 * k)
-            k = min(1.0, t / land)
-            a = i * 2 * math.pi / 3 + 4.4 * math.pi * k ** 1.25
-            far = 250 * (1 - k ** 2.2) * (.62 + .38 * math.cos(3 * math.pi * k + i * 1.3))
+            if t >= meet and morph:
+                x, y = place(leg(drawing((t - meet) / (drawn - meet)))[-1])
+                return (-x if i else x), y, .85
+            k = min(1.0, t / (meet if morph else intro * .62))
+            a = i * math.pi + 4.6 * math.pi * k ** 1.25
+            far = 250 * (1 - k ** 2.2) * (.70 + .30 * math.cos(3 * math.pi * k + i * 1.3))
             x, y = far * math.cos(a), ly - 20 * (1 - k) + far * .56 * math.sin(a + .35 * i)
             j = smooth((k - .45) / .55)
-            return x + goals[i][0] * j, y + (goals[i][1] - ly) * j, 1.0 - .58 * smooth((k - .6) / .4) if morph else 1.0
+            return x + gx * j, y + (gy - ly) * j, 1.0
         return at
-    return [path(i) for i in range(3)]
+    return [path(i) for i in range(2)]
 
 
 def scene(spec):
@@ -278,7 +288,8 @@ def scene(spec):
     if anim == 'orbit':
         frames = round(50 / speed)
     elif anim == 'lights':
-        intro, frames = round(100 / speed), round(70 / speed)
+        wait = round(FPS / speed) if s['logo'] == 'wave' else 0   # a second between the drawn M and its ball
+        intro, frames = round(130 / speed) + wait, round(70 / speed)
     elif anim in ('blocks', 'band'):
         frames = round(65 / speed)
     elif anim == 'ring':
@@ -299,36 +310,36 @@ def scene(spec):
             k = 320 / max(logo.width(), logo.height())
             lw, lh = logo.width() * k, logo.height() * k
     elif s['logo'] in ('wave', 'pixel', 'white', 'blue'):
-        logo = QImage(LOGO.replace('.png', '-line.png') if s['logo'] in ('white', 'blue') else LOGO)   # there with gaps between the stripes
-        logo = logo.copy(rim(logo).adjusted(-6, -6, 6, 6) if s['logo'] in ('white', 'blue') else rim(logo))
-        if s['logo'] in ('white', 'blue'):
-            p = QPainter(logo)
-            p.setCompositionMode(QPainter.CompositionMode_SourceIn)
-            p.fillRect(logo.rect(), QColor(s['ink'] if s['logo'] == 'white' else '#1b9cf0' if s['style'] == '11' else '#16adef'))
-            p.end()
+        lw = 220 if s['style'] in ('default', '7', '11', '10', 'mac', 'ubuntu') else 290
+        lh = lw * BOX[3] / BOX[2]
+        ink, ball = (BLUE if bright(s['top'], s['bottom']) else WHITE), BALL
+        if s['logo'] == 'white':
+            ink, ball = s['ink'], s['ink']
+        elif s['logo'] == 'blue':
+            ink = '#1b9cf0' if s['style'] == '11' else '#16adef'
+            ball = between(ink, WHITE, .45)
         if s['logo'] == 'pixel':
-            small = logo.scaledToWidth(262 if s['style'] == '31' else 44, Qt.SmoothTransformation).convertToFormat(QImage.Format_ARGB32)
-            pal = [QColor(c) for c in WAVE]
-            for y in range(small.height()):
-                for x in range(small.width()):
-                    c = small.pixelColor(x, y)
-                    best = min(pal, key=lambda q: (q.red() - c.red()) ** 2 + (q.green() - c.green()) ** 2 + (q.blue() - c.blue()) ** 2)
-                    small.setPixelColor(x, y, best if c.alpha() > 110 else QColor(0, 0, 0, 0))
-            logo = small if s['style'] == '31' else small.scaled(small.width() * 14, small.height() * 14)
-        lw = 309 if s['style'] in ('default', '7', '11', '10', 'mac', 'ubuntu') else 540 if s['style'] == '31' else 400
-        lh = lw * logo.height() / logo.width()
-        if s['logo'] == 'pixel' and s['style'] == '31':
-            logo, lw, lh = stamped(small)
+            small = mark(150 if s['style'] == '31' else 26, WHITE if s['style'] == '31' else ink, ball, sharp=True).convertToFormat(QImage.Format_ARGB32)
+            logo = small.scaled(small.width() * 14, small.height() * 14)
+            if s['style'] == '31':
+                logo, lw, lh = stamped(small)
+        else:
+            logo = mark(640, '#2356bd' if s['back'] == 'clouds' and ink == BLUE else ink, ball, edge=WHITE if s['back'] == 'clouds' and ink == BLUE else None)
     row = lambda y: 86 + (y - PH / 2) * DOT   # the 3.1 panel sits in the middle of the screen
     ly = 0 if s['style'] == 'default' else row(128) if s['style'] == '31' else -40
     if s['style'] == '31':
         add('frame', panel(), PW * DOT, PH * DOT, 0, row(PH / 2), 1)
     morph = anim == 'lights' and s['logo'] == 'wave'
+    if morph:   # the dots are at the feet of the M; they meet in its middle; a second later the ball drops from there
+        base = intro - wait
+        meet, drawn = round(base * .45), round(base * .82)
+        fall = drawn + wait
+    place = lambda q: ((q[0] - BOX[0] - BOX[2] / 2) * lw / BOX[2], ly + (q[1] - BOX[1] - BOX[3] / 2) * lh / BOX[3])
     if logo is not None:
         if anim == 'lights':
             o = [0.0] * intro + [1.0] * frames if morph else [smooth((i - intro * .72) / (intro * .28)) for i in range(intro)] + [1.0] * frames
-            pulse = [0.0 if i < intro * .7 else .75 * smooth((i - intro * .7) / (intro * .3)) for i in range(intro)] + [.55 + .2 * math.cos(2 * math.pi * i / frames) for i in range(frames)]
-            add('glow', disc('#5aa8ff', 360, True), 560, 560, 0, ly, 1, 1, pulse, 'motion')
+            pulse = [0.0 if i < intro * .62 else .75 * smooth((i - intro * .62) / (intro * .38)) for i in range(intro)] + [.55 + .2 * math.cos(2 * math.pi * i / frames) for i in range(frames)]
+            add('glow', disc('#5aa8ff', 360, True), 520, 520, 0, ly, 1, 1, pulse, 'motion')
         else:
             o = 1
         add('logo', logo, lw, lh, 0, ly, 2, 1, o)
@@ -336,7 +347,7 @@ def scene(spec):
     y = 163 if s['style'] == 'default' else row(272) if s['style'] == '31' else ly + (225 if s['style'] == '98' else 190)
     text = s['text'].strip()[:40]
     if not text and s['style'] == 'default':
-        name = QImage(LOGO.replace('logo', 'name'))
+        name = QImage(NAME)
         if s['ink'].lower() != '#ffffff':
             p = QPainter(name)
             p.setCompositionMode(QPainter.CompositionMode_SourceIn)
@@ -358,29 +369,47 @@ def scene(spec):
     # ---- movement
     ay = 280 if s['style'] == 'default' else row(420) if s['style'] == '31' else y + (120 if s['text2'].strip() else 90)
     if anim == 'orbit':   # each dot glides through the centre on its own line, largest at the ends
-        for i, c in enumerate(WAVE[::-1]):
+        for i, c in enumerate(DOTS[::-1]):
             a = math.pi / 2 - i * math.pi * 2 / 3
             co = [math.cos(2 * math.pi * (t / frames - i / 6)) for t in range(frames)]
             add('dot%d' % i, disc(c, 48, False), 19, 19, [28 * q * math.cos(a) for q in co], [ay + 28 * q * math.sin(a) for q in co], 3, [(3 + 16 * abs(q)) / 19 for q in co], 1, 'motion')
     elif anim == 'lights':
-        paths = flights(intro, land, lw, lh, ly, morph)
-        for i, c in enumerate(WAVE):
+        paths = flights(intro, meet if morph else land, drawn if morph else intro, place, ly, morph)
+        for i, c in enumerate(('#2b5cf0', '#6fc3ff')):   # dark blue and light blue
             xs, ys, sc, op = [], [], [], []
             for t in range(total):
                 x, y, z = paths[i](min(t, intro - 1))
                 xs.append(x)
                 ys.append(y)
                 sc.append(z)
-                op.append(smooth(t / 10) if t < intro * .9 else max(0.0, 1 - (t - intro * .9) / (intro * .1)))
+                gone = (drawn, .05) if morph else (intro * .9, .1)
+                op.append(smooth(t / 10) if t < gone[0] else max(0.0, 1 - (t - gone[0]) / (intro * gone[1])))
                 if logo is None and t >= land:   # nothing to become: the dots go on circling
-                    a = 2 * math.pi * ((t - intro) / frames + i / 3)
+                    a = 2 * math.pi * ((t - intro) / frames + i / 2)
                     k = smooth((t - land) / max(1, intro - land))
                     xs[-1], ys[-1], sc[-1], op[-1] = x + (60 * math.cos(a) - x) * k, y + (ly + 60 * math.sin(a) - y) * k, z + (.6 - z) * k, 1
-            add('light%d' % i, disc(c, 200, True), 130, 130, xs, ys, 4, sc, op, 'motion')
-        if morph:   # the stripes behind the dots, a picture for every step
-            for q in range(STEPS):
-                a, b = (land + round((intro - land) * v / STEPS) for v in (q, q + 1))
-                add('morph%d' % q, stripes((q + 1) / STEPS), lw, lh, 0, ly, 2, 1, [1 if a <= t < b else 0 for t in range(total)], 'motion')
+            add('light%d' % i, disc(c, 200, True), 130, 130, xs, ys, 5, sc, op, 'motion')
+        if morph:
+            mx, my = place(DEEP)
+            near = [max(0.0, 1 - (drawn - t) / (base * .07) if t < drawn else 1 - (t - drawn) / wait) for t in range(total)]   # one bright light where they meet
+            add('merge', disc('#9fd8ff', 240, True), 300, 300, mx, my, 4, [.35 + .65 * smooth(q) for q in near], [smooth(q) for q in near], 'motion')
+            for q in range(STEPS):   # the strokes behind the dots, a picture for every step; the last one stays until the logo takes over
+                a, b = (meet + round((drawn - meet) * v / STEPS) for v in (q, q + 1))
+                add('morph%d' % q, mark(440, ink, None, drawing((q + 1) / STEPS)), lw, lh, 0, ly, 2, 1, [1 if a <= t < (b if q < STEPS - 1 else intro) else 0 for t in range(total)], 'motion')
+            # the ball drops out of the spot where they met, bounces twice and is the dot
+            bx, by = place(SPOT[:2])
+            size, high, hops = 2 * SPOT[2] * lw / BOX[2], by - my, ((-1, 0, 1), (0, .07, 1), (.07, .125, .30), (.125, .16, .08))
+            ys, op = [], []
+            for t in range(total):
+                k, y = (t - fall) / base, by
+                for a, b, h in hops:
+                    if a <= k < b:
+                        q = (k - a) / (b - a)
+                        y = by - high * h * (1 if b == 0 else 1 - q * q if h == 1 else 4 * q * (1 - q))
+                ys.append(y)
+                op.append(1 if fall <= t < intro else 0)
+            add('ball', disc(ball, 160, False), size, size, bx, ys, 6, 1, op, 'motion')
+            add('light1', disc('#6fc3ff', 200, True), 130, 130, bx, ys, 3, .62, [.8 * o * (1 - smooth((t - fall) / (base * .16))) for t, o in enumerate(op)], 'motion')
     elif anim == 'ring' and s['style'] != 'ubuntu':   # five dots, twice round: slow over the top, quick along the bottom, then a short rest
         ry = max(ay, 250) + 30
         # where a dot is, in degrees, so many hundredths of the time after it came
@@ -447,14 +476,14 @@ def scene(spec):
         add('track', im, 240, 22, 0, ay, 2, 1, 1, 'part')
         for i in range(3):
             im, p = canvas(28, 28)
-            p.fillRect(im.rect(), QColor(WAVE[i]))
+            p.fillRect(im.rect(), QColor(DOTS[i]))
             p.end()
             pos = [-130 + 300 * t / frames - i * 19 for t in range(frames)]
             add('block%d' % i, im, 14, 14, pos, ay, 3, 1, [1.0 if abs(q) <= 108 else 0.0 for q in pos], 'motion')
     elif anim == 'band':   # one picture as wide as the screen, following itself
         im, p = canvas(800, 26)
         g = QLinearGradient(0, 0, 800, 0)
-        for at, c in ((0, '#123a8c'), (.25, '#3b82f6'), (.5, '#dff6ff'), (.62, '#35cff5'), (.8, '#8b5cf6'), (1, '#123a8c')):
+        for at, c in ((0, '#123a8c'), (.25, '#3b82f6'), (.5, '#dff6ff'), (.62, '#35cff5'), (.8, '#2650d0'), (1, '#123a8c')):
             g.setColorAt(at, QColor(c))
         p.fillRect(im.rect(), g)
         p.end()

@@ -436,15 +436,15 @@ def frame():
 
 
 def media():
-    """a green glass button with the wave"""
+    """a green glass button with the logo"""
     import base64
     a = Art().shadow(128, 244, 76, 7)
     a.oval(128, 124, 112, 112, a.fill([(0, '#1d5a1c'), (.55, '#4c8a22'), (1, '#c4f542')]))
     a.oval(128, 125, 104, 104, a.fill([(0, '#5c8a5e'), (.36, '#3f7a25'), (.62, '#6fae26'), (1, '#c9f36a')]))
     a.oval(128, 206, 78, 26, '#e4ff9c', o=.55, more='style="filter:blur(12px)"')
     with open(OUT + 'plymouth/themes/meridian/logo.png', 'rb') as f:
-        wave = base64.b64encode(f.read()).decode()
-    a.add('<g style="filter:drop-shadow(0 6px 5px rgba(8,34,6,.6)) drop-shadow(0 0 1.500px #fff) saturate(1.15) brightness(1.12)"><image href="data:image/png;base64,%s" x="40" y="38" width="176" height="176"/></g>' % wave)
+        logo = base64.b64encode(f.read()).decode()
+    a.add('<g style="filter:drop-shadow(0 6px 5px rgba(8,34,6,.6)) saturate(1.1)"><image href="data:image/png;base64,%s" x="55" y="53" width="146" height="146"/></g>' % logo)
     a.path('M31 104Q40 24 128 22t97 82Q176 84 128 92 72 100 31 104z', a.fill([(0, '#fff', .62), (1, '#fff', .06)]))
     a.oval(128, 125, 103, 103, 'none', '#ffffff', 2, .35)
     return a

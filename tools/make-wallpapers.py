@@ -41,7 +41,7 @@ def bloom():
 
 
 def beams():
-    """light falling through the wave in a dark blue room"""
+    """light falling through the logo in a dark blue room"""
     data = base64.b64encode(open(SHARE + 'plymouth/themes/meridian/logo.png', 'rb').read()).decode()
     rnd = random.Random(12)
     cx, cy = 1720, 760
@@ -63,7 +63,7 @@ def beams():
         pts = [(cx + 1500 * math.cos(a + s * half), cy + 1500 * math.sin(a + s * half)) for s in (-1, 1)]
         body += '<path d="M%d %dL%g %gL%g %gz" fill="url(#r)" opacity="%.2f" style="filter:blur(16px)"/>' % (cx, cy, *pts[0], *pts[1], rnd.uniform(.1, .32))
     body += '<ellipse cx="%d" cy="%d" rx="640" ry="520" fill="url(#g)" opacity=".62"/></g>' % (cx, cy)
-    k = 640
+    k = 540
     image = '<image href="data:image/png;base64,%s" x="%g" y="%g" width="%d" height="%d" filter="url(#white)"' % (data, cx - k / 2, cy - k / 2, k, k)
     body += '<g style="filter:blur(34px);mix-blend-mode:screen">%s opacity=".9"/></g><g style="filter:drop-shadow(0 0 12px #aee8ff)">%s/></g>' % (image, image)
     return body
@@ -91,14 +91,13 @@ def hills():
 
 
 def aubergine():
-    """the wave as rings of a landscape, from aubergine to orange"""
+    """the logo over a landscape, from aubergine to orange"""
     logo = Image.open(SHARE + 'plymouth/themes/meridian/logo.png').convert('RGBA')
     logo = logo.crop(logo.getbbox())
     flat = np.zeros((logo.height, logo.width, 4), np.uint8)
     flat[..., :3] = 255
-    c = np.array(logo).astype(int)   # its three bands, one brighter than the other
-    bands = [np.abs(c[..., :3] - np.array(q)).sum(-1) for q in ((139, 92, 246), (59, 130, 246), (53, 207, 245))]
-    flat[..., 3] = c[..., 3] * np.array([1, .62, .34])[np.argmin(bands, 0)]
+    c = np.array(logo).astype(int)   # the dot is paler than the M
+    flat[..., 3] = c[..., 3] * np.where(c[..., 0] < 200, .6, 1)
     f = tempfile.NamedTemporaryFile(suffix='.png', delete=False)
     Image.fromarray(flat).save(f.name)
     data = base64.b64encode(open(f.name, 'rb').read()).decode()
@@ -109,8 +108,8 @@ def aubergine():
         a, p = 120 - i * 5, i * .9
         pts = ' '.join('L%d %.1f' % (x, y + a * math.sin(x / 520 + p) + 44 * math.sin(x / 210 + 2 * p)) for x in range(0, 2600, 20))
         body += '<path d="M0 1600 %s L2560 1600Z" fill="url(#h)" fill-opacity="%.2f" style="filter:drop-shadow(0 -10px 26px rgba(38,4,30,.35))"/>' % (pts, .16 + i * .035)
-    k = 900
-    body += '<image href="data:image/png;base64,%s" x="830" y="370" width="%d" height="%d" opacity=".17"/>' % (data, k, k * logo.height / logo.width)
+    k = 740
+    body += '<image href="data:image/png;base64,%s" x="910" y="350" width="%d" height="%d" opacity=".17"/>' % (data, k, k * logo.height / logo.width)
     os.unlink(f.name)
     return body
 
@@ -155,12 +154,12 @@ def vines():
         leaf(560, 1252, t, q, o=.75)
     for x, y, t, q in ((742, 842, -100, 30), (742, 842, -20, 26), (742, 842, 150, 20), (900, 640, -120, 20), (900, 640, -15, 18)):
         leaf(x, y, t, q, '#e4fbff', .75)
-    for i in range(13):   # a net of dots running out under the wave
+    for i in range(13):   # a net of dots running out under the logo
         for j in range(8):
             k = (1 - abs(i - 6) / 8) * (1 - j / 9)
             out.append('<circle cx="%.1f" cy="%.1f" r="%.1f" fill="#fff" opacity="%.2f"/>' % (900 + i * 22 + j * 5, 1030 + j * 15 + 14 * math.sin(i / 3), 1.2 + 4.6 * k, .15 + .5 * k))
 
-    # around the wave: rings, hexagons, small flowers, grass and a butterfly
+    # around the logo: rings, hexagons, small flowers, grass and a butterfly
     ring = lambda x, y, r_, w, o: out.append('<circle cx="%g" cy="%g" r="%g" fill="none" stroke="#fff" stroke-width="%g" opacity="%g"/>' % (x, y, r_, w, o))
     ring(1500, 850, 92, 15, .34), ring(1500, 850, 66, 4, .5), ring(1085, 690, 128, 5, .30), ring(1585, 770, 34, 6, .45), ring(1010, 900, 26, 5, .4)
 
@@ -182,8 +181,8 @@ def vines():
         y = 1070 - 26 * math.sin((k / 45) * math.pi) + 26
         out.append('<path d="M%.1f %.1fQ%.1f %.1f %.1f %.1fQ%.1f %.1f %.1f %.1fZ" fill="#d8fbe9" opacity=".50"/>' % (x - 2.6, y, x - 1, y - h * .6, x + lean, y - h, x + 3, y - h * .55, x + 2.6, y))
     out.append('<g transform="translate(1618 668) rotate(24) scale(1.25)" fill="#fff" opacity=".95"><path d="M0 0C-8-26-34-34-36-18-38-4-18 4 0 2zM0 0C8-26 34-34 36-18 38-4 18 4 0 2z"/><path d="M0 2C-18 4-24 16-16 22-8 26-2 14 0 6zM0 2C18 4 24 16 16 22 8 26 2 14 0 6z" opacity=".8"/><rect x="-1.600" y="-8" width="3.200" height="24" rx="1.600" fill="#bfe8ff"/></g>')
-    # a bird on the lowest band of the wave
-    out.append('<g transform="translate(1168 902) rotate(-10) scale(1.05)"><path d="M52-6l15 4-15 5C44 16 24 22 4 18L-42 34-26 14-50 12-18 2C-6-10 18-16 34-15 44-15 50-12 52-6z" fill="#fff"/>'
+    # a bird at the foot of the M
+    out.append('<g transform="translate(985 968) rotate(-12) scale(1.15)"><path d="M52-6l15 4-15 5C44 16 24 22 4 18L-42 34-26 14-50 12-18 2C-6-10 18-16 34-15 44-15 50-12 52-6z" fill="#fff"/>'
                '<path d="M22-2C10-34-14-58-46-66-40-40-32-18-8 6 4 12 16 8 22-2z" fill="#eafaff"/><path d="M16-4C6-26-12-44-34-54M8 0C-4-16-18-30-34-40M0 3C-10-8-18-16-28-24" fill="none" stroke="#7fb8e8" stroke-width="2.400" stroke-linecap="round"/>'
                '<path d="M26-6C30-30 22-50 4-66-2-48 0-26 10-8z" fill="#cfeeff" opacity=".9"/><circle cx="42" cy="-6" r="2.600" fill="#234a80"/></g>')
     for _ in range(80):   # specks of light, most of them in the corner

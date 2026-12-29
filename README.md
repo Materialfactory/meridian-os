@@ -1,10 +1,10 @@
-# Meridian OS 1.5
+# Meridian OS 2.0
 
 A Linux desktop that sits between macOS and Windows. Built on Ubuntu 24.04 LTS with KDE Plasma 5.27.
 
 ## Try it
 
-1. Write `meridian-os-1.5-amd64.iso` to a USB stick of 4 GB or more with balenaEtcher, or Rufus in "DD image" mode. This erases the stick.
+1. Write `meridian-os-2.0-amd64.iso` to a USB stick of 4 GB or more with balenaEtcher, or Rufus in "DD image" mode. This erases the stick.
 2. Restart the computer and open its boot menu (often F12, F10, F9 or Esc), then pick the stick.
 3. The desktop opens without a password. Nothing on the computer changes unless you open **Install Meridian OS**. When it restarts at the end, take the stick out.
 
@@ -34,6 +34,7 @@ On your own Ubuntu 24.04 computer:
 | `files/usr/bin/meridian-media` | the Media Center of the 7 style |
 | `files/etc/calamares/` | the installer's settings |
 | `2b-warm.sh` | logs in once at build time, so the first login need not prepare everything |
+| `gen/logo.js` | the logo; `node gen/art.js logo` writes its files |
 | `gen/art.js`, `gen/theme.py` | draw the icons and wallpapers, write the colours and window frames |
 | `files-iso/` | the start menu shown by the USB stick |
 | `test-boot.sh bios\|uefi\|secure` | starts the image in QEMU |

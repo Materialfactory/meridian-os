@@ -51,7 +51,7 @@ def check(sc):
     for v in out.values():
         need(isinstance(v, str) and re.fullmatch('#[0-9a-f]{6}', v), 'bad colour')
     frames, intro = sc.get('frames'), sc.get('intro')
-    need(type(frames) is int and 1 <= frames <= 400 and type(intro) is int and 0 <= intro < frames, 'bad length')
+    need(type(frames) is int and 1 <= frames <= 500 and type(intro) is int and 0 <= intro < frames, 'bad length')
     out.update(version=1, fps=25, frames=frames, intro=intro, els=[], images={})
     need(isinstance(sc.get('images'), dict) and len(sc['images']) <= 40, 'too many pictures')
     for n, d in sc['images'].items():

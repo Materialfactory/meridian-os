@@ -5,8 +5,8 @@ W = Window.GetWidth(); H = Window.GetHeight(); X = Window.GetX(); Y = Window.Get
 u = H / 1080; if (u < 0.6) u = 0.6;
 cx = X + W / 2; mid = Y + H * 0.42;
 
-logo = Sprite(Image("logo.png").Scale(320 * u, 320 * u));
-logo.SetPosition(cx - 160 * u, mid - 160 * u, 1);
+logo = Sprite(Image("logo.png").Scale(240 * u, 240 * u));
+logo.SetPosition(cx - 120 * u, mid - 120 * u, 1);
 name = Sprite(Image("name.png").Scale(280 * u, 55 * u));
 name.SetPosition(cx - 140 * u, mid + 135 * u, 1);
 

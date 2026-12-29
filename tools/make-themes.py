@@ -1,14 +1,17 @@
 #!/usr/bin/python3
 """Draws the retro themes: colours, window frames, bars, icons, wallpapers. Run by hand after a change; the results are in files/.
-Everything here is original artwork in the style of the time, with Meridian's own wave."""
+Everything here is original artwork in the style of the time, with Meridian's own logo."""
 import json, os, random, subprocess
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 os.chdir(HERE + '/../files/usr/share')
-LOGO = Image.open('plymouth/themes/meridian/logo.png').convert('RGBA')
-LOGO = LOGO.crop(LOGO.getbbox())
+LOGO, WHITE = (q.crop(q.getbbox()) for q in (Image.open('plymouth/themes/meridian/logo%s.png' % n).convert('RGBA') for n in ('-blue', '')))   # for light and for dark places
+
+a = np.array(WHITE)   # with a paler dot, for bright blue places
+a[..., :3] = np.where(a[..., :1] < 250, (205, 230, 255), a[..., :3])
+PALE = Image.fromarray(a, 'RGBA')
 
 
 def put(path, text):
@@ -518,18 +521,23 @@ plasma('Meridianubuntu', 'Meridian Ubuntu', ((2, 2, 2, 2), lambda W, H: [(0, 0, 
 
 # ---------------------------------------------------------------- pixel icons
 P = dict(k='#000000', w='#ffffff', g='#c0c0c0', d='#808080', y='#ffff00', o='#c0a000', Y='#ffe08a', b='#0000ff', n='#000080', t='#008080', c='#00ffff', r='#ff0000', m='#800000', G='#008000', l='#00d000',
-         u='#8b5cf6', B='#3b82f6', C='#35cff5')
+         u='#8b5cf6', B='#3b82f6', C='#35cff5', M='#2f62cf', D='#89afee', E='#5b90f0')
 
 
-def tiny(size):
-    """the wave in a few pixels"""
-    im = LOGO.resize((size, round(size * LOGO.height / LOGO.width)), Image.LANCZOS)
+def tiny(size, white=False):
+    """the logo in a few pixels"""
+    im = (WHITE if white else LOGO).resize((size, round(size * LOGO.height / LOGO.width)), Image.LANCZOS)
     a = np.array(im).astype(int)
-    pal = np.array([[int(P[c][i:i + 2], 16) for i in (1, 3, 5)] for c in 'uBC'])
-    best = ((a[:, :, None, :3] - pal[None, None]) ** 2).sum(-1).argmin(-1)
+    pal = np.array([[int(P[c][i:i + 2], 16) for i in (1, 3, 5)] for c in ('wD' if white else 'ME')])
+    y, x = np.mgrid[0:a.shape[0], 0:a.shape[1]]
+    best = ((y > a.shape[0] * .72) & (abs(x - (a.shape[1] - 1) / 2) < a.shape[1] * .13)).astype(int)   # the M or the dot
     out = np.zeros(a.shape, np.uint8)
     out[..., :3] = pal[best]
     out[..., 3] = np.where(a[..., 3] > 110, 255, 0)
+    if size < 20:   # a dot of three by three, not a ragged one
+        h, x = out.shape[0], (size - 3) // 2
+        out[h - 4:, x - 1:x + 4] = 0
+        out[h - 3:, x:x + 3] = [int(P['D' if white else 'E'][i:i + 2], 16) for i in (1, 3, 5)] + [255]
     return Image.fromarray(out, 'RGBA')
 
 
@@ -558,8 +566,8 @@ class Pix:
         s.d.ellipse([x, y, x + w - 1, y + h - 1], fill=f and P[f], outline=o and P[o])
         return s
 
-    def wave(s, x, y, size):
-        w = tiny(size)
+    def logo(s, x, y, size, white=False):
+        w = tiny(size, white)
         s.im.paste(w, (x, y), w)
         return s
 
@@ -612,7 +620,7 @@ for j in range(4):
     for i in range(4):
         calc.box(8 + i * 4, 13 + j * 4, 3, 3, 'r' if i == 3 else 'w', None).box(8 + i * 4, 15 + j * 4, 3, 1, 'd')
 paint_ = Pix().oval(2, 8, 25, 20, 'Y').oval(17, 19, 5, 5, 'w').box(6, 13, 4, 3, 'r').box(12, 10, 4, 3, 'b').box(18, 12, 4, 3, 'G').box(6, 19, 4, 3, 'u').line([(29, 2), (17, 17)], 'm', 3).poly([(17, 15), (19, 18), (13, 21)], 'k')
-shop = Pix().poly([(5, 11), (26, 11), (28, 29), (3, 29)], 'n').line([(6, 12), (25, 12)], 'B').wave(7, 16, 18)
+shop = Pix().poly([(5, 11), (26, 11), (28, 29), (3, 29)], 'n').line([(6, 12), (25, 12)], 'B').logo(8, 15, 15, True)
 shop.d.arc([10, 3, 21, 18], 180, 360, fill=P['k'], width=2)
 mixer = Pix().raised(2, 3, 28, 26)
 for i, y in enumerate((9, 16, 23)):
@@ -637,8 +645,8 @@ def bin_(full):
     return p
 
 
-logo = Pix().wave(0, 7, 32)
-start = Pix().wave(0, 7, 32)
+logo = Pix().logo(1, 2, 30)
+start = Pix().logo(1, 2, 30)
 page = Pix().poly([(6, 2), (20, 2), (26, 8), (26, 29), (6, 29)], 'w').poly([(20, 2), (20, 8), (26, 8)], 'g')
 for y in range(11, 27, 3):
     page.box(9, y, 14, 1, 'd')
@@ -743,8 +751,8 @@ def startbutton(path, text, w, thirty_one, down=False):
     d = ImageDraw.Draw(im)
     for q in (flat31('#c0c0c0')(w, 22) if thirty_one else sunken(w, 22)[:-1] + [(2, 2, w - 4, 18, '#c0c0c0')] if down else raised(w, 22)):
         d.rectangle([q[0], q[1], q[0] + q[2] - 1, q[1] + q[3] - 1], fill=q[4])
-    wave = tiny(17)
-    im.paste(wave, (5 + down, 6 + down), wave)
+    small = tiny(15)
+    im.paste(small, (6 + down, 4 + down), small)
     d.fontmode = '1'
     d.text((25 + down, 4 + down), text, font=font(12, True), fill='#000')
     os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -757,8 +765,9 @@ for name, tint in (('start11', ((60, 200, 255), (0, 90, 200))), ('start10', ((25
     w = LOGO.resize((168, round(168 * LOGO.height / LOGO.width)), Image.LANCZOS)
     a = np.array(w)
     k = np.linspace(0, 1, w.width)[None, :, None]
-    lum = np.array(w.convert('L'))[..., None] / 255.
-    a[..., :3] = np.clip((np.array(tint[0]) * (1 - k) + np.array(tint[1]) * k) * ((.72 + .5 * lum) if name == 'start11' else 1), 0, 255)
+    ball = (np.arange(w.height)[:, None] > w.height * .72) & (abs(np.arange(w.width)[None, :] - w.width / 2) < w.width * .12)   # the dot is a little paler
+    a[..., :3] = np.clip((np.array(tint[0]) * (1 - k) + np.array(tint[1]) * k), 0, 255)
+    a[..., :3] = np.where(ball[..., None], a[..., :3] + (255 - a[..., :3]) * (.5 if name == 'start11' else 0), a[..., :3]).astype(np.uint8)
     if name == 'startubuntu':
         w = Image.new('RGBA', (168, 168))   # nine dots in the shape of a grid, as on that dock
         dd = ImageDraw.Draw(w)
@@ -783,11 +792,11 @@ for state, lift in (('', 0), ('-hot', 38), ('-down', -26)):
     col = np.where(((rad > .885) & (rad < .93))[..., None], np.array([188, 218, 240]), col)
     base[..., :3], base[..., 3] = np.clip(col, 0, 255), np.clip((.985 - rad) * 90, 0, 1) * 255
     orb = Image.fromarray(base.astype(np.uint8), 'RGBA')
-    w = LOGO.resize((360, round(360 * LOGO.height / LOGO.width)), Image.LANCZOS)
-    halo = Image.new('RGBA', orb.size, (255, 255, 255, 0))
-    halo.paste((255, 255, 255, 255 if state == '-hot' else 215), (76, 148), w)
+    w = PALE.resize((290, round(290 * LOGO.height / LOGO.width)), Image.LANCZOS)
+    halo = Image.new('RGBA', orb.size, (120, 205, 255, 0))
+    halo.paste((120, 205, 255, 255 if state == '-hot' else 200), (111, 124), w)
     orb.alpha_composite(halo.filter(ImageFilter.GaussianBlur(20 if state == '-hot' else 10)))
-    orb.alpha_composite(w, (76, 148))
+    orb.alpha_composite(w, (111, 124))
     shine = np.zeros((S * 2, S * 2, 4))
     inside = (np.hypot(xx / .78, (yy + .5) / .4) < 1)
     shine[..., :3], shine[..., 3] = 255, np.where(inside, np.clip(.6 - (yy + .9) * .62, 0, .6) * 255, 0)
@@ -827,18 +836,18 @@ for cx, cy, sx, sy, c in ((.19, .70, .27, .34, (34, 84, 16)), (.17, .80, .15, .1
     a += np.exp(-(((u - cx) / sx) ** 2 + ((v - cy) / sy) ** 2))[..., None] * np.array(c, np.float32)
 a += np.random.default_rng(7).normal(0, .9, (H, W, 1)).astype(np.float32)
 seven = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).convert('RGBA')
-w = LOGO.resize((640, round(640 * LOGO.height / LOGO.width)), Image.LANCZOS)
+w = PALE.resize((460, round(460 * LOGO.height / LOGO.width)), Image.LANCZOS)
 halo = Image.new('RGBA', seven.size, (235, 250, 255, 0))
-pos = (960, 560)
+pos = (1050, 540)
 halo.paste((225, 246, 255, 255), pos, w)
 for blur, op in ((90, .75), (16, .5)):
     h = halo.filter(ImageFilter.GaussianBlur(blur))
     h.putalpha(h.getchannel('A').point(lambda z: int(z * op)))
     seven.alpha_composite(h)
 seven.alpha_composite(w, pos)
-sh = np.zeros((w.height, w.width, 4), np.uint8)   # light on the upper side of the wave
-sh[..., :3] = 255
-sh[..., 3] = (np.array(w)[..., 3] / 255 * np.linspace(105, 0, w.height)[:, None]).astype(np.uint8)
+sh = np.zeros((w.height, w.width, 4), np.uint8)   # a breath of blue towards its feet
+sh[..., :3] = (120, 200, 255)
+sh[..., 3] = (np.array(w)[..., 3] / 255 * np.linspace(0, 120, w.height)[:, None]).astype(np.uint8)
 seven.alpha_composite(Image.fromarray(sh, 'RGBA'), pos)
 subprocess.run(['python3', HERE + '/make-wallpapers.py', '--vines', '/tmp/vines.png'], check=True)
 seven.alpha_composite(Image.open('/tmp/vines.png').convert('RGBA'))
@@ -859,7 +868,7 @@ wallpaper('Meridian31', 'Meridian 3.1', tiled.quantize(16))
 # ---------------------------------------------------------------- desktop themes
 for i, title, style, icons in (('11', 'Windows 11 style', 'Breeze', 'Meridian11'), ('10', 'Windows 10 style', 'Breeze', 'Meridian11'), ('mac', 'macOS style', 'Breeze', 'Meridianmac'), ('ubuntu', 'Ubuntu 24.04 style', 'Breeze', 'Meridianubuntu'), ('7', 'Windows 7 style', 'Fusion', 'Meridian7'), ('98', 'Windows 98 style', 'Windows', 'MeridianPixel'), ('31', 'Windows 3.1 style', 'Windows', 'MeridianPixel')):
     d = 'plasma/look-and-feel/org.meridian.%s/' % i
-    put(d + 'metadata.json', json.dumps({'KPlugin': {'Id': 'org.meridian.' + i, 'Name': 'Meridian ' + title, 'Description': title + ', drawn by Meridian OS', 'Version': '1.5', 'License': 'GPL-2.0', 'Authors': [{'Name': 'Meridian OS'}],
+    put(d + 'metadata.json', json.dumps({'KPlugin': {'Id': 'org.meridian.' + i, 'Name': 'Meridian ' + title, 'Description': title + ', drawn by Meridian OS', 'Version': '2.0', 'License': 'GPL-2.0', 'Authors': [{'Name': 'Meridian OS'}],
         'ServiceTypes': ['Plasma/LookAndFeel']}, 'X-Plasma-APIVersion': '2', 'KPackageStructure': 'Plasma/LookAndFeel'}))
     put(d + 'contents/defaults', '[kdeglobals][KDE]\nwidgetStyle=%s\n\n[kdeglobals][General]\nColorScheme=Meridian%s\n\n[kdeglobals][Icons]\nTheme=%s\n\n[plasmarc][Theme]\nname=Meridian%s\n\n[Wallpaper]\nImage=Meridian%s\n\n[kcminputrc][Mouse]\ncursorTheme=Breeze_Snow\n\n[kwinrc][org.kde.kdecoration2]\nlibrary=org.kde.kwin.aurorae\ntheme=__aurorae__svg__Meridian%s\n\n[KSplash]\nTheme=org.meridian.%s\n' % (style, i, icons, i, i, i, i))
 print('done')

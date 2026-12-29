@@ -1,4 +1,4 @@
-// The menu under the wave in the menu bar
+// The menu under the logo in the menu bar
 import QtQuick 2.15
 
 Popup {

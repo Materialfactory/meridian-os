@@ -15,6 +15,7 @@ Popup {
 
     component Label: Text { color: "#ffffff"; font { family: "Meridian UI"; pixelSize: 13 * menu.u } renderType: Text.NativeRendering; elide: Text.ElideRight }
     component Pic: PlasmaCore.IconItem { usesPlasmaTheme: false; height: width }
+    function onTile(icon) { return icon === "meridian-logo" ? "/usr/share/icons/MeridianDark/apps/scalable/meridian-logo.svg" : icon; }   // the white logo, as the tiles are blue
     component Lens: Canvas { property color ink: "#444"; width: 15 * menu.u; height: width; onPaint: { var c = getContext("2d"), k = width / 16; c.scale(k, k); c.strokeStyle = ink; c.lineWidth = 1.4; c.beginPath(); c.arc(10, 6, 4.8, 0, 7); c.stroke(); c.beginPath(); c.moveTo(6.5, 9.5); c.lineTo(1, 15); c.stroke(); } }
     component Tile: Rectangle {   // sizes in units of one small tile
         id: tile
@@ -27,7 +28,7 @@ Popup {
         scale: ta.pressed ? .96 : 1
         Behavior on scale { NumberAnimation { duration: 80 } }
         Item { id: inside; anchors.fill: parent; clip: true }
-        Pic { visible: tile.plain; anchors.centerIn: parent; anchors.verticalCenterOffset: tile.w > 1 ? -5 * menu.u : 0; width: (tile.w > 1 ? 44 : 28) * menu.u; source: tile.a ? tile.a.icon : "" }
+        Pic { visible: tile.plain; anchors.centerIn: parent; anchors.verticalCenterOffset: tile.w > 1 ? -5 * menu.u : 0; width: (tile.w > 1 ? 44 : 28) * menu.u; source: tile.a ? menu.onTile(tile.a.icon) : "" }
         Label { visible: tile.w > 1; x: 8 * menu.u; y: parent.height - 23 * menu.u; width: parent.width - 2 * x; text: tile.a ? tile.a.name : ""; font.pixelSize: 12 * menu.u }
         Rectangle { anchors.fill: parent; color: "transparent"; visible: ta.containsMouse; border { width: 2; color: "#9fffffff" } }
         MouseArea { id: ta; anchors.fill: parent; hoverEnabled: true; onClicked: if (tile.a) menu.start(tile.a) }
@@ -63,7 +64,7 @@ Popup {
                     Rectangle { anchors.fill: parent; color: "#ffffff"; opacity: la.pressed ? .22 : la.containsMouse && !modelData.letter ? .12 : 0 }
                     Label { visible: !!modelData.letter; x: 8 * menu.u; anchors.verticalCenter: parent.verticalCenter; text: modelData.letter || ""; font.pixelSize: 14 * menu.u }
                     Rectangle { visible: !modelData.letter; x: 4 * menu.u; anchors.verticalCenter: parent.verticalCenter; width: 32 * menu.u; height: width; color: menu.accent }
-                    Pic { visible: !modelData.letter; x: 8 * menu.u; anchors.verticalCenter: parent.verticalCenter; width: 24 * menu.u; source: modelData.icon || "" }
+                    Pic { visible: !modelData.letter; x: 8 * menu.u; anchors.verticalCenter: parent.verticalCenter; width: 24 * menu.u; source: menu.onTile(modelData.icon || "") }
                     Label { visible: !modelData.letter; x: 46 * menu.u; width: parent.width - x; anchors.verticalCenter: parent.verticalCenter; text: modelData.name || "" }
                     MouseArea { id: la; anchors.fill: parent; hoverEnabled: true; enabled: !modelData.letter; onClicked: menu.start(modelData) }
                 }

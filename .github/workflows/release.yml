@@ -23,10 +23,10 @@ jobs:
 
       - name: Check the ISO
         run: |
-          sha256sum -c meridian-os-1.5-amd64.iso.sha256
+          sha256sum -c meridian-os-2.0-amd64.iso.sha256
           # GitHub release files must be under 2 GiB
-          test "$(stat -c %s meridian-os-1.5-amd64.iso)" -lt 2147483648
-          xorriso -indev meridian-os-1.5-amd64.iso -report_el_torito plain
+          test "$(stat -c %s meridian-os-2.0-amd64.iso)" -lt 2147483648
+          xorriso -indev meridian-os-2.0-amd64.iso -report_el_torito plain
 
       - name: Publish the release
         env:
@@ -35,26 +35,23 @@ jobs:
           cat > notes.md <<'NOTES'
           Write the ISO to a USB stick with balenaEtcher, or Rufus in "DD image" mode, then start the computer from the stick. It needs a 64-bit Intel or AMD PC.
 
-          **New in 1.5**
-          - Four new themes: macOS style, Windows 11 style, Windows 10 style and Ubuntu 24.04 style. Each has its own window frames, bar, start menu, wallpaper and boot screen.
-          - The Windows 7, 98 and 3.1 styles look more like the originals. 7 has a new start menu, glossy icons, glass buttons, round corners and a new wallpaper. 98 has cascading menus and the small icons next to Start. In 3.1, windows you put away stand as icons on the desktop, and Program Manager has group icons.
-          - A box in Meridian Mixer adds all the Windows extras: more desktop icons, a clock on the desktop in 7 and 3.1, the search field in 10 and 11.
-          - With the extras on, the Windows 7 style has a Media Center for your pictures, music and videos. Its intro plays each time it opens. Under Tasks you can choose your own intro and icon.
-          - The slider between Mac and Windows is gone; the macOS and Windows themes take its place.
-          - Startup sounds: every theme has its own, played when the desktop comes up. In Meridian Mixer you can switch them off or choose your own file for each theme.
-          - The 98 boot screen no longer has a second title.
-          - The browser no longer asks you to set up a wallet when it first starts. Passwords for Wi-Fi are now kept by the system instead.
+          **New in 2.0**
+          - A new logo: an M with a dot. It is everywhere the wave was: boot screens, Start buttons, icons, wallpapers, the installer and the menu of the USB stick. It is white on dark backgrounds and blue on light ones.
+          - The boot screen of the Windows 7 style is new: a dark blue and a light blue dot fly around and draw the M from its feet to the middle. Where they meet, a ball drops out and is its dot.
+          - The Default boot screen keeps its three dots, in blue tones.
 
-          Restarting from the USB stick no longer waits behind the logo for a key press. Take the stick out when the computer restarts after installing.
+          Themes: Default, macOS, Windows 11, Windows 10, Ubuntu 24.04, Windows 7, Windows 98 and Windows 3.1 style, each with its own boot screen and startup sound. Change them in Meridian Mixer.
+
+          Restarting from the USB stick does not wait for a key press. Take the stick out when the computer restarts after installing.
 
           On the USB stick the start screen itself cannot change; it does on an installed system. File windows that are open while you change the theme keep their old folder pictures until you open them again.
 
           The artwork and sounds of the macOS and Windows styles are our own. The Ubuntu style uses the Ubuntu font and the Yaru icons, both free to share. Meridian OS is not made or approved by Apple, Microsoft or Canonical; macOS, Windows and Ubuntu are their trademarks.
 
-          An installed older version does not turn into 1.5 by itself.
+          An installed older version does not turn into 2.0 by itself.
 
           Built automatically from this repository. It has not been tested on real computers. The installer can erase a whole disk, so back up your files first.
           NOTES
-          gh release view v1.5 >/dev/null 2>&1 ||
-            gh release create v1.5 --target "$GITHUB_SHA" --title "Meridian OS 1.5" --notes-file notes.md
-          gh release upload v1.5 --clobber meridian-os-1.5-amd64.iso meridian-os-1.5-amd64.iso.sha256
+          gh release view v2.0 >/dev/null 2>&1 ||
+            gh release create v2.0 --target "$GITHUB_SHA" --title "Meridian OS 2.0" --notes-file notes.md
+          gh release upload v2.0 --clobber meridian-os-2.0-amd64.iso meridian-os-2.0-amd64.iso.sha256
