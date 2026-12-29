@@ -1,6 +1,6 @@
 #!/usr/bin/python3
 """Makes the startup sounds of the themes. Every one is composed and synthesised here, in the manner of its time; none is a copy.
-The sound of the Default theme is a file of its own, files/usr/share/meridian/sounds/default.ogg, and is not made here."""
+The sound of the Default theme follows the score its designer drew: notes, times, swells and the three settings."""
 import os, subprocess, tempfile, wave
 import numpy as np
 
@@ -86,6 +86,36 @@ class Sound:
             subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', f.name, '-c:a', 'libvorbis', '-q:a', '5', '-map_metadata', '-1', HERE + name + '.ogg'], check=True)
 
 
+def default(warmth=.45, air=.68, space=0.0):
+    s = Sound(2.68, 15)
+    curve = lambda pts: np.interp(s.t, *zip(*pts))
+    soft = lambda e: np.convolve(e, np.hanning(2401) / np.hanning(2401).sum(), 'same')   # no corners
+    for n, a, b, p in (('A3', .04, .72, .40), ('E4', .16, .84, .52), ('F#4', .28, .95, .62)):   # marimba
+        x = np.clip(s.t - a, 0, None)
+        f = hz(n)
+        bar = np.sin(2 * np.pi * f * x) * np.exp(-x * 4.2) + warmth * .5 * np.sin(np.pi * f * x) * np.exp(-x * 5)   # the tube under the bar gives the warmth
+        bar += (1 - warmth) * (.42 * np.sin(2 * np.pi * f * 3.93 * x) * np.exp(-x * 17) + .14 * np.sin(2 * np.pi * f * 9.6 * x) * np.exp(-x * 42))
+        s.put(bar * s.ramp(a, a + .004) * (1 - s.ramp(b - .12, b + .04)) * .62, p)
+    body = soft(curve(((0, 0), (.22, 0), (.30, .30), (.40, .62), (.50, .84), (.60, .95), (.74, 1), (1.0, .97), (1.55, .86), (1.76, .77), (2.0, .57), (2.3, .29), (2.58, 0), (2.7, 0))))
+    rise = np.clip(body, 0, 1)
+    for n, l in (('D3', .30), ('A3', .22), ('E4', .13), ('F#4', .19), ('C#5', .14)):   # the pad, D3 up to C#5
+        for v in range(6):
+            f, ph, w = hz(n) * (1 + s.rng.normal(0, .0019)), s.rng.uniform(0, 6.28), .25 + .09 * v
+            tone = sum(np.sin(2 * np.pi * f * k * s.t + ph * k + .25 * np.sin(2 * np.pi * w * s.t + v)) * (.26 + .22 * air * rise) ** (k - 1) / k ** .5 for k in range(1, 8))
+            s.put(tone * body * l / 3, .12 + .76 * v / 5)
+    breath = s.noise(2400, 1500)
+    s.put(breath * body ** 1.5 * air * .07)
+    high = soft(curve(((0, 0), (.34, 0), (.50, .42), (.70, .85), (.92, 1), (1.5, .70), (2.0, .42), (2.55, 0), (2.7, 0))))
+    x = 2 * np.pi * hz('A5') * s.t
+    s.put(np.sin(x + .5 * np.sin(2 * np.pi * 4.4 * s.t)) * high * air * .12, .62)
+    s.put(np.sin(x * 1.0021 + 1) * high * air * .10, .36)
+    low = soft(curve(((0, 0), (.26, 0), (.40, .55), (.52, .90), (.65, 1), (1.5, .94), (2.0, .62), (2.56, 0), (2.7, 0))))
+    s.put(np.sin(2 * np.pi * hz('D2') * s.t) * low * .42 + np.sin(2 * np.pi * hz('D3') * s.t) * low * .06)
+    if space:
+        s.room(2.0, space)
+    s.save('default', .52, .12)
+
+
 def mac():   # one warm chord, struck once, that rings out
     s = Sound(4.2, 3)
     for i, (n, l) in enumerate((('A#1', .9), ('F2', .7), ('A#2', .8), ('D3', .55), ('F3', .5), ('C4', .42), ('D4', .30), ('A#4', .16))):
@@ -167,5 +197,5 @@ def three_one():   # a short fanfare from a small brass band, through an early s
     s.save('31', .5, .5, (3, 9))
 
 
-for f in (mac, eleven, ten, ubuntu, seven, ninety_eight, three_one):
+for f in (default, mac, eleven, ten, ubuntu, seven, ninety_eight, three_one):
     f()

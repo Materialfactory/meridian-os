@@ -28,6 +28,7 @@ On your own Ubuntu 24.04 computer:
 | `files/` | everything copied over the base system |
 | `files/usr/share/meridian/layout.js` | the desktop layouts |
 | `files/usr/bin/meridian-mixer` | Meridian Mixer: themes, light or dark, wallpapers, the boot screen editor |
+| `tools/make-startup-sounds.py` | makes the startup sound of every theme |
 | `files/usr/lib/meridian/` | draws boot screens and writes them for Plymouth |
 | `tools/` | draws the themes, icons, wallpapers and ready-made boot screens, and makes the sound of the Media Center |
 | `files/usr/bin/meridian-media` | the Media Center of the 7 style |
