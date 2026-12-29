@@ -6,7 +6,7 @@ A Linux desktop that sits between macOS and Windows. Built on Ubuntu 24.04 LTS w
 
 1. Write `meridian-os-1.4-amd64.iso` to a USB stick of 4 GB or more with balenaEtcher, or Rufus in "DD image" mode. This erases the stick.
 2. Restart the computer and open its boot menu (often F12, F10, F9 or Esc), then pick the stick.
-3. The desktop opens without a password. Nothing on the computer changes unless you open **Install Meridian OS**.
+3. The desktop opens without a password. Nothing on the computer changes unless you open **Install Meridian OS**. When it restarts at the end, take the stick out.
 
 It needs a 64-bit Intel or AMD PC. Macs with Apple chips cannot start it. For a virtual machine, give it 4 GB of memory and 2 processors or more.
 

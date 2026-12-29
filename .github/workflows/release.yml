@@ -42,6 +42,8 @@ jobs:
           - Meridian Mixer has a boot screen editor: text, picture (also your own), background, movement, speed and colours, with a preview in the window or on the full screen.
           - Meridian Mixer does its work in the background, so its window does not freeze while a theme changes.
 
+          Restarting from the USB stick no longer waits behind the logo for a key press. Take the stick out when the computer restarts after installing.
+
           On the USB stick the start screen itself cannot change; it does on an installed system. File windows that are open while you change the theme keep their old folder pictures until you open them again.
 
           All artwork is our own. Meridian OS is not made or approved by Microsoft; Windows is its trademark.

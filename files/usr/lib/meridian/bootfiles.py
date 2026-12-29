@@ -110,6 +110,8 @@ def script(sc):
     for i, e in enumerate(sc['els']):
         k = lambda n: '%s%d' % (n, i)
         out += '\n%s = Image("%s.png");\n' % (k('p'), e['img'])
+        if e['img'] == 'starting':   # not true while shutting down
+            out += 'if (Plymouth.GetMode() == "shutdown") %s = Image.Text(" ", 0, 0, 0);\nif (Plymouth.GetMode() == "reboot") %s = Image.Text(" ", 0, 0, 0);\n' % (k('p'), k('p'))
         if e['kind'] == 'cover':
             out += '%s = W / %g; if (H / %g > %s) %s = H / %g;\n' % (k('f'), e['w'], e['h'], k('f'), k('f'), e['h'])
             out += '%s = Sprite(%s.Scale(size(%g * %s), size(%g * %s)));\n%s.SetPosition(X + W / 2 - %g * %s, Y + H / 2 - %g * %s, %d);\n' % (
@@ -158,7 +160,7 @@ def script(sc):
     out += '\n// 50 calls a second, a new picture every second one\nt = 0; n = 0;\nfun refresh() {\n  t++; if (t %% 2) return;\n  n = Math.Int(t / 2); if (n >= %d) { n = %d; t = %d; }\n%s}\nPlymouth.SetRefreshFunction(refresh);\n' % (
         sc['frames'], sc['intro'], sc['intro'] * 2, step)
     # the question goes below the words
-    ask = max([210] + [e['y'] + e['h'] / 2 for e in sc['els'] if e['img'] in ('name', 'line') and not isinstance(e['y'], list)]) + 30
+    ask = max([210] + [e['y'] + e['h'] / 2 for e in sc['els'] if e['img'] in ('name', 'starting', 'line') and not isinstance(e['y'], list)]) + 30
     return out + TAIL.replace('ASK', '%g' % ask).replace('INK', rgb(sc['ink'])).replace('NOTE', '0, 0, 0' if sum(int(sc['bottom'][i:i + 2], 16) for i in (1, 3, 5)) > 380 else '1, 1, 1')
 
 

@@ -26,19 +26,19 @@ set theme=/boot/grub/theme/theme.txt
 export theme
 menuentry "Start Meridian OS" {
   set gfxpayload=keep
-  linux /casper/vmlinuz boot=casper fsck.mode=skip quiet splash ---
+  linux /casper/vmlinuz boot=casper noprompt fsck.mode=skip quiet splash ---
   initrd /casper/initrd
 }
 menuentry "Start Meridian OS (safe graphics)" {
-  linux /casper/vmlinuz boot=casper fsck.mode=skip nomodeset ---
+  linux /casper/vmlinuz boot=casper noprompt fsck.mode=skip nomodeset ---
   initrd /casper/initrd
 }
 menuentry "Check this USB stick, then start" {
-  linux /casper/vmlinuz boot=casper quiet splash ---
+  linux /casper/vmlinuz boot=casper noprompt quiet splash ---
   initrd /casper/initrd
 }
 menuentry "Start with boot messages shown" {
-  linux /casper/vmlinuz boot=casper fsck.mode=skip console=tty0 console=ttyS0,115200 systemd.log_target=console ---
+  linux /casper/vmlinuz boot=casper noprompt fsck.mode=skip console=tty0 console=ttyS0,115200 systemd.log_target=console ---
   initrd /casper/initrd
 }
 G

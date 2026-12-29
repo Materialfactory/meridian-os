@@ -330,10 +330,10 @@ def scene(spec):
         add('name', name, 280, 55, 0, y, 2)
     elif text and s['style'] == '31':
         im, w, h = lettering(text, family, 62, s['ink'], True)
-        add('name', im, w, h, 0, y, 2)
+        add('starting' if text.startswith('Starting') else 'name', im, w, h, 0, y, 2)
     elif text:
         im, w, h = words(text, family, 50 if s['style'] in ('default', '7') else 75, {'7': 34, 'default': 44}.get(s['style'], 66), s['ink'])
-        add('name', im, w, h, 0, y, 2)
+        add('starting' if text.startswith('Starting') else 'name', im, w, h, 0, y, 2)
     if s['text2'].strip() and s['style'] == '31':
         im, w, h = lettering(s['text2'].strip()[:60], family, 30, s['ink'], False)
         add('line', im, w, h, 0, row(356), 2)
