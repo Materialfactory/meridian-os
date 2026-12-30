@@ -228,20 +228,40 @@ def factory():
     before = s.ramp(0, .5) * (1 - s.ramp(flash - .02, flash + .30))
     pad((('D2', .30), ('D3', .30), ('A3', .20)), before * (.35 + .65 * up ** 1.6), up ** 2)
     pad((('E4', .15), ('F#4', .15), ('C#5', .10)), s.ramp(.9, flash) * before, up ** 2)
-    at, gap = .08, .50   # the ball beats, softly
+    # the machine: a growl that climbs two octaves and opens up, and a pulse that gets quicker
+    f = hz('D2') * 2 ** (2 * up ** 2.2)
+    ph = 2 * np.pi * np.cumsum(f) / R
+    gate = .5 + .5 * np.sin(2 * np.pi * np.cumsum(6 + 16 * up ** 2) / R)
+    for d, pan in ((.994, .2), (1.0, .5), (1.007, .8)):
+        growl = sum(np.sin(ph * d * k + d * 40) * (.45 + .42 * up ** 1.5) ** (k - 1) / k ** .4 for k in range(1, 14))
+        s.put(np.tanh(growl * 1.2) * up ** 1.3 * (.35 + .65 * gate) * (1 - s.ramp(flash, flash + .10)) * .62, pan)
+    for i in range(9):   # electric cracks, more and more of them
+        a = .5 + (flash - .55) * (1 - (1 - i / 9) ** 1.6)
+        x = np.clip(s.t - a, 0, None)
+        s.put((s.t >= a) * s.noise(3800, 3000) * np.exp(-x * 38) * (.6 + .4 * np.sign(np.sin(2 * np.pi * 73 * x))) * (.7 + .7 * i / 9), .5 + .4 * (-1) ** i)
+    x = np.clip(s.t - flash, 0, None)   # the flash: a bang, and a drop into the landing
+    s.put((s.t >= flash) * s.noise(3000, 2800) * np.exp(-x * 9) * .75)
+    s.put((s.t >= flash) * np.sin(2 * np.pi * (45 * x + 14 * (1 - np.exp(-x * 9)))) * np.exp(-x * 5) * 1.0)
+    at, gap = .08, .42   # the ball beats, hard
     while at < flash - .08:
         x = np.clip(s.t - at, 0, None)
-        s.put((s.t >= at) * np.sin(2 * np.pi * (55 * x + 1.4 * (1 - np.exp(-x * 26)))) * np.exp(-x * 9) * s.ramp(at, at + .008) * (.30 + .25 * at / flash))
-        at, gap = at + gap, gap * .86
+        s.put((s.t >= at) * np.sin(2 * np.pi * (55 * x + 1.4 * (1 - np.exp(-x * 26)))) * np.exp(-x * 8) * s.ramp(at, at + .004) * (.75 + .45 * at / flash))
+        at, gap = at + gap, max(gap * .82, .09)
     run = ('A3', 'E4', 'F#4', 'A4', 'C#5', 'E5', 'F#5', 'A5', 'C#6', 'E6', 'F#6')
     for i, n in enumerate(run):   # quicker and quicker, up into the light
         q = i / len(run)
         bar(n, .12 + (flash - .12) * (1 - (1 - q) ** 1.7), .40 + .10 * q, .5 + .32 * (-1) ** i * (.3 + .7 * q), .45 - .15 * q)
     rush = np.clip((s.t - .8) / (flash - .8), 0, 1) ** 2.6 * (1 - s.ramp(flash, land))
-    s.put(s.noise(2400, 1500) * rush * .16)
-    s.put(s.noise(5200, 2600) * rush ** 1.5 * .10)
+    s.put(s.noise(2400, 1500) * rush * .34)
+    s.put(s.noise(5200, 2600) * rush ** 1.5 * .26)
     x = np.clip(s.t - land, 0, None)   # the logo: the whole chord
-    s.put((s.t >= land) * np.sin(2 * np.pi * (hz('D2') * x + 3 * (1 - np.exp(-x * 20)))) * np.exp(-x * 2.0) * s.ramp(land, land + .006) * 1.05)
+    s.put((s.t >= land) * np.sin(2 * np.pi * (hz('D2') * x + 3 * (1 - np.exp(-x * 20)))) * np.exp(-x * 1.7) * s.ramp(land, land + .004) * 1.7)
+    s.put((s.t >= land) * s.noise(1800, 1700) * np.exp(-x * 11) * .9)
+    s.put((s.t >= land) * s.noise(6500, 3000) * np.exp(-x * 2.6) * .20)   # the crash that rings on
+    for n, l in (('D3', .30), ('A3', .26), ('D4', .22), ('F#4', .20), ('A4', .16)):   # a bright, wide stab of the same chord
+        for d, pan in ((.996, .1), (1.004, .9)):
+            stab = sum(np.sin(2 * np.pi * hz(n) * d * k * x + k) * np.exp(-x * (.9 + .55 * k)) / k ** .7 for k in range(1, 12))
+            s.put((s.t >= land) * stab * s.ramp(land, land + .006) * l, pan)
     for i, (n, l) in enumerate((('D3', .60), ('A3', .52), ('E4', .46), ('F#4', .46), ('C#5', .34), ('A5', .20))):
         bar(n, land + .012 * i, l, .2 + .12 * i, .45, 2.4)
     stay = s.ramp(land - .04, land + .35) * (1 - s.ramp(land + 1.2, 6.5)) ** 1.3
@@ -253,6 +273,10 @@ def factory():
     for i, n in enumerate(('E6', 'F#6', 'A6', 'C#6', 'E6')):
         s.bell(n, land + .30 + .27 * i, .045, 2.4, .5 + .36 * (-1) ** i, rise=.012)
     s.room(2.4, .30, 5200)
+    q = np.fft.rfftfreq(len(s.t), 1 / R)   # less deep bass, more of what small speakers can play; then pressed together, so that it is strong all the way
+    tilt = 10 ** ((-9 / (1 + (q / 110) ** 2) + 9 / (1 + (900 / np.maximum(q, 1)) ** 2)) / 20) * np.clip(q / 32, 0, 1) ** 2
+    s.out = np.fft.irfft(np.fft.rfft(s.out, axis=0) * tilt[:, None], len(s.t), axis=0)
+    s.out = np.tanh(s.out / np.abs(s.out).max() * 2.4)
     s.save('factory', .56, .8)
     subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', HERE + 'factory.ogg', '-ar', '48000', '-ac', '2', '-c:a', 'pcm_s16le', '-map_metadata', '-1', '-fflags', '+bitexact', '-flags', '+bitexact', HERE + 'factory.wav'], check=True)
     os.unlink(HERE + 'factory.ogg')
