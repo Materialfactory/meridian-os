@@ -51,13 +51,13 @@ def check(sc):
     for v in out.values():
         need(isinstance(v, str) and re.fullmatch('#[0-9a-f]{6}', v), 'bad colour')
     frames, intro = sc.get('frames'), sc.get('intro')
-    need(type(frames) is int and 1 <= frames <= 500 and type(intro) is int and 0 <= intro < frames, 'bad length')
+    need(type(frames) is int and 1 <= frames <= 700 and type(intro) is int and 0 <= intro < frames, 'bad length')
     out.update(version=1, fps=25, frames=frames, intro=intro, els=[], images={})
     need(isinstance(sc.get('images'), dict) and len(sc['images']) <= 40, 'too many pictures')
     for n, d in sc['images'].items():
         need(re.fullmatch('[a-z]{1,8}[0-9]{0,2}', n) and isinstance(d, str), 'bad picture name')
         out['images'][n] = picture(d)
-    need(isinstance(sc.get('els'), list) and len(sc['els']) <= 48, 'too many parts')
+    need(isinstance(sc.get('els'), list) and len(sc['els']) <= 72, 'too many parts')
     for e in sc['els']:
         need(isinstance(e, dict) and e.get('img') in out['images'] and e.get('kind') in KINDS, 'bad part')
         q = dict(img=e['img'], kind=e['kind'], z=int(number(e.get('z'), 0, 9)), w=number(e.get('w'), 1, 2600), h=number(e.get('h'), 1, 2600))
@@ -163,7 +163,7 @@ def script(sc):
         a, b = span(e['o']) if 'o' in lists else (0, sc['frames'])
         for t in range(a, b):
             v = level(at('s', t))
-            out += '%s[%d]=%s;%s[%d]=%s;' % (k('x'), t, g(round(at('x', t) - e['w'] * v / 32, 3)), k('y'), t, g(round(at('y', t) - e['h'] * v / 32, 3)))
+            out += '%s[%d]=%s;%s[%d]=%s;' % (k('x'), t, g(round(at('x', t) - e['w'] * v / 32, 1)), k('y'), t, g(round(at('y', t) - e['h'] * v / 32, 1)))
             if 's' in lists:
                 out += '%s[%d]=%d;' % (k('s'), t, v)
             if 'o' in lists:

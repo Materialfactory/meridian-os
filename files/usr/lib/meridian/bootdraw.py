@@ -381,27 +381,53 @@ def halo(im, w, h):
 
 
 def flash(add, ly, white, intro, total):
-    """two dots circle faster and faster, their trails grow into a ring of light, and then everything is white for a moment"""
-    k, far, many = white / 96, 135, 16
-    turn, angle, now = [], [], 0.0
-    for t in range(white + 1):   # from a third of a turn a second to more than five
-        turn.append(.35 * 16 ** (t / white))
-        angle.append(now)
-        now += 2 * math.pi * turn[-1] / FPS / k
-    for i, c in enumerate(('#2b5cf0', '#6fc3ff')):   # dark blue and light blue
+    """One dot runs along the M and the other around the place of the dot, faster and faster. They stop at the middle of the M and on the dot,
+    circle each other until their trails are a ring of light, and then everything is white for a moment."""
+    k = white / 172
+    here, stay, ring_ = 104 * k, 112 * k, 60 * k   # both have arrived; they start to circle; for how long
+    lw = 220
+    lh = lw * BOX[3] / BOX[2]
+    place = lambda q: ((q[0] - BOX[0] - BOX[2] / 2) * lw / BOX[2], ly + (q[1] - BOX[1] - BOX[3] / 2) * lh / BOX[3])
+    track, spike, spot = [place(q) for q in spread(301)], place(DEEP), place(SPOT[:2])
+    half, middle = (spot[1] - spike[1]) / 2, (spot[1] + spike[1]) / 2
+    part = lambda q: max(0.0, min(1.0, q))
+    grow = lambda x, q: (q ** x - 1) / (q - 1)   # from 0 to 1, faster and faster
+
+    def where(t, low):
+        if t >= stay:   # around each other
+            q = part((t - stay) / ring_)
+            a = math.pi / 2 + (0 if low else math.pi) + 2 * math.pi * 6.5 * grow(q, 9)
+            far, y = half + (150 - half) * smooth(q * 1.15), middle + (ly - middle) * smooth(q * 1.6)
+            return far * math.cos(a), y + far * math.sin(a)
+        if t >= here:
+            return spot if low else spike
+        if low:   # around the place of the dot, and onto it
+            a, far = 2 * math.pi * 8 * grow(part(t / (here - 10 * k)), 8), 40 * (1 - smooth((t - here + 24 * k) / (14 * k)))
+            return spot[0] + far * math.cos(a), spot[1] + far * math.sin(a)
+        q = 4.5 * grow(part(t / here), 7) % 2   # along the M, back and forth, until its middle
+        q = (q if q < 1 else 2 - q) * 300
+        i = min(299, int(q))
+        return tuple(m + (n - m) * (q - i) for m, n in zip(track[i], track[i + 1]))
+
+    for low, c, many in ((0, '#6fc3ff', 34), (1, '#2b5cf0', 18)):   # light blue on the M, dark blue below
         im = disc(c, 200, True)
         for j in range(many):
             xs, ys, sc, op = [], [], [], []
+            back = j / many
             for t in range(total):
-                q = min(t, white)
-                p, back = q / white, j / many
-                a = angle[q] + math.pi * i - min(2 * math.pi * turn[q] * .19, math.pi) * back
-                r = far * (1 + .12 * p * p)
-                xs.append(r * math.cos(a))
-                ys.append(ly + r * math.sin(a))
-                sc.append(round((.62 + 1.35 * p ** 1.8) * (1 - (.75 - .55 * p) * back), 1))   # few sizes, which can be kept
-                op.append(smooth(t / (12 * k)) * (1 - (.95 - .75 * p) * back) * (1 if j == 0 else .30 + .45 * p) if t < white else 0)
-            add('light%d' % i, im, 130, 130, xs, ys, 4 if j else 5, sc, op, 'motion')
+                circling, q = t >= stay, part((t - stay) / ring_)
+                p = .35 + .65 * q if circling else .55 * part(t / here)
+                if circling:   # never longer than half a turn
+                    lag = min(2.2 + 3.2 * p, 12.5 / (6.5 * 25 / 60 * math.log(9) * 9 ** q / 8)) * k
+                else:
+                    lag = ((3 + 5 * t / here) if low else (5 + 6 * t / here)) * k
+                x, y = where(max(0, min(t, white) - lag * back), low)
+                xs.append(x)
+                ys.append(y)
+                sc.append(round((.62 + 1.35 * p ** 1.8) * (1 - (.75 - .55 * p if circling else .45) * back) * (.72 + .28 * smooth((t - stay) / (14 * k))), 1))   # few sizes, which can be kept
+                full = 1 if j == 0 else (.30 + .45 * p) * (1 if low else .6) if circling else .5
+                op.append(smooth(t / (10 * k)) * (1 - (.95 - .75 * p) * back) * full if t < white else 0)
+            add('light%d' % (1 - low), im, 130, 130, xs, ys, 4 if j else 5, sc, op, 'motion')
     up = lambda t, a: max(0.0, min(1.0, (t - a * white) / ((1 - a) * white))) if t < white else 0
     hold, gone = white + 9 * k, intro - 2 * k
     after = lambda t: max(0.0, min(1.0, (t - hold) / (gone - hold)))   # a ball of light stays longer than the white
@@ -415,12 +441,12 @@ def flash(add, ly, white, intro, total):
     p.setBrush(g)
     p.drawEllipse(QRectF(0, 0, 480, 480))
     p.end()
-    add('ring', im, 430, 430, 0, ly, 6, 1, [up(t, .62) ** 2 for t in range(total)], 'motion')
-    add('fire', disc('#e6f3ff', 480, True), 1500, 1500, 0, ly, 7, [round(.3 + .7 * up(t, .80) ** 1.5, 1) if t < white else round(1 - .5 * after(t), 1) for t in range(total)], [smooth(up(t, .80)) if t < white else (1 - after(t)) ** 1.5 for t in range(total)], 'motion')
+    add('ring', im, 430, 430, 0, ly, 6, 1, [up(t, .80) ** 2 for t in range(total)], 'motion')
+    add('fire', disc('#e6f3ff', 480, True), 1500, 1500, 0, ly, 7, [round(.3 + .7 * up(t, .89) ** 1.5, 1) if t < white else round(1 - .5 * after(t), 1) for t in range(total)], [smooth(up(t, .89)) if t < white else (1 - after(t)) ** 1.5 for t in range(total)], 'motion')
     im, p = canvas(16, 10)
     p.fillRect(im.rect(), QColor(WHITE))
     p.end()
-    add('flash', im, 960, 600, 0, 0, 9, 1, [up(t, .95) if t < white else 1 if t < hold else (1 - after(t)) ** 3.5 for t in range(total)], 'cover')
+    add('flash', im, 960, 600, 0, 0, 9, 1, [up(t, .972) if t < white else 1 if t < hold else (1 - after(t)) ** 3.5 for t in range(total)], 'cover')
 
 
 def scene(spec):
@@ -445,7 +471,7 @@ def scene(spec):
     elif anim == 'lights':
         intro, frames = round(130 / speed), round(70 / speed)
     elif anim == 'flash':
-        intro, frames = round(150 / speed), round(100 / speed)
+        intro, frames = round(224 / speed), round(100 / speed)
     elif anim == 'splash':
         intro, frames = round(130 / speed), round(50 / speed)
     elif anim in ('blocks', 'band'):
@@ -489,7 +515,7 @@ def scene(spec):
         add('frame', panel(), PW * DOT, PH * DOT, 0, row(PH / 2), 1)
     burst = anim == 'splash'
     hit = round(intro * .50)   # where the two dots hit each other
-    white = round(intro * .64)   # when the whole screen is white
+    white = round(intro * 172 / 224)   # when the whole screen is white
     morph = anim == 'lights' and s['logo'] == 'wave'
     if morph:   # the dots are one, at the right foot of the M; the line is in its middle, where the ball drops out; the M is complete and the ball on the ground
         meet, fall, drawn = round(intro * .47), round(intro * .47) + round(intro * .17), round(intro * .47) + 2 * round(intro * .17)

@@ -625,7 +625,7 @@ def window(st, page):
             r = QHBoxLayout()
             r.addWidget(QLabel('Default theme:'))
             self.kinds = QButtonGroup(self)
-            tips = {'classic': 'The logo with three small dots', 'energy': 'Two dots get faster and faster until the screen flashes white, then the logo glows. Not recommended for photosensitive users', 'splash': 'Two dots hit each other and burst into drops that become the logo'}
+            tips = {'classic': 'The logo with three small dots', 'energy': 'One dot races along the M, the other circles below, then the screen flashes white, then the logo glows. Not recommended for photosensitive users', 'splash': 'Two dots hit each other and burst into drops that become the logo'}
             for k, (label, _, _) in bootdraw.KINDS.items():
                 b = QPushButton(label, checkable=True, toolTip=tips[k])
                 b.setProperty('value', k)
@@ -820,7 +820,7 @@ def window(st, page):
                 self.big.setCursor(Qt.BlankCursor)
                 self.big.showFullScreen()
                 self.big.show_scene(self.preview.sc)
-                QTimer(self.big, singleShot=True, timeout=self.big.close).start(12000)
+                QTimer(self.big, singleShot=True, timeout=self.big.close).start(15000)
 
         def save_boot(self):
             spec = self.spec()
