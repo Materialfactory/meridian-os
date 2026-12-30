@@ -33,12 +33,12 @@ submenu "$1" {
   set timeout=-1
   set default=1
   set theme=/boot/grub/theme/ask.txt
-  menuentry "No, I am not photosensitive" {
+  menuentry "NO, I AM NOT PHOTOSENSITIVE" --class ask-no {
     ${3:+set gfxpayload=$3}
     linux /casper/vmlinuz boot=casper noprompt $2 ---
     initrd /casper/initrd
   }
-  menuentry "Yes, I am photosensitive" {
+  menuentry "YES, I AM PHOTOSENSITIVE" --class ask-yes {
     ${3:+set gfxpayload=$3}
     linux /casper/vmlinuz boot=casper noprompt meridian.photosensitive $2 ---
     initrd /casper/initrd /casper/calm

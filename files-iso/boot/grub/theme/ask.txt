@@ -6,9 +6,9 @@ terminal-height: "100%"
 terminal-border: "0"
 title-text: ""
 + image { left = 8% top = 6% file = "logo.png" }
-+ label { left = 8% top = 19% text = "Meridian OS" color = "#ffffff" }
-+ image { left = 8% top = 27% file = "ask.png" }
-+ label { left = 8% top = 35% width = 84% text = "The start of Meridian OS has bright, fast flashes. They can cause seizures in some people." color = "#ffffff" }
-+ label { left = 8% top = 38% width = 84% text = "Yes: a calm start without flashes.   No: the normal start." color = "#ffffff" }
-+ boot_menu { left = 8% top = 44% width = 44% height = 14% item_color = "#ffffff" selected_item_color = "#ffffff" item_height = 34 item_padding = 6 item_spacing = 6 selected_item_pixmap_style = "sel_*.png" scrollbar = false }
-+ label { left = 8% top = 92% width = 84% text = "There is no timer. Arrow keys choose, Enter starts, Esc goes back." color = "#ffffff" }
+# Drawn text: with Secure Boot the start menu takes no other letters than its own small ones. The answers are icons, their small titles are see-through;
+# those titles are what is seen where there are no graphics.
++ image { left = 8% top = 21% file = "ask.png" }
++ image { left = 8% top = 29% file = "ask-text.png" }
++ boot_menu { left = 8% top = 64% width = 84% height = 19% item_color = "#ffffff00" selected_item_color = "#ffffff00" item_height = 56 item_padding = 8 item_spacing = 10 icon_width = 720 icon_height = 44 item_icon_space = 8 selected_item_pixmap_style = "sel_*.png" scrollbar = false }
++ image { left = 8% top = 89% file = "ask-keys.png" }
