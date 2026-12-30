@@ -22,7 +22,7 @@ done
 # the dark icon set shares the light set's icons, apart from the logo, which is white there
 ln -sfn ../Meridian/places "$R/usr/share/icons/MeridianDark/places"
 for f in "$R"/usr/share/icons/Meridian/apps/scalable/*.svg; do n=${f##*/}; [ -e "$R/usr/share/icons/MeridianDark/apps/scalable/$n" ] || ln -s "../../../Meridian/apps/scalable/$n" "$R/usr/share/icons/MeridianDark/apps/scalable/$n"; done
-printf 'DISTRIB_ID=Meridian\nDISTRIB_RELEASE=2.0\nDISTRIB_CODENAME=noble\nDISTRIB_DESCRIPTION="Meridian OS 2.0"\n' > "$R/etc/lsb-release"
+printf 'DISTRIB_ID=Meridian\nDISTRIB_RELEASE=2.1\nDISTRIB_CODENAME=noble\nDISTRIB_DESCRIPTION="Meridian OS 2.1"\n' > "$R/etc/lsb-release"
 chmod -x "$R"/etc/update-motd.d/* 2>/dev/null || true
 rm -f "$R/usr/share/applications/calamares.desktop"
 # the password screen needs the safe drawing settings too
@@ -30,17 +30,17 @@ grep -q meridian "$R/etc/pam.d/sddm-greeter" || echo 'session optional        pa
 # identity (diverted, so base-files updates do not undo it)
 cr dpkg-divert --quiet --local --no-rename --divert /usr/lib/os-release.ubuntu --add /usr/lib/os-release
 cat > "$R/usr/lib/os-release" <<'O'
-PRETTY_NAME="Meridian OS 2.0"
+PRETTY_NAME="Meridian OS 2.1"
 NAME="Meridian OS"
-VERSION_ID="2.0"
-VERSION="2.0"
+VERSION_ID="2.1"
+VERSION="2.1"
 VERSION_CODENAME=noble
 ID=meridian
 ID_LIKE="ubuntu debian"
 UBUNTU_CODENAME=noble
 LOGO=meridian-logo
 O
-printf 'Meridian OS 2.0 \\n \\l\n\n' > "$R/etc/issue"
+printf 'Meridian OS 2.1 \\n \\l\n\n' > "$R/etc/issue"
 echo meridian > "$R/etc/hostname"; printf '127.0.0.1 localhost\n127.0.1.1 meridian\n' > "$R/etc/hosts"
 mkdir -p "$R/etc/netplan"; printf 'network:\n  version: 2\n  renderer: NetworkManager\n' > "$R/etc/netplan/01-network-manager.yaml"; chmod 600 "$R/etc/netplan/01-network-manager.yaml"
 cr locale-gen en_US.UTF-8 >/dev/null; cr update-locale LANG=en_US.UTF-8

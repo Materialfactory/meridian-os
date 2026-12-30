@@ -23,10 +23,10 @@ jobs:
 
       - name: Check the ISO
         run: |
-          sha256sum -c meridian-os-2.0-amd64.iso.sha256
+          sha256sum -c meridian-os-2.1-amd64.iso.sha256
           # GitHub release files must be under 2 GiB
-          test "$(stat -c %s meridian-os-2.0-amd64.iso)" -lt 2147483648
-          xorriso -indev meridian-os-2.0-amd64.iso -report_el_torito plain
+          test "$(stat -c %s meridian-os-2.1-amd64.iso)" -lt 2147483648
+          xorriso -indev meridian-os-2.1-amd64.iso -report_el_torito plain
 
       - name: Publish the release
         env:
@@ -35,18 +35,12 @@ jobs:
           cat > notes.md <<'NOTES'
           Write the ISO to a USB stick with balenaEtcher, or Rufus in "DD image" mode, then start the computer from the stick. It needs a 64-bit Intel or AMD PC.
 
-          **New in 2.0**
-          - A new logo: an M with a dot. It is everywhere the wave was: boot screens, Start buttons, icons, wallpapers, the installer and the menu of the USB stick. It is white on dark backgrounds and blue on light ones.
-          - The boot screen of the Windows 7 style is new: a dark blue and a light blue dot fly around, become one and draw the M in one line. When the line touches the middle, a ball drops out there and becomes the dot.
-          - The Default boot screen keeps its three dots, in blue tones.
-          - A redesigned Default desktop: a floating dock, a second island for the clock and status, a new start menu with search and your files, and its own buttons, fields and window frames. It starts in dark mode; light mode is one click away in Meridian Mixer.
-          - The other themes look closer to what they are modelled on: buttons, menus, scroll bars and the bars of the file manager now change with the theme too.
-          - New wallpapers in sections: Blend (Dawn is the new default), Blocky (with the logo glowing in the middle) and Light. The old wave wallpaper is gone.
-          - A new blue mouse pointer, with a matching hand, text, resize and loading pointer.
-          - The installer asks for an edition: Home, Pro, Education or Enterprise. All are free and have the same programs. Pro has four desktops with a switcher, live processor and memory meters, a firewall that is on, a longer clipboard history, and the code editor and system monitor in the dock. Education has the reader, calculator and drawing program in the dock. Enterprise has the firewall on, always asks for the password and locks after 3 minutes. The installer is also easier to read, and "Log in automatically" works now.
-          - Faster start. On our emulated test computer the desktop of an installed system was there after about 94 seconds, against about 126 seconds with 1.5. Real computers are much faster than that, and gain less.
-          - The installed system starts without showing the boot menu. Hold Esc to see it. It still appears by itself when there is a second system.
-          - A plainer text editor, KWrite, is included.
+          **New in 2.1**
+          - The Default theme has a new boot screen: a dark blue and a light blue dot circle faster and faster, their trails grow, and the whole screen flashes white once. Then the M and the dot glow, and the glow fades in and out until the desktop is there. The three small dots glow below it.
+          - The Windows 7 style keeps its own boot screen, with the line that draws the M.
+          - The Default theme has three boot screens to pick from in Meridian Mixer, on the "Boot screen" page: Classic (the one from 2.0), Energy (the new one) and Splash (the dots hit each other and burst into drops that become the logo). If you do not want a bright flash, pick Classic or Splash.
+
+          Everything from 2.0 is in it too: the new logo, desktop, wallpapers, blue pointer and the four editions.
 
           Themes: Default, macOS, Windows 11, Windows 10, Ubuntu 24.04, Windows 7, Windows 98 and Windows 3.1 style, each with its own boot screen and startup sound. Change them in Meridian Mixer.
 
@@ -56,10 +50,10 @@ jobs:
 
           The artwork and sounds of the macOS and Windows styles are our own. The Ubuntu style uses the Ubuntu font and the Yaru icons, both free to share. Meridian OS is not made or approved by Apple, Microsoft or Canonical; macOS, Windows and Ubuntu are their trademarks.
 
-          An installed older version does not turn into 2.0 by itself.
+          An installed older version does not turn into 2.1 by itself.
 
           Built automatically from this repository. It has not been tested on real computers. The installer can erase a whole disk, so back up your files first.
           NOTES
-          gh release view v2.0 >/dev/null 2>&1 ||
-            gh release create v2.0 --target "$GITHUB_SHA" --title "Meridian OS 2.0" --notes-file notes.md
-          gh release upload v2.0 --clobber meridian-os-2.0-amd64.iso meridian-os-2.0-amd64.iso.sha256
+          gh release view v2.1 >/dev/null 2>&1 ||
+            gh release create v2.1 --target "$GITHUB_SHA" --title "Meridian OS 2.1" --notes-file notes.md
+          gh release upload v2.1 --clobber meridian-os-2.1-amd64.iso meridian-os-2.1-amd64.iso.sha256

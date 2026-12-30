@@ -10,8 +10,9 @@ DOTS = ('#2650d0', '#3b82f6', '#35cff5')
 APEX, BEND, FOOT, DEEP, STROKE, SPOT, BOX = (8.4, 6.8), (1.7, 24), (8.4, 41.2), (24, 27.3), 6.4, (24, 40.2, 4), (1.4, 3.2, 45.2, 41.6)
 BLUE, WHITE, BALL = '#4272d2', '#ffffff', '#89afee'
 FPS = 25
+DROPS = 20   # drops that the M is made of when the two dots burst
 STEPS = 28   # pictures of the M while it is drawn
-ANIMS = {'orbit': 'Three dots', 'lights': 'Dots that become the logo', 'blocks': 'Moving blocks', 'band': 'Colour band at the bottom', 'ring': 'Dots in a ring', 'bar': 'Bar that fills', 'arc': 'Turning ring', 'none': 'Nothing moves'}
+ANIMS = {'flash': 'Energy: white flash', 'orbit': 'Classic: three dots', 'splash': 'Splash: drops', 'lights': 'Dots that draw the logo', 'blocks': 'Moving blocks', 'band': 'Colour band at the bottom', 'ring': 'Dots in a ring', 'bar': 'Bar that fills', 'arc': 'Turning ring', 'none': 'Nothing moves'}
 LOGOS = {'wave': 'Meridian logo', 'white': 'Logo in one colour', 'blue': 'Logo in blue', 'pixel': 'Logo in pixels', 'picture': 'My own picture', 'none': 'No picture'}
 BACKS = {'plain': 'Two colours', 'clouds': 'Sky with clouds'}
 
@@ -25,7 +26,7 @@ def version():
 
 
 STYLES = {
-    'default': dict(text='', text2='', top='#0b0f16', bottom='#0b0f16', ink='#ffffff', back='plain', logo='wave', anim='orbit', speed=1.0),
+    'default': dict(text='', text2='', top='#0b0f16', bottom='#0b0f16', ink='#ffffff', back='plain', logo='wave', anim='flash', speed=1.0),
     '11': dict(text='', text2='', top='#000000', bottom='#000000', ink='#ffffff', back='plain', logo='blue', anim='arc', speed=1.0),
     '10': dict(text='', text2='', top='#000000', bottom='#000000', ink='#ffffff', back='plain', logo='blue', anim='ring', speed=1.0),
     'mac': dict(text='', text2='', top='#000000', bottom='#000000', ink='#ffffff', back='plain', logo='wave', anim='bar', speed=1.0),
@@ -34,6 +35,8 @@ STYLES = {
     '98': dict(text='Meridian', text2='', top='#3f7fd0', bottom='#cfe6fb', ink='#10204c', back='clouds', logo='wave', anim='band', speed=1.0),
     '31': dict(text='Meridian OS', text2=('Version ' + version()).strip(), top='#000000', bottom='#000000', ink='#000000', back='plain', logo='pixel', anim='blocks', speed=1.0),
 }
+# the three boot screens of the Default theme: name on the button, movement, file
+KINDS = {'classic': ('Classic', 'orbit', 'classic'), 'energy': ('Energy', 'flash', 'default'), 'splash': ('Splash', 'splash', 'splash')}
 for _k, _v in STYLES.items():
     _v['style'] = _k
 FONTS = {'default': ('Inter', 57), '11': ('Meridian UI', 50), '10': ('Meridian UI', 50), 'mac': ('Inter', 50), 'ubuntu': ('Ubuntu', 50), '7': ('Open Sans', 50), '98': ('Liberation Sans', 75), '31': ('P052', 50)}
@@ -257,6 +260,169 @@ def flights(intro, meet, drawn, place, ly, morph):
     return [path(i) for i in range(2)]
 
 
+def collide(end, ly):
+    """for both dots: frame -> x, y. They swing around each other, closer and closer, and hit each other in the middle of the logo."""
+    def path(i):
+        def at(t):
+            k = min(1.0, t / end)
+            a = i * math.pi + 4.6 * math.pi * k ** 1.25
+            far = 250 * (1 - k ** 2.2) * (.70 + .30 * math.cos(3 * math.pi * k + i * 1.3))
+            return far * math.cos(a), ly - 20 * (1 - k) + far * .56 * math.sin(a + .35 * i)
+        return at
+    return [path(i) for i in range(2)]
+
+
+def spread(n):
+    """n points along the M, evenly spaced"""
+    return [line((i + .001) / (n - 1) if i < n - 1 else 1.0)[-1] for i in range(n)]
+
+
+def splash(add, place, ly, lw, meet, intro, total, letter):
+    """the two dots burst: drops fly out, slow down and gather as the M; one goes up, falls and becomes the dot.
+    For any other picture (letter is false) they just fly away."""
+    import random
+    r = random.Random(7)
+    k = intro / 130   # how long everything takes, with the speed that was chosen
+    wide = STROKE * lw / BOX[2]
+    points = spread(DROPS)
+    shades = [disc(c, 96, False) for c in ('#2b5cf0', '#6fc3ff', '#3f8cff')]
+    for i, q in enumerate(points):
+        tx, ty = place(q)
+        a = 2 * math.pi * ((i * 7) % DROPS) / DROPS + r.uniform(-.3, .3)   # neighbours in the M do not fly side by side
+        far, small, start = r.uniform(55, 250), r.uniform(.25, .75), meet + (12 + 9 * i / DROPS) * k
+        xs, ys, sc, op = [], [], [], []
+        for t in range(total):
+            u = max(0.0, (t - meet) / k)
+            out = 1 - math.exp(-u / 5.5)
+            x, y = far * out * math.cos(a), ly + far * .8 * out * math.sin(a) - 45 * out + .16 * min(u, 40) ** 2
+            g = smooth((t - start) / (17 * k)) if letter else 0
+            xs.append(x + (tx - x) * g)
+            ys.append(y + (ty - y) * g)
+            sc.append(round(small + (1 - small) * g ** 2, 1))   # few sizes, which can be kept
+            op.append((1 if letter else max(0.0, 1 - u / 24)) if meet <= t < intro else 0)
+        add('drop%d' % (i % 3), shades[i % 3], wide, wide, xs, ys, 2, sc, op, 'motion')
+    for i in range(10):   # fine spray that just flies away
+        a, far, size = 2 * math.pi * i / 10 + r.uniform(-.2, .2), r.uniform(190, 330), r.uniform(.12, .26)
+        out = [1 - math.exp(-max(0.0, t - meet) / k / 8) for t in range(total)]
+        add('drop%d' % (i % 3), shades[i % 3], wide, wide, [far * q * math.cos(a) for q in out], [ly + far * .8 * q * math.sin(a) + .16 * max(0.0, min(24, (t - meet) / k)) ** 2 for t, q in enumerate(out)],
+            4, size, [0 if t < meet else max(0.0, 1 - (t - meet) / (24 * k)) for t in range(total)], 'motion')
+    # the wave that runs out from where they hit
+    im, p = canvas(480, 480)
+    g = QRadialGradient(QPointF(240, 240), 240)
+    for at, o in ((0, 0), (.70, 0), (.88, .85), (.94, .5), (1, 0)):
+        c = QColor('#8fd0ff')
+        c.setAlphaF(o)
+        g.setColorAt(at, c)
+    p.setPen(Qt.NoPen)
+    p.setBrush(g)
+    p.drawEllipse(QRectF(0, 0, 480, 480))
+    p.end()
+    u = [max(0.0, min(1.0, (t - meet) / (20 * k))) for t in range(total)]
+    add('wave', im, 460, 460, 0, ly, 2, [.08 + .92 * (1 - (1 - q) ** 2.4) for q in u], [0 if t < meet else .5 * (1 - q) ** 1.6 for t, q in enumerate(u)], 'motion')
+    near = [max(0.0, 1 - (meet - t) / (7 * k)) if t < meet else max(0.0, 1 - (t - meet) / (11 * k)) for t in range(total)]
+    add('merge', disc('#9fd8ff', 240, True), 330, 330, 0, ly, 5, [.30 + .70 * smooth(q) for q in near], [smooth(q) for q in near], 'motion')
+    if not letter:
+        return
+    # the drop that becomes the dot
+    bx, by = place(SPOT[:2])
+    size, up, land = 2 * SPOT[2] * lw / BOX[2], 11 * k, 27 * k
+    top = by - ly + 150
+    ys, op = [], []
+    for t in range(total):
+        q = t - meet
+        if q < up:
+            y = ly - 150 * (1 - (1 - max(0.0, q) / up) ** 2)
+        elif q < land:
+            y = by - top * (1 - ((q - up) / (land - up)) ** 2)
+        else:
+            y = by
+            for a, b, h in ((land, land + 8 * k, 28), (land + 8 * k, land + 12 * k, 8)):   # it bounces twice
+                if a <= q < b:
+                    y = by - h * 4 * (q - a) / (b - a) * (1 - (q - a) / (b - a))
+        ys.append(y)
+        op.append(1 if meet <= t < intro else 0)
+    add('ball', disc(BALL, 160, False), size, size, bx, ys, 6, 1, op, 'motion')
+
+
+def gleam(colour):
+    """the light around a small ball"""
+    im, p = canvas(160, 160)
+    g = QRadialGradient(QPointF(80, 80), 80)
+    for i in range(9):
+        c = QColor(colour)
+        c.setAlphaF(.95 * (1 - i / 8) ** 2)
+        g.setColorAt(i / 8, c)
+    p.fillRect(im.rect(), g)
+    p.end()
+    return im
+
+
+def halo(im, w, h):
+    """the light around a picture that is w x h large: the picture blurred, and how much wider it is than the picture"""
+    k, px = 3.0, 1.1
+    side = w * (k - 1) / 2
+    out, p = canvas((w + 2 * side) * px, (h + 2 * side) * px)
+    p.drawImage(QRectF(side * px, side * px, w * px, h * px), im)
+    p.end()
+    sharp, (light, p) = out, canvas(out.width(), out.height())
+    small, sizes = sharp, []
+    for step in range(6):
+        sizes.append((small.width(), small.height()))
+        small = small.scaled(max(1, small.width() // 2), max(1, small.height() // 2), Qt.IgnoreAspectRatio, Qt.SmoothTransformation)
+        if step:   # the wider, the softer
+            big = small
+            for q in reversed(sizes):
+                big = big.scaled(q[0], q[1], Qt.IgnoreAspectRatio, Qt.SmoothTransformation)
+            for o in ((), (.25,), (.35,), (.55,), (.85,), (1, 1))[step]:
+                p.setOpacity(o)
+                p.drawImage(0, 0, big)
+    p.end()
+    return light, k
+
+
+def flash(add, ly, white, intro, total):
+    """two dots circle faster and faster, their trails grow into a ring of light, and then everything is white for a moment"""
+    k, far, many = white / 96, 135, 16
+    turn, angle, now = [], [], 0.0
+    for t in range(white + 1):   # from a third of a turn a second to more than five
+        turn.append(.35 * 16 ** (t / white))
+        angle.append(now)
+        now += 2 * math.pi * turn[-1] / FPS / k
+    for i, c in enumerate(('#2b5cf0', '#6fc3ff')):   # dark blue and light blue
+        im = disc(c, 200, True)
+        for j in range(many):
+            xs, ys, sc, op = [], [], [], []
+            for t in range(total):
+                q = min(t, white)
+                p, back = q / white, j / many
+                a = angle[q] + math.pi * i - min(2 * math.pi * turn[q] * .19, math.pi) * back
+                r = far * (1 + .12 * p * p)
+                xs.append(r * math.cos(a))
+                ys.append(ly + r * math.sin(a))
+                sc.append(round((.62 + 1.35 * p ** 1.8) * (1 - (.75 - .55 * p) * back), 1))   # few sizes, which can be kept
+                op.append(smooth(t / (12 * k)) * (1 - (.95 - .75 * p) * back) * (1 if j == 0 else .30 + .45 * p) if t < white else 0)
+            add('light%d' % i, im, 130, 130, xs, ys, 4 if j else 5, sc, op, 'motion')
+    up = lambda t, a: max(0.0, min(1.0, (t - a * white) / ((1 - a) * white))) if t < white else 0
+    hold, gone = white + 9 * k, intro - 2 * k
+    after = lambda t: max(0.0, min(1.0, (t - hold) / (gone - hold)))   # a ball of light stays longer than the white
+    im, p = canvas(480, 480)   # the trails become one ring
+    g = QRadialGradient(QPointF(240, 240), 240)
+    for at, o in ((0, 0), (.40, .05), (.66, .95), (.72, .95), (1, 0)):
+        q = QColor('#dff0ff')
+        q.setAlphaF(o)
+        g.setColorAt(at, q)
+    p.setPen(Qt.NoPen)
+    p.setBrush(g)
+    p.drawEllipse(QRectF(0, 0, 480, 480))
+    p.end()
+    add('ring', im, 430, 430, 0, ly, 6, 1, [up(t, .62) ** 2 for t in range(total)], 'motion')
+    add('fire', disc('#e6f3ff', 480, True), 1500, 1500, 0, ly, 7, [round(.3 + .7 * up(t, .80) ** 1.5, 1) if t < white else round(1 - .5 * after(t), 1) for t in range(total)], [smooth(up(t, .80)) if t < white else (1 - after(t)) ** 1.5 for t in range(total)], 'motion')
+    im, p = canvas(16, 10)
+    p.fillRect(im.rect(), QColor(WHITE))
+    p.end()
+    add('flash', im, 960, 600, 0, 0, 9, 1, [up(t, .95) if t < white else 1 if t < hold else (1 - after(t)) ** 3.5 for t in range(total)], 'cover')
+
+
 def scene(spec):
     s = dict(STYLES['default'])
     s.update(STYLES.get(spec.get('style'), {}))
@@ -278,6 +444,10 @@ def scene(spec):
         frames = round(50 / speed)
     elif anim == 'lights':
         intro, frames = round(130 / speed), round(70 / speed)
+    elif anim == 'flash':
+        intro, frames = round(150 / speed), round(100 / speed)
+    elif anim == 'splash':
+        intro, frames = round(130 / speed), round(50 / speed)
     elif anim in ('blocks', 'band'):
         frames = round(65 / speed)
     elif anim == 'ring':
@@ -317,19 +487,34 @@ def scene(spec):
     ly = 0 if s['style'] == 'default' else row(128) if s['style'] == '31' else -40
     if s['style'] == '31':
         add('frame', panel(), PW * DOT, PH * DOT, 0, row(PH / 2), 1)
+    burst = anim == 'splash'
+    hit = round(intro * .50)   # where the two dots hit each other
+    white = round(intro * .64)   # when the whole screen is white
     morph = anim == 'lights' and s['logo'] == 'wave'
     if morph:   # the dots are one, at the right foot of the M; the line is in its middle, where the ball drops out; the M is complete and the ball on the ground
         meet, fall, drawn = round(intro * .47), round(intro * .47) + round(intro * .17), round(intro * .47) + 2 * round(intro * .17)
     place = lambda q: ((q[0] - BOX[0] - BOX[2] / 2) * lw / BOX[2], ly + (q[1] - BOX[1] - BOX[3] / 2) * lh / BOX[3])
     if logo is not None:
-        if anim == 'lights':
+        if burst:   # the finished logo comes up over the drops
+            k = intro / 130
+            o = [smooth((t - hit - 39 * k) / (6 * k)) for t in range(intro)] + [1.0] * frames
+            pulse = [.75 * smooth((t - hit - 24 * k) / (30 * k)) for t in range(intro)] + [.55 + .2 * math.cos(2 * math.pi * i / frames) for i in range(frames)]
+            add('glow', disc('#5aa8ff', 360, True), 520, 520, 0, ly, 1, 1, pulse, 'motion')
+        elif anim == 'flash':   # the logo itself glows, and the glow fades in and out
+            glow = [0.0 if t < white else 1.0 for t in range(intro)] + [.5 + .5 * math.cos(2 * math.pi * i / frames) for i in range(frames)]
+            shine = mark(640, '#3a9bff', '#3a7dff') if s['logo'] == 'wave' else logo
+            im, k = halo(shine, lw, lh)
+            add('halo', im, lw * k, lh + lw * (k - 1), 0, ly, 1, 1, [.08 * (t >= white) + .92 * q for t, q in enumerate(glow)], 'motion')
+            o = [0.0 if t < white else .76 + .24 * q for t, q in enumerate(glow)]
+        elif anim == 'lights':
             o = [0.0] * intro + [1.0] * frames if morph else [smooth((i - intro * .72) / (intro * .28)) for i in range(intro)] + [1.0] * frames
             pulse = [0.0 if i < intro * .62 else .75 * smooth((i - intro * .62) / (intro * .38)) for i in range(intro)] + [.55 + .2 * math.cos(2 * math.pi * i / frames) for i in range(frames)]
             add('glow', disc('#5aa8ff', 360, True), 520, 520, 0, ly, 1, 1, pulse, 'motion')
         else:
             o = 1
-        add('logo', logo, lw, lh, 0, ly, 2, 1, o)
+        add('logo', logo, lw, lh, 0, ly, 3 if burst else 2, 1, o)
     # ---- words
+    later = [0 if t < white else 1 for t in range(total)] if anim == 'flash' else 1   # they are there after the flash
     y = 163 if s['style'] == 'default' else row(272) if s['style'] == '31' else ly + (225 if s['style'] == '98' else 190)
     text = s['text'].strip()[:40]
     if not text and s['style'] == 'default':
@@ -339,26 +524,37 @@ def scene(spec):
             p.setCompositionMode(QPainter.CompositionMode_SourceIn)
             p.fillRect(name.rect(), QColor(s['ink']))
             p.end()
-        add('name', name, 280, 55, 0, y, 2)
+        add('name', name, 280, 55, 0, y, 2, 1, later)
     elif text and s['style'] == '31':
         im, w, h = lettering(text, family, 62, s['ink'], True)
         add('starting' if text.startswith('Starting') else 'name', im, w, h, 0, y, 2)
     elif text:
         im, w, h = words(text, family, 50 if s['style'] not in ('98', '31') else 75, {'7': 34, 'default': 44, '11': 34, '10': 34, 'mac': 34, 'ubuntu': 40}.get(s['style'], 66), s['ink'])
-        add('starting' if text.startswith('Starting') else 'name', im, w, h, 0, y, 2)
+        add('starting' if text.startswith('Starting') else 'name', im, w, h, 0, y, 2, 1, later)
     if s['text2'].strip() and s['style'] == '31':
         im, w, h = lettering(s['text2'].strip()[:60], family, 30, s['ink'], False)
         add('line', im, w, h, 0, row(356), 2)
     elif s['text2'].strip():
         im, w, h = words(s['text2'].strip()[:60], family, 50, 26 if s['style'] not in ('98', '31') else 32, s['ink'])
-        add('line', im, w, h, 0, y + (48 if s['style'] not in ('98', '31') else 60), 2)
+        add('line', im, w, h, 0, y + (48 if s['style'] not in ('98', '31') else 60), 2, 1, later)
     # ---- movement
     ay = 280 if s['style'] == 'default' else row(420) if s['style'] == '31' else y + (120 if s['text2'].strip() else 90)
-    if anim == 'orbit':   # each dot glides through the centre on its own line, largest at the ends
+    if anim == 'flash':
+        flash(add, ly, white, intro, total)
+    if burst:   # the two dots fly around, hit each other and burst; the drops become the logo
+        for i, (c, way) in enumerate(zip(('#2b5cf0', '#6fc3ff'), collide(hit, ly))):   # dark blue and light blue
+            xs, ys = zip(*(way(min(t, hit)) for t in range(total)))
+            add('light%d' % i, disc(c, 200, True), 130, 130, list(xs), list(ys), 5, 1, [smooth(t / 10) if t < hit else max(0.0, 1 - (t - hit) / 3) for t in range(total)], 'motion')
+        splash(add, place, ly, lw or 220, hit, intro, total, s['logo'] == 'wave')
+    if anim in ('orbit', 'flash') or burst:   # each dot glides through the centre on its own line, largest at the ends
         for i, c in enumerate(DOTS[::-1]):
             a = math.pi / 2 - i * math.pi * 2 / 3
-            co = [math.cos(2 * math.pi * (t / frames - i / 6)) for t in range(frames)]
-            add('dot%d' % i, disc(c, 48, False), 19, 19, [28 * q * math.cos(a) for q in co], [ay + 28 * q * math.sin(a) for q in co], 3, [(3 + 16 * abs(q)) / 19 for q in co], 1, 'motion')
+            co = [math.cos(2 * math.pi * ((2 if anim == 'flash' else 1) * (t - intro) / frames - i / 6)) for t in range(total)]
+            here = [smooth((t - intro * .86) / (intro * .14)) for t in range(intro)] + [1.0] * frames if burst else later   # after the splash
+            if anim == 'flash':   # they glow too, and that fades in and out a little
+                soft = [0 if t < white else .62 + .38 * math.cos(2 * math.pi * max(0, t - intro) / frames) for t in range(total)]
+                add('shine%d' % i, gleam(c), 76, 76, [28 * q * math.cos(a) for q in co], [ay + 28 * q * math.sin(a) for q in co], 2, [(3 + 16 * abs(q)) / 19 for q in co], soft, 'motion')
+            add('dot%d' % i, disc(c, 48, False), 19, 19, [28 * q * math.cos(a) for q in co], [ay + 28 * q * math.sin(a) for q in co], 3, [(3 + 16 * abs(q)) / 19 for q in co], here, 'motion')
     elif anim == 'lights':
         paths = flights(intro, meet if morph else land, drawn if morph else intro, place, ly, morph)
         for i, c in enumerate(('#2b5cf0', '#6fc3ff')):   # dark blue and light blue

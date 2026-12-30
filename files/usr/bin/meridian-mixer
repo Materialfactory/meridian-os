@@ -44,9 +44,19 @@ WALLPAPERS = {
     'Light': {'Fan': 'Fan', 'City': 'Skyline', 'Arches': 'Arches', 'Eclipse': 'Eclipse', 'Comb': 'Honeycomb', 'Shutters': 'Shutters', 'Ridge': 'Ridge'},
     'From the themes': {'mac': 'Hills', '11': 'Bloom', '10': 'Light beams', 'ubuntu': 'Aubergine', '7': 'Blue light', '98': 'Teal', '31': 'Small waves'}}
 WALLS = {n: label for part in WALLPAPERS.values() for n, label in part.items()}
+KINDS = ('classic', 'energy', 'splash')   # the boot screens of the Default theme
 BOOT = ['pkexec', '/usr/libexec/meridian-boot-screen']
 HOME = os.path.expanduser('~')
 PICTURE = os.path.join(os.environ.get('XDG_DATA_HOME') or HOME + '/.local/share', 'meridian', 'boot-picture.png')
+
+
+def kind_file(kind):
+    """the ready-made boot screen for one of the three of the Default theme"""
+    return {'classic': 'classic', 'splash': 'splash'}.get(kind, 'default')
+
+
+def kind_spec(kind):
+    return json.dumps(dict({'style': 'default'}, **{'classic': {'anim': 'orbit'}, 'splash': {'anim': 'splash'}}.get(kind, {})))
 
 
 # ------------------------------------------------------------------ doing the work (in a process of its own, see Mixer.work)
@@ -224,8 +234,9 @@ class Work:
             self.manager(True)
         if self.st.value('match', True, bool):
             self.say('Changing the boot screen')
-            if self.run(*BOOT, 'style', t, limit=300):
-                self.st.setValue('boot', json.dumps({'style': t}))
+            kind = self.st.value('kind', 'energy')
+            if self.run(*BOOT, 'style', kind_file(kind) if plain else t, limit=300):
+                self.st.setValue('boot', kind_spec(kind) if plain else json.dumps({'style': t}))
 
 
 def work(a, st):
@@ -259,8 +270,11 @@ def work(a, st):
         w.wall(a.wall)
     if a.boot:
         w.say('Changing the boot screen')
-        if w.run(*BOOT, 'style', a.boot, limit=300):
-            st.setValue('boot', json.dumps({'style': a.boot}))
+        kind = a.boot if a.boot in KINDS else 'energy' if a.boot == 'default' else ''
+        if w.run(*BOOT, 'style', kind_file(kind) if kind else a.boot, limit=300):
+            st.setValue('boot', kind_spec(kind) if kind else json.dumps({'style': a.boot}))
+            if kind:   # the Default theme brings this one from now on
+                st.setValue('kind', kind)
     st.sync()
     return 0 if w.ok else 1
 
@@ -608,6 +622,18 @@ def window(st, page):
             w = QWidget()
             v = QVBoxLayout(w)
             v.setContentsMargins(16, 14, 16, 14)
+            r = QHBoxLayout()
+            r.addWidget(QLabel('Default theme:'))
+            self.kinds = QButtonGroup(self)
+            tips = {'classic': 'The logo with three small dots', 'energy': 'Two dots get faster and faster until the screen flashes white, then the logo glows', 'splash': 'Two dots hit each other and burst into drops that become the logo'}
+            for k, (label, _, _) in bootdraw.KINDS.items():
+                b = QPushButton(label, checkable=True, toolTip=tips[k])
+                b.setProperty('value', k)
+                b.setMinimumHeight(34)
+                b.clicked.connect(lambda _, k=k: self.pick_kind(k))
+                self.kinds.addButton(b)
+                r.addWidget(b, 1)
+            v.addLayout(r)
             h = QHBoxLayout()
             left = QVBoxLayout()
             self.preview = Preview()
@@ -684,6 +710,18 @@ def window(st, page):
             self.show_sound()
 
         # ---- the boot screen editor
+        def pick_kind(self, k):
+            self.fill(json.loads(kind_spec(k)))   # show it at once
+            self.work(['--boot', k], 'Changing the boot screen to ' + bootdraw.KINDS[k][0], after=self.load_boot)
+
+        def show_kind(self):
+            """the button of the boot screen that is shown, none if it is one of your own"""
+            now, plain = self.spec(), dict(bootdraw.STYLES['default'])
+            self.kinds.setExclusive(False)
+            for b in self.kinds.buttons():
+                b.setChecked(all(now[x] == y for x, y in dict(plain, anim=bootdraw.KINDS[b.property('value')][1]).items()))
+            self.kinds.setExclusive(True)
+
         def load_boot(self):
             try:
                 spec = json.loads(st.value('boot', '') or '{}')
@@ -749,6 +787,7 @@ def window(st, page):
 
         def changed(self, *_):
             self.save.setEnabled(False)   # until it is drawn
+            self.show_kind()
             self.wait.start()
 
         def draw(self):
@@ -805,7 +844,7 @@ def main():
     p.add_argument('--theme', choices=THEMES)
     p.add_argument('--mode', choices=('light', 'dark'))
     p.add_argument('--wall', choices=WALLS)
-    p.add_argument('--boot', choices=THEMES, help='only the boot screen')
+    p.add_argument('--boot', choices=tuple(THEMES) + KINDS, help='only the boot screen; the last three are those of the Default theme')
     p.add_argument('--extras', choices=('on', 'off'), help='desktop icons, clock and search field of the Windows themes')
     p.add_argument('--page', type=int, choices=(0, 1, 2), default=0, help='page to open')
     a = p.parse_args()

@@ -57,7 +57,7 @@ def check(sc):
     for n, d in sc['images'].items():
         need(re.fullmatch('[a-z]{1,8}[0-9]{0,2}', n) and isinstance(d, str), 'bad picture name')
         out['images'][n] = picture(d)
-    need(isinstance(sc.get('els'), list) and len(sc['els']) <= 40, 'too many parts')
+    need(isinstance(sc.get('els'), list) and len(sc['els']) <= 48, 'too many parts')
     for e in sc['els']:
         need(isinstance(e, dict) and e.get('img') in out['images'] and e.get('kind') in KINDS, 'bad part')
         q = dict(img=e['img'], kind=e['kind'], z=int(number(e.get('z'), 0, 9)), w=number(e.get('w'), 1, 2600), h=number(e.get('h'), 1, 2600))
@@ -103,6 +103,12 @@ Plymouth.SetMessageFunction(message);
 '''
 
 
+def span(o):
+    """the first frame in which something can be seen, and the one after the last"""
+    seen = [t for t, v in enumerate(o) if v > .0005]
+    return (seen[0], seen[-1] + 1) if seen else (0, 1)
+
+
 def script(sc):
     rgb = lambda c: ', '.join('%.4f' % (int(c[i:i + 2], 16) / 255) for i in (1, 3, 5))
     g = lambda v: '%g' % v
@@ -116,6 +122,14 @@ def script(sc):
             out += '%s = W / %g; if (H / %g > %s) %s = H / %g;\n' % (k('f'), e['w'], e['h'], k('f'), k('f'), e['h'])
             out += '%s = Sprite(%s.Scale(size(%g * %s), size(%g * %s)));\n%s.SetPosition(X + W / 2 - %g * %s, Y + H / 2 - %g * %s, %d);\n' % (
                 k('e'), k('p'), e['w'], k('f'), e['h'], k('f'), k('e'), e['w'] / 2, k('f'), e['h'] / 2, k('f'), e['z'])
+            if isinstance(e['o'], list):   # there only for a while
+                out += '%s.SetOpacity(0);\n' % k('e')
+                a, b = span(e['o'])
+                for t in range(a, b):
+                    out += '%s[%d]=%s;' % (k('o'), t, g(round(e['o'][t], 3)))
+                step += '  v = 0; if (n >= %d) { if (n < %d) v = %s[n] * moving; } %s.SetOpacity(v);\n' % (a, b, k('o'), k('e'))
+            elif e['o'] != 1:
+                out += '%s.SetOpacity(%s);\n' % (k('e'), g(e['o']))
             continue
         if e['kind'] == 'band':
             out += '%s = %s.Scale(size(W) + 1, size(%g * u));\n%s = Sprite(%s); %s = Sprite(%s); %s.SetOpacity(0); %s.SetOpacity(0);\n' % (k('q'), k('p'), e['h'], k('e'), k('q'), k('d'), k('q'), k('e'), k('d'))
@@ -146,18 +160,26 @@ def script(sc):
                 step += '  v = 0; if (n >= %d) { if (n < %d) v = %s; } %s.SetOpacity(v);\n' % (a, b, shown, k('e'))
                 continue
         at = lambda n, t: e[n][t] if isinstance(e[n], list) else e[n]
-        for t in range(sc['frames']):
+        a, b = span(e['o']) if 'o' in lists else (0, sc['frames'])
+        for t in range(a, b):
             v = level(at('s', t))
             out += '%s[%d]=%s;%s[%d]=%s;' % (k('x'), t, g(round(at('x', t) - e['w'] * v / 32, 3)), k('y'), t, g(round(at('y', t) - e['h'] * v / 32, 3)))
             if 's' in lists:
                 out += '%s[%d]=%d;' % (k('s'), t, v)
             if 'o' in lists:
                 out += '%s[%d]=%s;' % (k('o'), t, g(round(at('o', t), 3)))
-        step += '  '
+        part = (a, b) != (0, sc['frames'])   # only while it can be seen
+        step += '  if (n < %d) %s.SetOpacity(0); else if (n >= %d) %s.SetOpacity(0); else { ' % (a, k('e'), b, k('e')) if part else '  '
         if 's' in lists:
             step += '%s.SetImage(%s[%s[n]]); ' % (k('e'), k('q'), k('s'))
         step += '%s.SetPosition(cx + %s[n] * u, mid + %s[n] * u, %d); %s.SetOpacity(%s * %s);\n' % (k('e'), k('x'), k('y'), e['z'], k('e'), k('o') + '[n]' if 'o' in lists else g(e['o']), shown)
-    out += '\n// 50 calls a second, a new picture every second one\nt = 0; n = 0;\nfun refresh() {\n  t++; if (t %% 2) return;\n  n = Math.Int(t / 2); if (n >= %d) { n = %d; t = %d; }\n%s}\nPlymouth.SetRefreshFunction(refresh);\n' % (
+        if part:
+            step = step[:-1] + ' }\n'
+    if any(e['img'] == 'flash' for e in sc['els']):   # no flash while shutting down
+        out += '\nfirst = 0; if (Plymouth.GetMode() == "shutdown") first = %d; if (Plymouth.GetMode() == "reboot") first = %d;' % (sc['intro'] * 2, sc['intro'] * 2)
+    else:
+        out += '\nfirst = 0;'
+    out += '\n// 50 calls a second, a new picture every second one\nt = first; n = 0;\nfun refresh() {\n  t++; if (t %% 2) return;\n  n = Math.Int(t / 2); if (n >= %d) { n = %d; t = %d; }\n%s}\nPlymouth.SetRefreshFunction(refresh);\n' % (
         sc['frames'], sc['intro'], sc['intro'] * 2, step)
     # the question goes below the words
     ask = max([210] + [e['y'] + e['h'] / 2 for e in sc['els'] if e['img'] in ('name', 'starting', 'line') and not isinstance(e['y'], list)]) + 30

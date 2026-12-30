@@ -1,13 +1,13 @@
 #!/bin/bash
 # Stage 3: compress the system and write a hybrid ISO (BIOS + UEFI, Secure Boot capable)
 set -euo pipefail
-cd "$(dirname "$0")"; WORK=${WORK:-/var/tmp/meridian}; R=$WORK/root; T=$WORK/iso; OUT=${OUT:-$PWD/meridian-os-2.0-amd64.iso}
+cd "$(dirname "$0")"; WORK=${WORK:-/var/tmp/meridian}; R=$WORK/root; T=$WORK/iso; OUT=${OUT:-$PWD/meridian-os-2.1-amd64.iso}
 rm -rf "$T"; mkdir -p "$T"/{casper,.disk,boot/grub/fonts,boot/grub/i386-pc,EFI/boot}
 cp "$(ls "$R"/boot/vmlinuz-* | sort -V | tail -1)" "$T/casper/vmlinuz"; cp "$(ls "$R"/boot/initrd.img-* | sort -V | tail -1)" "$T/casper/initrd"
 chroot "$R" dpkg-query -W --showformat='${Package} ${Version}\n' > "$T/casper/filesystem.manifest"
 du -sx --block-size=1 "$R" | cut -f1 > "$T/casper/filesystem.size"
 mksquashfs "$R" "$T/casper/filesystem.squashfs" -noappend -quiet -no-progress -comp zstd -Xcompression-level "${ZSTD:-19}" -b "${BLOCK:-256K}" -wildcards -e 'boot/vmlinuz*' 'boot/initrd*' 'proc/*' 'sys/*' 'dev/*' 'run/*'
-echo "Meridian OS 2.0 - Release amd64" > "$T/.disk/info"
+echo "Meridian OS 2.1 - Release amd64" > "$T/.disk/info"
 cp -r files-iso/. "$T/"
 convert files/usr/share/plymouth/themes/meridian/logo.png -trim +repage -resize 104x "$T/boot/grub/theme/logo.png"
 cp /usr/share/grub/unicode.pf2 "$T/boot/grub/fonts/"

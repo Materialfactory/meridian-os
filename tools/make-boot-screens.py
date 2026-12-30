@@ -7,7 +7,9 @@ from PyQt5.QtGui import QGuiApplication
 app = QGuiApplication(sys.argv)
 import bootdraw, bootfiles
 os.makedirs(sys.argv[1], exist_ok=True)
-for name, spec in bootdraw.STYLES.items():
+todo = dict(bootdraw.STYLES)
+todo.update({f: dict(bootdraw.STYLES['default'], anim=a) for _, a, f in bootdraw.KINDS.values()})
+for name, spec in todo.items():
     sc = bootdraw.scene(spec)
     bootfiles.check(sc)
     with open('%s/%s.json' % (sys.argv[1], name), 'w') as f:
