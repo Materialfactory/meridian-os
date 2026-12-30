@@ -322,7 +322,7 @@ def window(st, page):
             if e['img'] not in self.pix:
                 im, big = self.raw[e['img']], max(e['s']) if isinstance(e['s'], list) else e['s']
                 w, h = round(e['w'] * big * u), round(e['h'] * big * u)
-                if e['kind'] not in ('cover', 'band') and 0 < w < im.width() and h > 0:
+                if e['kind'] not in ('cover', 'band', 'film') and 0 < w < im.width() and h > 0:
                     im = im.scaled(w, h, Qt.IgnoreAspectRatio, Qt.SmoothTransformation)
                 self.pix[e['img']] = QPixmap.fromImage(im)
             return self.pix[e['img']]
@@ -342,7 +342,13 @@ def window(st, page):
                 return
             pm = self.fitted(e, u)
             p.setOpacity(at('o'))
-            if e['kind'] == 'cover':
+            if e['kind'] == 'film':
+                cols, rows, first, last = e['cells'][:4]
+                i = int((n - first) * cols * rows / (last - first))
+                w, h, cw, ch = e['w'] * u, e['h'] * u, pm.width() / cols, pm.height() / rows
+                p.setRenderHint(QPainter.SmoothPixmapTransform)
+                p.drawPixmap(QRectF(a.center().x() + e['x'] * u - w / 2, a.y() + a.height() * .42 + e['y'] * u - h / 2, w, h), pm, QRectF(i % cols * cw, i // cols * ch, cw, ch))
+            elif e['kind'] == 'cover':
                 k = max(a.width() / e['w'], a.height() / e['h'])
                 w, h = e['w'] * k, e['h'] * k
                 p.drawPixmap(QRectF(a.center().x() - w / 2, a.center().y() - h / 2, w, h), pm, QRectF(pm.rect()))

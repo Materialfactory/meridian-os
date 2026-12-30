@@ -1,0 +1,6 @@
+#!/bin/sh
+# Run before the desktop starts. It must not start while the boot screen still holds the display: both would wait for each other for ever.
+i=0
+while pidof plymouthd >/dev/null && [ $i -lt 30 ]; do sleep .1; i=$((i + 1)); done
+if pidof plymouthd >/dev/null; then echo "the boot screen did not end by itself"; pkill -KILL -x plymouthd; sleep .2; fi
+exit 0

@@ -46,7 +46,7 @@ def png(im):
     data = QByteArray()
     buf = QBuffer(data)
     buf.open(QIODevice.WriteOnly)
-    im.save(buf, 'PNG')
+    im.save(buf, 'PNG', 0)   # as small as it gets
     return base64.b64encode(bytes(data)).decode()
 
 
@@ -359,7 +359,7 @@ def gleam(colour):
 
 def halo(im, w, h):
     """the light around a picture that is w x h large: the picture blurred, and how much wider it is than the picture"""
-    k, px = 3.0, 1.1
+    k, px = 2.5, 1.2
     side = w * (k - 1) / 2
     out, p = canvas((w + 2 * side) * px, (h + 2 * side) * px)
     p.drawImage(QRectF(side * px, side * px, w * px, h * px), im)
@@ -409,25 +409,37 @@ def flash(add, ly, white, intro, total):
         i = min(299, int(q))
         return tuple(m + (n - m) * (q - i) for m, n in zip(track[i], track[i + 1]))
 
-    for low, c, many in ((0, '#6fc3ff', 34), (1, '#2b5cf0', 18)):   # light blue on the M, dark blue below
-        im = disc(c, 200, True)
-        for j in range(many):
-            xs, ys, sc, op = [], [], [], []
-            back = j / many
-            for t in range(total):
-                circling, q = t >= stay, part((t - stay) / ring_)
-                p = .35 + .65 * q if circling else .55 * part(t / here)
-                if circling:   # never longer than half a turn
-                    lag = min(2.2 + 3.2 * p, 12.5 / (6.5 * 25 / 60 * math.log(9) * 9 ** q / 8)) * k
-                else:
-                    lag = ((3 + 5 * t / here) if low else (5 + 6 * t / here)) * k
-                x, y = where(max(0, min(t, white) - lag * back), low)
-                xs.append(x)
-                ys.append(y)
-                sc.append(round((.62 + 1.35 * p ** 1.8) * (1 - (.75 - .55 * p if circling else .45) * back) * (.72 + .28 * smooth((t - stay) / (14 * k))), 1))   # few sizes, which can be kept
-                full = 1 if j == 0 else (.30 + .45 * p) * (1 if low else .6) if circling else .5
-                op.append(smooth(t / (10 * k)) * (1 - (.95 - .75 * p) * back) * full if t < white else 0)
-            add('light%d' % (1 - low), im, 130, 130, xs, ys, 4 if j else 5, sc, op, 'motion')
+    # So many lights on top of each other are too much work while the computer starts: they are drawn here, one picture for every moment.
+    lights = [disc(c, 200, True) for c in ('#6fc3ff', '#2b5cf0')]   # light blue on the M, dark blue below
+
+    def moment(p, t):
+        circling, q = t >= stay, part((t - stay) / ring_)
+        v = .35 + .65 * q if circling else .55 * part(t / here)
+        for low, many in ((0, 34), (1, 18)):
+            if circling:   # never longer than half a turn
+                lag = min(2.2 + 3.2 * v, 12.5 / (6.5 * 25 / 60 * math.log(9) * 9 ** q / 8)) * k
+            else:
+                lag = ((3 + 5 * t / here) if low else (5 + 6 * t / here)) * k
+            for j in reversed(range(many)):
+                back = j / many
+                x, y = where(max(0, t - lag * back), low)
+                size = 130 * (.62 + 1.35 * v ** 1.8) * (1 - (.75 - .55 * v if circling else .45) * back) * (.72 + .28 * smooth((t - stay) / (14 * k)))
+                full = 1 if j == 0 else (.30 + .45 * v) * (1 if low else .6) if circling else .5
+                p.setOpacity(smooth(t / (10 * k)) * (1 - (.95 - .75 * v) * back) * full)
+                p.drawImage(QRectF(x - size / 2, y - ly - size / 2, size, size), lights[low])
+
+    cell = 192
+    for n, (a, b, count, cols, wide) in enumerate(((0, round(stay), 112, 14, 330), (round(stay), white, 60, 12, 580))):
+        sheet, p = canvas(cols * cell, count // cols * cell)
+        for i in range(count):
+            p.save()
+            p.translate(i % cols * cell + cell / 2, i // cols * cell + cell / 2)
+            p.setClipRect(QRectF(-cell / 2, -cell / 2, cell, cell))
+            p.scale(cell / wide, cell / wide)
+            moment(p, a + i * (b - a) / count)
+            p.restore()
+        p.end()
+        add('film%d' % n, sheet, wide, wide, 0, ly, 4, 1, [1 if a <= t < b else 0 for t in range(total)], 'film', cells=[cols, count // cols, a, b])
     up = lambda t, a: max(0.0, min(1.0, (t - a * white) / ((1 - a) * white))) if t < white else 0
     hold, gone = white + 9 * k, intro - 2 * k
     after = lambda t: max(0.0, min(1.0, (t - hold) / (gone - hold)))   # a ball of light stays longer than the white
@@ -442,11 +454,11 @@ def flash(add, ly, white, intro, total):
     p.drawEllipse(QRectF(0, 0, 480, 480))
     p.end()
     add('ring', im, 430, 430, 0, ly, 6, 1, [up(t, .80) ** 2 for t in range(total)], 'motion')
-    add('fire', disc('#e6f3ff', 480, True), 1500, 1500, 0, ly, 7, [round(.3 + .7 * up(t, .89) ** 1.5, 1) if t < white else round(1 - .5 * after(t), 1) for t in range(total)], [smooth(up(t, .89)) if t < white else (1 - after(t)) ** 1.5 for t in range(total)], 'motion')
+    add('fire', disc('#e6f3ff', 480, True), 860, 860, 0, ly, 7, [round(.3 + .7 * up(t, .89) ** 1.5, 1) if t < white else round(1 - .5 * after(t), 1) for t in range(total)], [smooth(up(t, .89)) if t < white else (1 - after(t)) ** 1.5 for t in range(total)], 'motion')
     im, p = canvas(16, 10)
     p.fillRect(im.rect(), QColor(WHITE))
     p.end()
-    add('flash', im, 960, 600, 0, 0, 9, 1, [up(t, .972) if t < white else 1 if t < hold else (1 - after(t)) ** 3.5 for t in range(total)], 'cover')
+    add('flash', im, 960, 600, 0, 0, 0, 1, [up(t, .972) if t < white else 1 if t < hold else (1 - after(t)) ** 3.5 for t in range(total)], 'cover')
 
 
 def scene(spec):
@@ -457,11 +469,11 @@ def scene(spec):
     family, size = FONTS[s['style']]
     speed = min(2.0, max(.5, float(s['speed'])))
 
-    def add(name, im, w, h, x=0, y=0, z=1, sc=1, o=1, kind='item'):
+    def add(name, im, w, h, x=0, y=0, z=1, sc=1, o=1, kind='item', **more):
         if name not in img:
             img[name] = png(im)
         rnd = lambda v: [round(q, 4) for q in v] if isinstance(v, list) else round(v, 4)
-        els.append(dict(img=name, w=round(w, 2), h=round(h, 2), x=rnd(x), y=rnd(y), z=z, s=rnd(sc), o=rnd(o), kind=kind))
+        els.append(dict(img=name, w=round(w, 2), h=round(h, 2), x=rnd(x), y=rnd(y), z=z, s=rnd(sc), o=rnd(o), kind=kind, **more))
 
     if s['back'] == 'clouds':
         add('back', clouds(s['top'], s['bottom']), 960, 600, z=0, kind='cover')
@@ -516,6 +528,7 @@ def scene(spec):
     burst = anim == 'splash'
     hit = round(intro * .50)   # where the two dots hit each other
     white = round(intro * 172 / 224)   # when the whole screen is white
+    born = lambda t: smooth((t - white * (1 + 7 / 172)) / (white * 12 / 172))   # what comes out of the white
     morph = anim == 'lights' and s['logo'] == 'wave'
     if morph:   # the dots are one, at the right foot of the M; the line is in its middle, where the ball drops out; the M is complete and the ball on the ground
         meet, fall, drawn = round(intro * .47), round(intro * .47) + round(intro * .17), round(intro * .47) + 2 * round(intro * .17)
@@ -530,8 +543,8 @@ def scene(spec):
             glow = [0.0 if t < white else 1.0 for t in range(intro)] + [.5 + .5 * math.cos(2 * math.pi * i / frames) for i in range(frames)]
             shine = mark(640, '#3a9bff', '#3a7dff') if s['logo'] == 'wave' else logo
             im, k = halo(shine, lw, lh)
-            add('halo', im, lw * k, lh + lw * (k - 1), 0, ly, 1, 1, [.08 * (t >= white) + .92 * q for t, q in enumerate(glow)], 'motion')
-            o = [0.0 if t < white else .76 + .24 * q for t, q in enumerate(glow)]
+            add('halo', im, lw * k, lh + lw * (k - 1), 0, ly, 1, 1, [(.08 + .92 * q) * born(t) for t, q in enumerate(glow)], 'motion')
+            o = [(.76 + .24 * q) * born(t) for t, q in enumerate(glow)]
         elif anim == 'lights':
             o = [0.0] * intro + [1.0] * frames if morph else [smooth((i - intro * .72) / (intro * .28)) for i in range(intro)] + [1.0] * frames
             pulse = [0.0 if i < intro * .62 else .75 * smooth((i - intro * .62) / (intro * .38)) for i in range(intro)] + [.55 + .2 * math.cos(2 * math.pi * i / frames) for i in range(frames)]
@@ -540,7 +553,7 @@ def scene(spec):
             o = 1
         add('logo', logo, lw, lh, 0, ly, 3 if burst else 2, 1, o)
     # ---- words
-    later = [0 if t < white else 1 for t in range(total)] if anim == 'flash' else 1   # they are there after the flash
+    later = [born(t) for t in range(total)] if anim == 'flash' else 1   # they are there after the flash
     y = 163 if s['style'] == 'default' else row(272) if s['style'] == '31' else ly + (225 if s['style'] == '98' else 190)
     text = s['text'].strip()[:40]
     if not text and s['style'] == 'default':
@@ -578,7 +591,7 @@ def scene(spec):
             co = [math.cos(2 * math.pi * ((2 if anim == 'flash' else 1) * (t - intro) / frames - i / 6)) for t in range(total)]
             here = [smooth((t - intro * .86) / (intro * .14)) for t in range(intro)] + [1.0] * frames if burst else later   # after the splash
             if anim == 'flash':   # they glow too, and that fades in and out a little
-                soft = [0 if t < white else .62 + .38 * math.cos(2 * math.pi * max(0, t - intro) / frames) for t in range(total)]
+                soft = [(.62 + .38 * math.cos(2 * math.pi * max(0, t - intro) / frames)) * born(t) for t in range(total)]
                 add('shine%d' % i, gleam(c), 76, 76, [28 * q * math.cos(a) for q in co], [ay + 28 * q * math.sin(a) for q in co], 2, [(3 + 16 * abs(q)) / 19 for q in co], soft, 'motion')
             add('dot%d' % i, disc(c, 48, False), 19, 19, [28 * q * math.cos(a) for q in co], [ay + 28 * q * math.sin(a) for q in co], 3, [(3 + 16 * abs(q)) / 19 for q in co], here, 'motion')
     elif anim == 'lights':

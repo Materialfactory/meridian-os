@@ -6,7 +6,7 @@ HOME = '/var/lib/meridian'
 PLACE = HOME + '/boot'                      # Plymouth: ThemeDir=/var/lib/meridian, Theme=boot
 MARK = 'MERIDIAN-BOOT-SCREEN'
 LARGEST = 8000000
-KINDS = ('item', 'part', 'motion', 'cover', 'band')
+KINDS = ('item', 'part', 'motion', 'cover', 'band', 'film')
 
 
 class Bad(Exception):
@@ -36,7 +36,7 @@ def picture(data):
         if not seen:
             need(kind == b'IHDR' and n == 13, 'broken picture')
             w, h = struct.unpack('>II', raw[pos + 8:pos + 16])
-            need(1 <= w <= 2560 and 1 <= h <= 1600, 'picture too large')
+            need(1 <= w <= 3200 and 1 <= h <= 2560, 'picture too large')
         if kind in (b'IHDR', b'PLTE', b'tRNS', b'IDAT', b'IEND'):
             out += raw[pos:end]
         seen.append(kind)
@@ -68,6 +68,12 @@ def check(sc):
                 q[k] = [number(i, lo, hi) for i in v]
             else:
                 q[k] = number(v, lo, hi)
+        if q['kind'] == 'film':   # one picture with many moments side by side: columns, rows, the first frame and the one after the last
+            c = e.get('cells')
+            need(isinstance(c, list) and len(c) == 4 and all(type(v) is int for v in c), 'bad film')
+            need(1 <= c[0] <= 40 and 1 <= c[1] <= 40 and 0 <= c[2] < c[3] <= frames, 'bad film')
+            w, h = struct.unpack('>II', out['images'][q['img']][16:24])
+            q['cells'] = c + [w // c[0], h // c[1]]
         out['els'].append(q)
     return out
 
@@ -118,6 +124,21 @@ def script(sc):
         out += '\n%s = Image("%s.png");\n' % (k('p'), e['img'])
         if e['img'] == 'starting':   # not true while shutting down
             out += 'if (Plymouth.GetMode() == "shutdown") %s = Image.Text(" ", 0, 0, 0);\nif (Plymouth.GetMode() == "reboot") %s = Image.Text(" ", 0, 0, 0);\n' % (k('p'), k('p'))
+        if e['kind'] == 'film':
+            cols, rows, a, b, w, h = e['cells']
+            out += '%s = Sprite(); %s.SetPosition(cx + %g * u, mid + %g * u, %d); %s.SetOpacity(0); %s = -1;\n' % (k('e'), k('e'), e['x'] - e['w'] / 2, e['y'] - e['h'] / 2, e['z'], k('e'), k('c'))
+            step += '  if (n < %d) %s.SetOpacity(0); else if (n >= %d) %s.SetOpacity(0); else { v = Math.Int((n - %d) * %g); if (v != %s) { %s = v; w = Math.Int(v / %d); %s.SetImage(%s.Crop((v - w * %d) * %d, w * %d, %d, %d).Scale(size(%g * u), size(%g * u))); } %s.SetOpacity(moving); }\n' % (
+                a, k('e'), b, k('e'), a, cols * rows / (b - a), k('c'), k('c'), cols, k('e'), k('p'), cols, w, h, w, h, e['w'], e['h'], k('e'))
+            continue
+        if e['kind'] == 'cover' and e['img'] == 'flash' and isinstance(e['o'], list) and not any(q['kind'] == 'cover' and q is not e for q in sc['els']):
+            # the background itself turns white: a full-size picture over everything would be far too slow
+            a, b = span(e['o'])
+            for t in range(a, b):
+                out += '%s[%d]=%s;' % (k('o'), t, g(round(e['o'][t], 3)))
+            mix = lambda c: ', '.join('%s + (1 - %s) * v' % (q, q) for q in rgb(c).split(', '))
+            step += '  v = 0; if (n >= %d) { if (n < %d) v = %s[n] * moving; } if (v != white) { white = v; Window.SetBackgroundTopColor(%s); Window.SetBackgroundBottomColor(%s); }\n' % (a, b, k('o'), mix(sc['top']), mix(sc['bottom']))
+            out += 'white = 0;\n'
+            continue
         if e['kind'] == 'cover':
             out += '%s = W / %g; if (H / %g > %s) %s = H / %g;\n' % (k('f'), e['w'], e['h'], k('f'), k('f'), e['h'])
             out += '%s = Sprite(%s.Scale(size(%g * %s), size(%g * %s)));\n%s.SetPosition(X + W / 2 - %g * %s, Y + H / 2 - %g * %s, %d);\n' % (
