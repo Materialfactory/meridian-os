@@ -1,0 +1,17 @@
+#!/bin/sh
+# When a bar grows while the window manager is still starting, its window can stay behind and cut off the clock.
+# Look a few times after sign-in, and make the desktop size its bars again if a window does not fit its bar.
+ask() { timeout 20 qdbus org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "$1"; }
+for pause in 3 12 30 60; do
+    sleep $pause
+    bars=$(ask 'panels().forEach(function (p) { if (p.location === "bottom") print(p.length + "\n"); })' | grep -E '^[0-9]+$' | sort -n)
+    [ -n "$bars" ] || continue
+    windows=$(timeout 20 xwininfo -root -tree | sed -nE 's/.*"plasmashell" "plasmashell"\) +([0-9]+)x([0-9]+)\+.*\+[0-9]+\+([1-9][0-9]*)$/\1 \2/p' | awk '$2 < 130 { print $1 }' | sort -n)
+    [ "$(echo "$bars" | wc -l)" = "$(echo "$windows" | wc -l)" ] || continue
+    # a floating bar has a window a little wider than itself
+    if printf '%s\n%s\n' "$bars" "$windows" | awk '{ v[NR] = $1 } END { n = NR / 2; for (i = 1; i <= n; i++) { d = v[i + n] - v[i]; if (d < 0 || d > 24) exit 0 } exit 1 }'; then
+        echo "a bar did not fit its window: $(echo $bars) / $(echo $windows)"
+        ask 'panels().forEach(function (p) { var m = p.minimumLength; p.minimumLength = p.length + 2; p.minimumLength = m; })'
+    fi
+done
+exit 0

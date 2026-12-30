@@ -1,6 +1,7 @@
 [Unit]
 Description=Wait for the bars of the desktop
 After=plasma-plasmashell.service
+Wants=meridian-bar-check.service
 PartOf=graphical-session.target
 
 [Service]

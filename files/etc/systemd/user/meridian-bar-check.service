@@ -1,0 +1,10 @@
+[Unit]
+Description=See that every bar of the desktop fits its window
+After=meridian-desktop-ready.service
+PartOf=graphical-session.target
+
+[Service]
+Type=exec
+Nice=10
+ExecStart=/usr/libexec/meridian-bar-check
+Slice=background.slice
