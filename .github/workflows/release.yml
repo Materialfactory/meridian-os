@@ -38,7 +38,7 @@ jobs:
           **New in 2.1**
           - The Default theme has a new boot screen: a dark blue and a light blue dot circle faster and faster, their trails grow, and the whole screen flashes white once. Then the M and the dot glow, and the glow fades in and out until the desktop is there. The three small dots glow below it.
           - The Windows 7 style keeps its own boot screen, with the line that draws the M.
-          - The Default theme has three boot screens to pick from in Meridian Mixer, on the "Boot screen" page: Classic (the one from 2.0), Energy (the new one) and Splash (the dots hit each other and burst into drops that become the logo). If you do not want a bright flash, pick Classic or Splash.
+          - The Default theme has three boot screens to pick from in Meridian Mixer, on the "Boot screen" page: Classic (the one from 2.0), Energy (the new one) and Splash (the dots hit each other and burst into drops that become the logo). The installer asks for it too. Energy flashes brightly and is **not recommended for photosensitive users**; pick Classic or Splash instead.
 
           Everything from 2.0 is in it too: the new logo, desktop, wallpapers, blue pointer and the four editions.
 

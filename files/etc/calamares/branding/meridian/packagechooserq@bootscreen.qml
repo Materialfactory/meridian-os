@@ -1,0 +1,114 @@
+import QtQuick 2.15
+import QtQuick.Layouts 1.15
+
+// The page that asks for the boot screen: three cards
+Rectangle {
+    id: page
+    color: "#f1f3f6"
+    property var screens: [
+        { name: "Classic", picture: "boot-classic.png", line: "Calm and simple",
+          points: ["The logo stands still", "Three small dots move below it"], warning: "" },
+        { name: "Energy", picture: "boot-energy.png", line: "The new one",
+          points: ["Two dots get faster and faster", "The screen flashes white", "Then the logo glows"], warning: "NOT RECOMMENDED FOR PHOTOSENSITIVE USERS" },
+        { name: "Splash", picture: "boot-splash.png", line: "Playful",
+          points: ["Two dots hit each other", "They burst into drops", "The drops become the logo"], warning: "" }
+    ]
+    property string chosen: "Energy"
+    property bool careful: false   // the box at the bottom: nothing that flashes can be picked then
+    onCarefulChanged: if (careful && chosen === "Energy") pick("Classic")
+    function pick(name) { if (careful && name === "Energy") return; chosen = name; config.packageChoice = name; }
+    function onActivate() { pick(chosen); }
+    function onLeave() { config.packageChoice = chosen; }
+    Component.onCompleted: { if (config.packageChoice) chosen = config.packageChoice; pick(chosen); }
+
+    ColumnLayout {
+        anchors.fill: parent
+        anchors.margins: 14
+        spacing: 12
+        Text { text: "Choose your boot screen"; font.pixelSize: 24; font.weight: Font.DemiBold; color: "#1b2130" }
+        Text {
+            Layout.fillWidth: true
+            wrapMode: Text.WordWrap
+            font.pixelSize: 13
+            color: "#4a5264"
+            text: "It is shown while the computer starts. You can change it later in Meridian Mixer."
+        }
+        GridLayout {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            columns: 3
+            rowSpacing: 12
+            columnSpacing: 12
+            Repeater {
+                model: page.screens
+                Rectangle {
+                    id: card
+                    property bool on: page.chosen === modelData.name
+                    property bool off: page.careful && modelData.name === "Energy"
+                    enabled: !off
+                    opacity: off ? 0.45 : 1
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    Layout.preferredWidth: 1
+                    Layout.preferredHeight: 1
+                    radius: 12
+                    color: on ? "#e6efff" : "#ffffff"
+                    border.width: on || activeFocus ? 2 : 1
+                    border.color: on ? "#2f7dff" : activeFocus ? "#7fa9f5" : "#d3d8e2"
+                    activeFocusOnTab: true
+                    Keys.onSpacePressed: page.pick(modelData.name)
+                    Keys.onReturnPressed: page.pick(modelData.name)
+                    Accessible.role: Accessible.RadioButton
+                    Accessible.name: modelData.name
+                    Accessible.description: modelData.warning
+                    Accessible.checked: on
+                    Rectangle {
+                        id: badge
+                        anchors { left: parent.left; right: parent.right; top: parent.top; margins: 10 }
+                        height: width * 0.625; color: "#0b0f16"
+                        Image { anchors.fill: parent; source: modelData.picture; fillMode: Image.PreserveAspectCrop; smooth: true; mipmap: true }
+                    }
+                    Text { id: title; anchors { left: badge.left; leftMargin: 4; top: badge.bottom; topMargin: 10 } text: modelData.name; font.pixelSize: 17; font.weight: Font.DemiBold; color: "#1b2130" }
+                    Text { anchors { left: title.left; right: parent.right; rightMargin: 12; top: title.bottom } id: line; elide: Text.ElideRight; text: modelData.line; font.pixelSize: 12; color: "#4a5264" }
+                    Rectangle {
+                        anchors { right: badge.right; rightMargin: 4; verticalCenter: title.verticalCenter }
+                        width: 18; height: 18; radius: 9
+                        color: card.on ? "#2f7dff" : "transparent"
+                        border { width: 1.5; color: card.on ? "#2f7dff" : "#98a1b3" }
+                        Rectangle { anchors.centerIn: parent; width: 7; height: 7; radius: 3.5; color: "white"; visible: card.on }
+                    }
+                    Column {
+                        anchors { left: parent.left; leftMargin: 14; right: parent.right; rightMargin: 12; top: line.bottom; topMargin: 10 }
+                        spacing: 5
+                        Repeater {
+                            model: modelData.points
+                            Text { width: parent.width; wrapMode: Text.WordWrap; text: "\u2022  " + modelData; font.pixelSize: 13; color: "#2b3344" }
+                        }
+                        Text { visible: modelData.warning !== ""; topPadding: 5; width: parent.width; wrapMode: Text.WordWrap; text: modelData.warning; font.pixelSize: 13; font.weight: Font.Bold; color: "#b3261e" }
+                    }
+                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { card.forceActiveFocus(); page.pick(modelData.name); } }
+                }
+            }
+        }
+        Item {
+            id: box
+            Layout.fillWidth: true
+            Layout.preferredHeight: 26
+            activeFocusOnTab: true
+            Keys.onSpacePressed: page.careful = !page.careful
+            Accessible.role: Accessible.CheckBox
+            Accessible.name: label.text
+            Accessible.checked: page.careful
+            Rectangle {
+                id: tick
+                anchors.verticalCenter: parent.verticalCenter
+                x: 2; width: 20; height: 20; radius: 5
+                color: page.careful ? "#2f7dff" : "#ffffff"
+                border { width: box.activeFocus ? 2 : 1.5; color: page.careful || box.activeFocus ? "#2f7dff" : "#98a1b3" }
+                Text { anchors.centerIn: parent; visible: page.careful; text: "\u2713"; font.pixelSize: 15; font.weight: Font.Bold; color: "white" }
+            }
+            Text { id: label; anchors { left: tick.right; leftMargin: 10; verticalCenter: parent.verticalCenter } text: "I AM A PHOTOSENSITIVE USER"; font.pixelSize: 14; font.weight: Font.Bold; color: "#1b2130" }
+            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { box.forceActiveFocus(); page.careful = !page.careful; } }
+        }
+    }
+}
