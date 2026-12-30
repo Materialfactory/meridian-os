@@ -8,7 +8,7 @@ Rectangle {
     property var screens: [
         { name: "Classic", picture: "boot-classic.png", line: "Calm and simple",
           points: ["The logo stands still", "Three small dots move below it"], warning: "" },
-        { name: "Energy", picture: "boot-energy.png", line: "The new one",
+        { name: "Energy", picture: "boot-energy.png", line: "Fast and bright",
           points: ["Two dots get faster and faster", "The screen flashes white", "Then the logo glows"], warning: "NOT RECOMMENDED FOR PHOTOSENSITIVE USERS" },
         { name: "Splash", picture: "boot-splash.png", line: "Playful",
           points: ["Two dots hit each other", "They burst into drops", "The drops become the logo"], warning: "" }
