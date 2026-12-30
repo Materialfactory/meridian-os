@@ -57,7 +57,7 @@ def check(sc):
     for n, d in sc['images'].items():
         need(re.fullmatch('[a-z]{1,8}[0-9]{0,2}', n) and isinstance(d, str), 'bad picture name')
         out['images'][n] = picture(d)
-    need(isinstance(sc.get('els'), list) and len(sc['els']) <= 40, 'too many parts')
+    need(isinstance(sc.get('els'), list) and len(sc['els']) <= 48, 'too many parts')
     for e in sc['els']:
         need(isinstance(e, dict) and e.get('img') in out['images'] and e.get('kind') in KINDS, 'bad part')
         q = dict(img=e['img'], kind=e['kind'], z=int(number(e.get('z'), 0, 9)), w=number(e.get('w'), 1, 2600), h=number(e.get('h'), 1, 2600))

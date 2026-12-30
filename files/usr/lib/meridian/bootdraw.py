@@ -10,7 +10,7 @@ DOTS = ('#2650d0', '#3b82f6', '#35cff5')
 APEX, BEND, FOOT, DEEP, STROKE, SPOT, BOX = (8.4, 6.8), (1.7, 24), (8.4, 41.2), (24, 27.3), 6.4, (24, 40.2, 4), (1.4, 3.2, 45.2, 41.6)
 BLUE, WHITE, BALL = '#4272d2', '#ffffff', '#89afee'
 FPS = 25
-STEPS = 28   # pictures of the M while it is drawn
+DROPS = 20   # drops that the M is made of when the two dots of the boot screen burst
 ANIMS = {'orbit': 'Three dots', 'lights': 'Dots that become the logo', 'blocks': 'Moving blocks', 'band': 'Colour band at the bottom', 'ring': 'Dots in a ring', 'bar': 'Bar that fills', 'arc': 'Turning ring', 'none': 'Nothing moves'}
 LOGOS = {'wave': 'Meridian logo', 'white': 'Logo in one colour', 'blue': 'Logo in blue', 'pixel': 'Logo in pixels', 'picture': 'My own picture', 'none': 'No picture'}
 BACKS = {'plain': 'Two colours', 'clouds': 'Sky with clouds'}
@@ -239,22 +239,85 @@ def between(a, b, k):
     return QColor(*(round(x + (y - x) * k) for x, y in ((a.red(), b.red()), (a.green(), b.green()), (a.blue(), b.blue())))).name()
 
 
-def flights(intro, meet, drawn, place, ly, morph):
-    """for both dots: frame -> x, y, size. They swing around each other and become one at the right foot of the M, which it then draws."""
+def flights(end, ly):
+    """for both dots: frame -> x, y. They swing around each other, closer and closer, and hit each other in the middle of the logo."""
     def path(i):
-        gx, gy = place((48 - FOOT[0], FOOT[1])) if morph else (0, ly)
-
         def at(t):
-            if t >= meet and morph:
-                return (*place(line((t - meet) / (drawn - meet))[-1]), .85)
-            k = min(1.0, t / (meet if morph else intro * .62))
+            k = min(1.0, t / end)
             a = i * math.pi + 4.6 * math.pi * k ** 1.25
             far = 250 * (1 - k ** 2.2) * (.70 + .30 * math.cos(3 * math.pi * k + i * 1.3))
-            x, y = far * math.cos(a), ly - 20 * (1 - k) + far * .56 * math.sin(a + .35 * i)
-            j = smooth((k - .45) / .55)
-            return x + gx * j, y + (gy - ly) * j, 1.0
+            return far * math.cos(a), ly - 20 * (1 - k) + far * .56 * math.sin(a + .35 * i)
         return at
     return [path(i) for i in range(2)]
+
+
+def spread(n):
+    """n points along the M, evenly spaced"""
+    return [line((i + .001) / (n - 1) if i < n - 1 else 1.0)[-1] for i in range(n)]
+
+
+def splash(add, place, ly, lw, meet, intro, total):
+    """the two dots burst: drops fly out, slow down and gather as the M; one goes up, falls and becomes the dot"""
+    import random
+    r = random.Random(7)
+    k = intro / 130   # how long everything takes, with the speed that was chosen
+    wide = STROKE * lw / BOX[2]
+    points = spread(DROPS)
+    shades = [disc(c, 96, False) for c in ('#2b5cf0', '#6fc3ff', '#3f8cff')]
+    for i, q in enumerate(points):
+        tx, ty = place(q)
+        a = 2 * math.pi * ((i * 7) % DROPS) / DROPS + r.uniform(-.3, .3)   # neighbours in the M do not fly side by side
+        far, small, start = r.uniform(55, 250), r.uniform(.25, .75), meet + (12 + 9 * i / DROPS) * k
+        xs, ys, sc, op = [], [], [], []
+        for t in range(total):
+            u = max(0.0, (t - meet) / k)
+            out = 1 - math.exp(-u / 5.5)
+            x, y = far * out * math.cos(a), ly + far * .8 * out * math.sin(a) - 45 * out + .16 * min(u, 40) ** 2
+            g = smooth((t - start) / (17 * k))
+            xs.append(x + (tx - x) * g)
+            ys.append(y + (ty - y) * g)
+            sc.append(round(small + (1 - small) * g ** 2, 1))   # few sizes, which can be kept
+            op.append(1 if meet <= t < intro else 0)
+        add('drop%d' % (i % 3), shades[i % 3], wide, wide, xs, ys, 2, sc, op, 'motion')
+    for i in range(10):   # fine spray that just flies away
+        a, far, size = 2 * math.pi * i / 10 + r.uniform(-.2, .2), r.uniform(190, 330), r.uniform(.12, .26)
+        out = [1 - math.exp(-max(0.0, t - meet) / k / 8) for t in range(total)]
+        add('drop%d' % (i % 3), shades[i % 3], wide, wide, [far * q * math.cos(a) for q in out], [ly + far * .8 * q * math.sin(a) + .16 * max(0.0, min(24, (t - meet) / k)) ** 2 for t, q in enumerate(out)],
+            4, size, [0 if t < meet else max(0.0, 1 - (t - meet) / (24 * k)) for t in range(total)], 'motion')
+    # the wave that runs out from where they hit
+    im, p = canvas(480, 480)
+    g = QRadialGradient(QPointF(240, 240), 240)
+    for at, o in ((0, 0), (.70, 0), (.88, .85), (.94, .5), (1, 0)):
+        c = QColor('#8fd0ff')
+        c.setAlphaF(o)
+        g.setColorAt(at, c)
+    p.setPen(Qt.NoPen)
+    p.setBrush(g)
+    p.drawEllipse(QRectF(0, 0, 480, 480))
+    p.end()
+    u = [max(0.0, min(1.0, (t - meet) / (20 * k))) for t in range(total)]
+    add('wave', im, 460, 460, 0, ly, 2, [.08 + .92 * (1 - (1 - q) ** 2.4) for q in u], [0 if t < meet else .5 * (1 - q) ** 1.6 for t, q in enumerate(u)], 'motion')
+    near = [max(0.0, 1 - (meet - t) / (7 * k)) if t < meet else max(0.0, 1 - (t - meet) / (11 * k)) for t in range(total)]
+    add('merge', disc('#9fd8ff', 240, True), 330, 330, 0, ly, 5, [.30 + .70 * smooth(q) for q in near], [smooth(q) for q in near], 'motion')
+    # the drop that becomes the dot
+    bx, by = place(SPOT[:2])
+    size, up, land = 2 * SPOT[2] * lw / BOX[2], 11 * k, 27 * k
+    top = by - ly + 150
+    ys, op = [], []
+    for t in range(total):
+        q = t - meet
+        if q < up:
+            y = ly - 150 * (1 - (1 - max(0.0, q) / up) ** 2)
+        elif q < land:
+            y = by - top * (1 - ((q - up) / (land - up)) ** 2)
+        else:
+            y = by
+            for a, b, h in ((land, land + 8 * k, 28), (land + 8 * k, land + 12 * k, 8)):   # it bounces twice
+                if a <= q < b:
+                    y = by - h * 4 * (q - a) / (b - a) * (1 - (q - a) / (b - a))
+        ys.append(y)
+        op.append(1 if meet <= t < intro else 0)
+    add('ball', disc(BALL, 160, False), size, size, bx, ys, 6, 1, op, 'motion')
 
 
 def scene(spec):
@@ -286,7 +349,7 @@ def scene(spec):
         frames = round(75 / speed)
     elif anim == 'bar':
         intro, frames = round(170 / speed), 10
-    total, land = intro + frames, round(intro * .62)
+    total = intro + frames
     # ---- picture
     logo, lw, lh = None, 0, 0
     if s['logo'] == 'picture' and spec.get('picture'):
@@ -318,17 +381,17 @@ def scene(spec):
     if s['style'] == '31':
         add('frame', panel(), PW * DOT, PH * DOT, 0, row(PH / 2), 1)
     morph = anim == 'lights' and s['logo'] == 'wave'
-    if morph:   # the dots are one, at the right foot of the M; the line is in its middle, where the ball drops out; the M is complete and the ball on the ground
-        meet, fall, drawn = round(intro * .47), round(intro * .47) + round(intro * .17), round(intro * .47) + 2 * round(intro * .17)
+    meet = round(intro * (.50 if morph else .62))   # the two dots hit each other
     place = lambda q: ((q[0] - BOX[0] - BOX[2] / 2) * lw / BOX[2], ly + (q[1] - BOX[1] - BOX[3] / 2) * lh / BOX[3])
     if logo is not None:
         if anim == 'lights':
-            o = [0.0] * intro + [1.0] * frames if morph else [smooth((i - intro * .72) / (intro * .28)) for i in range(intro)] + [1.0] * frames
+            # out of the drops: the finished logo comes up over them
+            o = [smooth((t - meet - 39 * intro / 130) / (6 * intro / 130)) for t in range(intro)] + [1.0] * frames if morph else [smooth((i - intro * .72) / (intro * .28)) for i in range(intro)] + [1.0] * frames
             pulse = [0.0 if i < intro * .62 else .75 * smooth((i - intro * .62) / (intro * .38)) for i in range(intro)] + [.55 + .2 * math.cos(2 * math.pi * i / frames) for i in range(frames)]
             add('glow', disc('#5aa8ff', 360, True), 520, 520, 0, ly, 1, 1, pulse, 'motion')
         else:
             o = 1
-        add('logo', logo, lw, lh, 0, ly, 2, 1, o)
+        add('logo', logo, lw, lh, 0, ly, 3 if morph else 2, 1, o)
     # ---- words
     y = 163 if s['style'] == 'default' else row(272) if s['style'] == '31' else ly + (225 if s['style'] == '98' else 190)
     text = s['text'].strip()[:40]
@@ -360,43 +423,22 @@ def scene(spec):
             co = [math.cos(2 * math.pi * (t / frames - i / 6)) for t in range(frames)]
             add('dot%d' % i, disc(c, 48, False), 19, 19, [28 * q * math.cos(a) for q in co], [ay + 28 * q * math.sin(a) for q in co], 3, [(3 + 16 * abs(q)) / 19 for q in co], 1, 'motion')
     elif anim == 'lights':
-        paths = flights(intro, meet if morph else land, drawn if morph else intro, place, ly, morph)
+        paths = flights(meet, ly)
         for i, c in enumerate(('#2b5cf0', '#6fc3ff')):   # dark blue and light blue
             xs, ys, sc, op = [], [], [], []
             for t in range(total):
-                x, y, z = paths[i](min(t, intro - 1))
+                x, y = paths[i](t)
                 xs.append(x)
                 ys.append(y)
-                sc.append(z)
-                gone = ((drawn, .06) if i else (meet, .04)) if morph else (intro * .9, .1)   # the light blue one goes on
-                op.append(smooth(t / 10) if t < gone[0] else max(0.0, 1 - (t - gone[0]) / (intro * gone[1])))
-                if logo is None and t >= land:   # nothing to become: the dots go on circling
+                sc.append(1)
+                op.append(smooth(t / 10) if t < meet else max(0.0, 1 - (t - meet) / (3 if morph else intro * .3)))
+                if logo is None and t >= meet:   # nothing to become: the dots go on circling
                     a = 2 * math.pi * ((t - intro) / frames + i / 2)
-                    k = smooth((t - land) / max(1, intro - land))
-                    xs[-1], ys[-1], sc[-1], op[-1] = x + (60 * math.cos(a) - x) * k, y + (ly + 60 * math.sin(a) - y) * k, z + (.6 - z) * k, 1
+                    k = smooth((t - meet) / max(1, intro - meet))
+                    xs[-1], ys[-1], sc[-1], op[-1] = x + (60 * math.cos(a) - x) * k, y + (ly + 60 * math.sin(a) - y) * k, 1 - .4 * k, 1
             add('light%d' % i, disc(c, 200, True), 130, 130, xs, ys, 5, sc, op, 'motion')
         if morph:
-            mx, my = place(DEEP)
-            near = [max(0.0, 1 - abs(t - meet) / (intro * .09)) for t in range(total)]   # one bright light where they become one
-            add('merge', disc('#9fd8ff', 240, True), 260, 260, *place((48 - FOOT[0], FOOT[1])), 4, [.35 + .65 * smooth(q) for q in near], [smooth(q) for q in near], 'motion')
-            for q in range(STEPS):   # the line behind the light, a picture for every step; the last one stays until the logo takes over
-                a, b = (meet + round((drawn - meet) * v / STEPS) for v in (q, q + 1))
-                add('morph%d' % q, mark(440, ink, None, (q + 1) / STEPS), lw, lh, 0, ly, 2, 1, [1 if a <= t < (b if q < STEPS - 1 else intro) else 0 for t in range(total)], 'motion')
-            # the ball drops out of the middle when the line gets there, lands when the line is done, bounces and is the dot
-            bx, by = place(SPOT[:2])
-            down = (drawn - fall) / intro
-            size, high, hops = 2 * SPOT[2] * lw / BOX[2], by - my, ((0, down, 1), (down, down + .08, .26), (down + .08, down + .125, .07))
-            ys, op = [], []
-            for t in range(total):
-                k, y = (t - fall) / intro, by
-                for a, b, h in hops:
-                    if a <= k < b:
-                        q = (k - a) / (b - a)
-                        y = by - high * h * (1 - q * q if h == 1 else 4 * q * (1 - q))
-                ys.append(y)
-                op.append(1 if fall <= t < intro else 0)
-            add('ball', disc(ball, 160, False), size, size, bx, ys, 6, 1, op, 'motion')
-            add('light1', disc('#6fc3ff', 200, True), 130, 130, bx, ys, 3, .62, [.8 * o * (1 - smooth((t - fall) / (intro * .24))) for t, o in enumerate(op)], 'motion')
+            splash(add, place, ly, lw, meet, intro, total)
     elif anim == 'ring' and s['style'] != 'ubuntu':   # five dots, twice round: slow over the top, quick along the bottom, then a short rest
         ry = max(ay, 250) + 30
         # where a dot is, in degrees, so many hundredths of the time after it came
