@@ -462,8 +462,8 @@ def flash(add, ly, white, intro, total):
 
 
 def coming(q):
-    """how large the logo is while it flies in"""
-    return 1 + 3.4 * (1 - max(0.0, min(1.0, q))) ** 2.6
+    """how large the logo is while it flies in; it lands so hard (q = 1) that it bounces"""
+    return 1 + 4.2 * (1 - q) ** 2.2 if q < 1 else 1 - .13 * math.sin(math.pi * min(1.0, (q - 1) / .55)) * (1 if q < 1.55 else 0)
 
 
 def factory(add, ly, logo, lw, lh, white, there, total):
@@ -500,6 +500,16 @@ def factory(add, ly, logo, lw, lh, white, there, total):
             p.drawImage(i % 5 * cw, i // 5 * ch, cell)
         p.end()
         add('film2', sheet, w, h, 0, ly, 4, 1, [1 if white <= t < white + half else 0 for t in range(total)], 'film', cells=[5, 2, white, white + half])
+        im, p = canvas(480, 480)   # the shock wave when it lands
+        g = QRadialGradient(QPointF(240, 240), 240)
+        for at, o in ((0, 0), (.62, 0), (.86, .75), (.92, 1), (.96, .5), (1, 0)):
+            c = QColor('#8fcbff')
+            c.setAlphaF(o)
+            g.setColorAt(at, c)
+        p.fillRect(im.rect(), g)
+        p.end()
+        wave = [max(0.0, min(1.0, (t - there + 1) / (white * .16))) for t in range(total)]
+        add('ring', im, 1000, 1000, 0, ly, 1, [round((.2 + .8 * (1 - (1 - q) ** 2)) * 16) / 16 for q in wave], [.8 * (1 - q) ** 1.5 if q > 0 else 0 for q in wave], 'motion')
     k = white / 144
     im, p = canvas(16, 10)
     p.fillRect(im.rect(), QColor(WHITE))
@@ -531,7 +541,7 @@ def scene(spec):
     elif anim == 'flash':
         intro, frames = round(224 / speed), round(100 / speed)
     elif anim == 'factory':
-        intro, frames = round(200 / speed), round(100 / speed)
+        intro, frames = round(132 / speed), round(100 / speed)
     elif anim == 'splash':
         intro, frames = round(130 / speed), round(50 / speed)
     elif anim in ('blocks', 'band'):
@@ -578,9 +588,9 @@ def scene(spec):
     white = round(intro * 172 / 224)   # when the whole screen is white
     glows = anim in ('flash', 'factory')
     if anim == 'factory':
-        white = round(intro * .72)
-        there = white + round(intro * .10)   # the logo has landed
-    born = lambda t: smooth((t - white * (1 + 7 / 172)) / (white * 12 / 172)) if anim == 'flash' else smooth((t - there + 1) / (intro * .05))   # what comes out of the white
+        white = round(intro * 90 / 132)
+        there = white + round(intro * 14 / 132)   # the logo has landed
+    born = lambda t: smooth((t - white * (1 + 7 / 172)) / (white * 12 / 172)) if anim == 'flash' else smooth((t - there + 1) / (intro * .07))   # what comes out of the white
     morph = anim == 'lights' and s['logo'] == 'wave'
     if morph:   # the dots are one, at the right foot of the M; the line is in its middle, where the ball drops out; the M is complete and the ball on the ground
         meet, fall, drawn = round(intro * .47), round(intro * .47) + round(intro * .17), round(intro * .47) + 2 * round(intro * .17)
@@ -600,7 +610,7 @@ def scene(spec):
             if anim == 'factory':   # the logo fades too; it is there as soon as it has landed
                 seen = white + max(1, round((there - white) / 2))   # until then it is part of the film
                 o = [.38 + .62 * q if t >= seen else 0 for t, q in enumerate(glow)]
-                size = [round(coming((t + 1 - white) / (there - white)), 4) if seen <= t < there else 1 for t in range(total)]
+                size = [round(coming((t + 1 - white) / (there - white)), 4) if seen <= t < intro else 1 for t in range(total)]
                 els[-1].update(o=[round((.05 + .95 * q) if t >= seen else 0, 4) for t, q in enumerate(glow)], s=size)
         elif anim == 'lights':
             o = [0.0] * intro + [1.0] * frames if morph else [smooth((i - intro * .72) / (intro * .28)) for i in range(intro)] + [1.0] * frames

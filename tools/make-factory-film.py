@@ -3,6 +3,7 @@
 A ball of light wobbles between two machines, brighter and brighter. tools/make-factory-film.py --pack OUTDIR puts the pictures together (numpy, Pillow)."""
 import math, os, random, sys
 COUNT, W, H = 72, 400, 250
+SECONDS = 3.6
 
 
 def smooth(q):
@@ -152,6 +153,25 @@ def render(out, frames, w, h):
     lump = use(bpy.context.object, core)
     lump.modifiers.clear()
     round_ = [v.co.normalized() for v in lump.data.vertices]
+    bolt, _ = mat('bolt', '#d5efff', .5, 0, 3.5)
+    tips = [Vector((1.18 * math.cos(2 * math.pi * i / 6 + .16), 1.18 * math.sin(2 * math.pi * i / 6 + .16), z)) for i in range(6) for z in (-1.2, 1.2)]
+    wires = []   # lightning from the claws to the ball
+    for i in range(7):
+        c = bpy.data.curves.new('bolt', 'CURVE')
+        c.dimensions, c.bevel_depth, c.bevel_resolution = '3D', .015, 2
+        l = c.splines.new('POLY')
+        l.points.add(9)
+        o = bpy.data.objects.new('bolt', c)
+        o.visible_shadow = o.visible_diffuse = o.visible_glossy = False
+        bpy.context.collection.objects.link(o)
+        wires.append(use(o, bolt))
+    sparks = []   # they fly off the ball; when, which way, how fast
+    for i in range(110):
+        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=1)
+        o = use(bpy.context.object, bolt)
+        o.visible_shadow = o.visible_diffuse = o.visible_glossy = False
+        way = Vector([rnd.gauss(0, 1) for _ in range(3)]).normalized()
+        sparks.append((o, SECONDS * (.30 + .70 * rnd.random() ** .6), way, rnd.uniform(3.5, 8), rnd.uniform(.016, .038)))
     lamp = bpy.data.lights.new('lamp', 'POINT')
     lamp.shadow_soft_size, lamp.color = .5, lin('#7cc4ff')
     o = bpy.data.objects.new('lamp', lamp)
@@ -172,35 +192,56 @@ def render(out, frames, w, h):
     sc.render.resolution_x, sc.render.resolution_y, sc.render.resolution_percentage = w, h, 100
     sc.render.threads_mode, sc.render.threads = 'FIXED', 2
     sc.view_settings.view_transform = 'Standard'
-    sc.render.image_settings.file_format = 'PNG'
+    sc.render.image_settings.file_format, sc.render.image_settings.color_mode, sc.render.film_transparent = 'PNG', 'RGBA', True
     sc.render.use_persistent_data = True
     for n in frames:
         q = n / (COUNT - 1)
-        t = q * 5.76
-        up = math.radians(27 - 44 * smooth(q * 1.05))   # from above to below
-        far = 9.2 - 1.6 * smooth((q - .8) / .2)
-        side = math.radians(-9 + 18 * q)
+        t = q * SECONDS
+        rush = smooth((q - .70) / .30) ** 1.6   # at the end it dives into the light
+        up = math.radians(38 - 62 * smooth(q * 1.15) + 24 * rush)
+        far = 5.2 + 4.4 * smooth(q / .42) - 6.9 * rush
+        side = math.radians(-62 + 74 * smooth(q * 1.1) + 14 * q)
         cam.location = (far * math.cos(up) * math.sin(side), -far * math.cos(up) * math.cos(side), far * math.sin(up))
+        shake = .05 * smooth((q - .45) / .5)
+        cam.location += Vector([shake * noise.noise(Vector((t * 9, i * 7.3, 1))) * 2 for i in range(3)])
         cam.rotation_euler = (-Vector(cam.location)).to_track_quat('-Z', 'Y').to_euler()
-        cam.data.lens = 42
+        cam.rotation_euler.rotate_axis('Z', math.radians(-14 + 14 * smooth(q * 1.3) + 9 * rush))
+        cam.data.lens = 40 - 12 * rush
         for g, way in wheels:
-            g.rotation_euler.z = way * (.35 * t + .10 * t * t)
-        wild, move = .16 + .62 * smooth(q * 1.1), Vector((.35 * t, -.62 * t, 1.05 * t + .12 * t * t))
-        axis = Vector((math.sin(2.1 * t), .4 * math.sin(1.3 * t + 1), math.cos(1.7 * t))).normalized()
-        pull = .10 + .16 * smooth(q) * math.sin(4.2 * t)   # it stretches one way and gets thinner the other
-        size = .80 * (1 + .07 * math.sin(t * 7))
+            g.rotation_euler.z = way * (.5 * t + .42 * t * t)
+        wild, move = .28 + .54 * smooth(q * 1.3), Vector((.6 * t, -1.0 * t, 1.7 * t + .30 * t * t))
+        axis = Vector((math.sin(3.4 * t), .4 * math.sin(2.1 * t + 1), math.cos(2.8 * t))).normalized()
+        pull = .12 + .24 * smooth(q * 1.3) * math.sin(7 * t)   # it stretches one way and gets thinner the other
+        size = .78 * (1 + .09 * math.sin(t * 11)) * (1 + .25 * rush)
         for v, d in zip(lump.data.vertices, round_):
             far = 1 + wild * (1.15 * noise.noise(d * .78 + move) + .10 * noise.noise(d * 1.5 - move * 1.3))
             p = d * max(.45, far)
             v.co = size * (p + axis * p.dot(axis) * pull - (p - axis * p.dot(axis)) * pull * .5)
         lump.data.update()
-        beat = 1 + .16 * math.sin(t * 7) * (1 - q)
-        lamp.energy = 1300 * smooth((q - .13) / .87) ** 1.7 * beat
-        back.energy = 420 * smooth((q - .22) / .78) ** 1.5
-        studs.inputs['Emission Strength'].default_value = 1.6 * smooth((q - .15) / .6)
-        shade = lambda x, y: [a + (b - a) * smooth((q - .15) / .7) for a, b in zip(lin(x), lin(y))] + [1]
+        now = random.Random(n // 2)   # each flash of lightning lasts two pictures
+        for i, o in enumerate(wires):
+            o.hide_render = now.random() > 1.25 * smooth((q - .28) / .55)
+            a = now.choice(tips)
+            b = a * .42
+            for j, w in enumerate(o.data.splines[0].points):
+                k = j / 9
+                off = Vector([now.gauss(0, .10) for _ in range(3)]) * math.sin(math.pi * k)
+                w.co = list(a.lerp(b, k) + off) + [1]
+        for o, start, way, fast, big in sparks:
+            age = t - start
+            o.hide_render = not 0 < age < .55
+            if not o.hide_render:
+                v = way * fast * math.exp(-1.6 * age) + Vector((0, 0, -5 * age))
+                o.location = way * (.7 + fast * (1 - math.exp(-1.6 * age)) / 1.6) + Vector((0, 0, -2.5 * age * age))
+                o.rotation_euler = v.to_track_quat('Z', 'Y').to_euler()
+                o.scale = [big * (1 - age / .6)] * 2 + [big * (1 - age / .6) * (1 + v.length * .9)]
+        beat = 1 + .16 * math.sin(t * 11) * (1 - q)
+        lamp.energy = 1500 * smooth((q - .02) / .90) ** 1.5 * beat
+        back.energy = 460 * smooth((q - .10) / .80) ** 1.4
+        studs.inputs['Emission Strength'].default_value = 1.6 * smooth((q - .05) / .5)
+        shade = lambda x, y: [a + (b - a) * smooth((q - .05) / .6) for a, b in zip(lin(x), lin(y))] + [1]
         inner.default_value, outer.default_value = shade('#4fa6f2', '#f4fbff'), shade('#0f4fb8', '#6fc0ff')
-        cores.inputs['Emission Strength'].default_value = smooth(q / .10) * (.75 + .55 * q)
+        cores.inputs['Emission Strength'].default_value = smooth(q / .06 + .1) * (.75 + .55 * q)
         sc.render.filepath = '%s/f%03d.png' % (out, n)
         bpy.ops.render.render(write_still=True)
 
@@ -213,13 +254,14 @@ def pack(out):
     os.makedirs(here, exist_ok=True)
     y, x = np.mgrid[0:H, 0:W]
     far = np.sqrt(((x + .5 - W / 2) / (W / 2)) ** 2 + ((y + .5 - H / 2) / (H / 2)) ** 2)
-    edge = np.clip((1 - far) / .50, 0, 1)   # a round picture with a wide soft edge
+    edge = np.clip((1 - far) / .42, 0, 1)   # a round picture with a wide soft edge
     edge = edge * edge * (3 - 2 * edge)
     middle = np.exp(-(((x - W / 2) / W * 1.6) ** 2 + ((y - H / 2) / H) ** 2) * 7)[..., None]
     sheets = [np.zeros((6 * H, 6 * W, 4), np.uint8) for _ in range(2)]
     for n in range(COUNT):
         q = n / (COUNT - 1)
-        im = Image.open('%s/f%03d.png' % (out, n)).convert('RGB')
+        im = Image.open('%s/f%03d.png' % (out, n)).convert('RGBA')
+        im = Image.alpha_composite(Image.new('RGBA', im.size, (0, 0, 0, 255)), im).convert('RGB')
         a = (np.asarray(im, float) / 255) ** 2.2
         hot = Image.fromarray((np.clip((a - .25) / .75, 0, 1) * 255).astype(np.uint8))
         for r, much in ((4, .25), (13, .55), (34, .75)):
