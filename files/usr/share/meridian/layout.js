@@ -164,7 +164,7 @@ if (look === "98") {
     dock.height = Math.round(56 * u);
     dock.alignment = "center";
     dock.minimumLength = Math.round(200 * u);
-    dock.maximumLength = Math.round(screenGeometry(dock.screen).width - 2 * (pro ? 350 : 300) * u);
+    dock.maximumLength = Math.round(screenGeometry(dock.screen).width - 2 * (pro ? 395 : 300) * u);
     ownStart(dock, "home");
     tasks(dock, ["org.kde.dolphin", "org.kde.falkon", "org.kde.konsole", "org.kde.kwrite", "org.kde.discover", "meridian-mixer", "systemsettings"]);
     var side = floatingPanel();
