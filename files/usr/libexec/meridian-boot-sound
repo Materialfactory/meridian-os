@@ -1,0 +1,24 @@
+#!/bin/sh
+# Plays the sound of the boot screen "Factory" in step with its pictures. Runs in the start image as soon as the boot screen is there;
+# where the sound card needs longer, meridian-boot-sound.service goes on from the moment the pictures have reached.
+#   meridian-boot-sound start   the boot screen starts now
+#   meridian-boot-sound         go on
+WAV=/usr/share/meridian/sounds/factory.wav NOTE=/run/meridian-boot-sound
+now() { read -r up _ < /proc/uptime; h=${up#*.}; echo $(( ${up%.*} * 1000 + ${h#0} * 10 )); }   # thousandths of a second
+[ "$1" = start ] && [ -e /var/lib/meridian/boot/sound ] && echo $(( $(now) + 250 )) > $NOTE   # the pictures need a moment to be read
+[ -s $NOTE ] || exit 0
+read -r began < $NOTE
+while :; do
+  at=$(( $(now) - began )); [ $at -lt 6000 ] || exit 0
+  card=
+  for d in /dev/snd/pcmC*D0p; do [ -e "$d" ] && { card=${d#/dev/snd/pcmC}; card=${card%D0p}; break; }; done   # not a screen's own sound: that is never D0 on a card with speakers
+  [ -n "$card" ] && [ $at -ge 0 ] && break
+  sleep .05
+done
+[ -x /usr/bin/aplay ] && mkdir $NOTE.d 2>/dev/null || exit 0   # only once
+# a sound card is silent until someone opens it
+for c in Speaker Headphone Front PCM; do amixer -q -c "$card" sset "$c" 85% unmute; done >/dev/null 2>&1
+amixer -q -c "$card" sset Master 65% unmute >/dev/null 2>&1
+at=$(( $(now) - began )); [ $at -gt 0 ] || at=0
+tail -c +$(( 45 + at * 192 )) $WAV | aplay -q -D "plughw:$card,0" -t raw -f S16_LE -c 2 -r 48000 - 2>/dev/null
+exit 0

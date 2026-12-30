@@ -37,6 +37,7 @@ jobs:
 
           **New in 2.1**
           - The Default theme has a new boot screen, Factory: a ball of light wobbles inside a dark machine, with lightning and sparks, brighter and brighter until the whole screen is lit. Then the logo slams in and glows, and it fades in and out until the desktop is there. The three small dots glow below it.
+          - Factory has its own sound while the computer starts, made from the notes of the desktop sound, which stays as it was. A box on the "Boot screen" page of Meridian Mixer turns it off.
           - The Windows 7 style keeps its own boot screen, with the line that draws the M.
           - Four boot screens to pick from for the Default theme, in the installer and on the "Boot screen" page of Meridian Mixer: Factory, Classic (the one from 2.0), Energy (two balls of light race until the screen flashes white) and Splash (the dots hit each other and burst into drops that become the logo). Factory and Energy flash brightly and are **not recommended for photosensitive users**; pick Classic or Splash instead.
 

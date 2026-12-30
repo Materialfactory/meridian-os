@@ -1,0 +1,13 @@
+[Unit]
+Description=Sound of the boot screen, where the sound card was not ready before
+DefaultDependencies=no
+After=systemd-udevd.service
+ConditionPathExists=/run/meridian-boot-sound
+ConditionPathExists=!/run/meridian-boot-sound.d
+
+[Service]
+ExecStart=/usr/libexec/meridian-boot-sound
+SuccessExitStatus=0 1
+
+[Install]
+WantedBy=sysinit.target

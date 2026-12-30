@@ -52,7 +52,8 @@ sed '/systemd-udev-settle/d' "$R/usr/lib/systemd/system/sddm.service" > "$R/etc/
 for n in timesyncd resolved; do sed -e 's/^\(Before=.*\)sysinit\.target /\1/' -e 's/^WantedBy=.*/WantedBy=multi-user.target/' -e '0,/^After=/s//After=display-manager.service /' "$R/usr/lib/systemd/system/systemd-$n.service" > "$R/etc/systemd/system/systemd-$n.service"; rm -f "$R/etc/systemd/system/sysinit.target.wants/systemd-$n.service"; done
 cr systemctl enable systemd-timesyncd systemd-resolved >/dev/null 2>&1
 cr systemctl enable --force sddm NetworkManager bluetooth >/dev/null 2>&1; cr systemctl set-default graphical.target
-cr systemctl enable meridian-graphics meridian-later.timer power-profiles-daemon thermald earlyoom >/dev/null 2>&1
+cr systemctl mask alsa-restore alsa-state >/dev/null 2>&1
+cr systemctl enable meridian-boot-sound meridian-graphics meridian-later.timer power-profiles-daemon thermald earlyoom >/dev/null 2>&1
 # not needed to reach the desktop: started later (meridian-later) or when something asks for them
 cr systemctl disable console-setup rsyslog dmesg e2scrub_reap ua-reboot-cmds ubuntu-advantage unattended-upgrades udisks2 accounts-daemon casper-md5check ufw >/dev/null 2>&1
 ln -sf /usr/lib/systemd/system/rsyslog.service "$R/etc/systemd/system/syslog.service"   # its socket looks for it by this name

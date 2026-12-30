@@ -1,0 +1,3 @@
+#!/bin/sh
+case "$1" in prereqs) echo plymouth; exit 0;; esac
+grep -qw splash /proc/cmdline && /usr/libexec/meridian-boot-sound start </dev/null >/dev/null 2>&1 &

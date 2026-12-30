@@ -470,7 +470,7 @@ def factory(add, ly, logo, lw, lh, white, there, total):
     """A ball of light wobbles between two machines until everything is bright (tools/make-factory-film.py); then the logo comes flying from the front."""
     for i in range(2):
         with open('/usr/share/meridian/factory/film%d.png' % i, 'rb') as f:
-            add('film%d' % i, f.read(), 1440, 900, 0, ly, 4, 1, [1 if i * white <= 2 * t < (i + 1) * white else 0 for t in range(total)], 'film', cells=[7, 4, round(i * white / 2), round((i + 1) * white / 2)])
+            add('forge%d' % i, f.read(), 1152, 720, 0, ly, 4, 1, [1 if i * white <= 2 * t < (i + 1) * white else 0 for t in range(total)], 'film', cells=[7, 4, round(i * white / 2), round((i + 1) * white / 2)])
     if logo is not None:
         w, h, cw, ch, half = 1440, 900, 576, 360, max(1, round((there - white) / 2))
         soft, p = canvas(cw, ch)   # what comes near the edge fades
@@ -499,7 +499,7 @@ def factory(add, ly, logo, lw, lh, white, there, total):
             c.end()
             p.drawImage(i % 5 * cw, i // 5 * ch, cell)
         p.end()
-        add('film2', sheet, w, h, 0, ly, 4, 1, [1 if white <= t < white + half else 0 for t in range(total)], 'film', cells=[5, 2, white, white + half])
+        add('coming', sheet, w, h, 0, ly, 4, 1, [1 if white <= t < white + half else 0 for t in range(total)], 'film', cells=[5, 2, white, white + half])
         im, p = canvas(480, 480)   # the shock wave when it lands
         g = QRadialGradient(QPointF(240, 240), 240)
         for at, o in ((0, 0), (.62, 0), (.86, .75), (.92, 1), (.96, .5), (1, 0)):

@@ -268,6 +268,9 @@ def work(a, st):
         if now == 'default':
             st.setValue('wall', a.wall)
         w.wall(a.wall)
+    if a.boot_sound:
+        w.say('Changing the sound of the boot screen')
+        w.run(*BOOT, 'sound', a.boot_sound, limit=300)
     if a.boot:
         w.say('Changing the boot screen')
         kind = a.boot if a.boot in KINDS else 'factory' if a.boot == 'default' else ''
@@ -697,6 +700,9 @@ def window(st, page):
             r = QHBoxLayout()
             live = os.path.isdir('/cdrom/casper')
             r.addWidget(QLabel('You are trying Meridian from the USB stick: the start screen can only change once it is installed.' if live else 'The loading screen after you log in shows the same.'), 1)
+            self.loud = QCheckBox('Factory plays its sound', checked=not os.path.exists('/var/lib/meridian/no-boot-sound'), toolTip='While the computer starts. The startup sound of the desktop has its own box on the Themes page.')
+            self.loud.clicked.connect(lambda on: self.work(['--boot-sound', 'on' if on else 'off'], 'Turning the sound of Factory ' + ('on' if on else 'off'), after=self.load_boot))
+            r.addWidget(self.loud)
             self.save = QPushButton('Use this boot screen')
             self.save.setDefault(True)
             self.save.clicked.connect(self.save_boot)
@@ -851,11 +857,12 @@ def main():
     p.add_argument('--mode', choices=('light', 'dark'))
     p.add_argument('--wall', choices=WALLS)
     p.add_argument('--boot', choices=tuple(THEMES) + KINDS, help='only the boot screen; the last four are those of the Default theme')
+    p.add_argument('--boot-sound', choices=('on', 'off'), help='the sound of the boot screen Factory')
     p.add_argument('--extras', choices=('on', 'off'), help='desktop icons, clock and search field of the Windows themes')
     p.add_argument('--page', type=int, choices=(0, 1, 2), default=0, help='page to open')
     a = p.parse_args()
     from PyQt5.QtCore import QCoreApplication, QSettings
-    if not (a.mode or a.wall or a.theme or a.boot or a.extras):
+    if not (a.mode or a.wall or a.theme or a.boot or a.boot_sound or a.extras):
         from PyQt5.QtGui import QIcon
         from PyQt5.QtWidgets import QApplication
         app = QApplication(sys.argv[:1])

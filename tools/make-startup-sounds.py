@@ -1,7 +1,7 @@
 #!/usr/bin/python3
 """Makes the startup sounds of the themes. Every one is composed and synthesised here, in the manner of its time; none is a copy.
 The sound of the Default theme follows the score its designer drew: notes, times, swells and the three settings."""
-import os, subprocess, tempfile, wave
+import os, subprocess, sys, tempfile, wave
 import numpy as np
 
 R = 48000
@@ -206,5 +206,59 @@ def three_one():   # ta-daa: C major from a bright little brass band, through an
     s.save('31', .5, .45, (2, 9))
 
 
-for f in (default, mac, eleven, ten, ubuntu, seven, ninety_eight, three_one):
-    f()
+def factory():
+    """The boot screen Factory: the marimba, the pad and the chord of the desktop's own sound (D, A, E, F sharp, C sharp). The notes come quicker and quicker
+    until the flash (2.24 s); the logo lands on the whole chord (2.64 s). A wav file, because it is played before the system is there."""
+    flash, land = 2.24, 2.64
+    s = Sound(6.8, 21)
+
+    def bar(n, a, loud, pan, warmth=.45, ring=4.2):
+        x, f = np.clip(s.t - a, 0, None), hz(n)
+        b = np.sin(2 * np.pi * f * x) * np.exp(-x * ring) + warmth * .5 * np.sin(np.pi * f * x) * np.exp(-x * (ring + .8))
+        b += (1 - warmth) * (.42 * np.sin(2 * np.pi * f * 3.93 * x) * np.exp(-x * 17) + .14 * np.sin(2 * np.pi * f * 9.6 * x) * np.exp(-x * 42))
+        s.put(b * (s.t >= a) * s.ramp(a, a + .004) * loud, pan)
+
+    def pad(notes, env, air):
+        for n, l in notes:
+            for v in range(6):
+                f, ph, w = hz(n) * (1 + s.rng.normal(0, .0019)), s.rng.uniform(0, 6.28), .25 + .09 * v
+                tone = sum(np.sin(2 * np.pi * f * k * s.t + ph * k + .25 * np.sin(2 * np.pi * w * s.t + v)) * (.20 + .30 * air) ** (k - 1) / k ** .5 for k in range(1, 8))
+                s.put(tone * env * l / 3, .12 + .76 * v / 5)
+    up = np.clip(s.t / flash, 0, 1)
+    before = s.ramp(0, .5) * (1 - s.ramp(flash - .02, flash + .30))
+    pad((('D2', .30), ('D3', .30), ('A3', .20)), before * (.35 + .65 * up ** 1.6), up ** 2)
+    pad((('E4', .15), ('F#4', .15), ('C#5', .10)), s.ramp(.9, flash) * before, up ** 2)
+    at, gap = .08, .50   # the ball beats, softly
+    while at < flash - .08:
+        x = np.clip(s.t - at, 0, None)
+        s.put((s.t >= at) * np.sin(2 * np.pi * (55 * x + 1.4 * (1 - np.exp(-x * 26)))) * np.exp(-x * 9) * s.ramp(at, at + .008) * (.30 + .25 * at / flash))
+        at, gap = at + gap, gap * .86
+    run = ('A3', 'E4', 'F#4', 'A4', 'C#5', 'E5', 'F#5', 'A5', 'C#6', 'E6', 'F#6')
+    for i, n in enumerate(run):   # quicker and quicker, up into the light
+        q = i / len(run)
+        bar(n, .12 + (flash - .12) * (1 - (1 - q) ** 1.7), .40 + .10 * q, .5 + .32 * (-1) ** i * (.3 + .7 * q), .45 - .15 * q)
+    rush = np.clip((s.t - .8) / (flash - .8), 0, 1) ** 2.6 * (1 - s.ramp(flash, land))
+    s.put(s.noise(2400, 1500) * rush * .16)
+    s.put(s.noise(5200, 2600) * rush ** 1.5 * .10)
+    x = np.clip(s.t - land, 0, None)   # the logo: the whole chord
+    s.put((s.t >= land) * np.sin(2 * np.pi * (hz('D2') * x + 3 * (1 - np.exp(-x * 20)))) * np.exp(-x * 2.0) * s.ramp(land, land + .006) * 1.05)
+    for i, (n, l) in enumerate((('D3', .60), ('A3', .52), ('E4', .46), ('F#4', .46), ('C#5', .34), ('A5', .20))):
+        bar(n, land + .012 * i, l, .2 + .12 * i, .45, 2.4)
+    stay = s.ramp(land - .04, land + .35) * (1 - s.ramp(land + 1.2, 6.5)) ** 1.3
+    pad((('D3', .30), ('A3', .22), ('E4', .14), ('F#4', .19), ('C#5', .14)), stay, .68 * np.exp(-x * .5))
+    s.put(np.sin(2 * np.pi * hz('D2') * s.t) * stay * .30)
+    y = 2 * np.pi * hz('A5') * s.t
+    s.put(np.sin(y + .5 * np.sin(2 * np.pi * 4.4 * s.t)) * stay * .075, .62)
+    s.put(np.sin(y * 1.0021 + 1) * stay * .065, .36)
+    for i, n in enumerate(('E6', 'F#6', 'A6', 'C#6', 'E6')):
+        s.bell(n, land + .30 + .27 * i, .045, 2.4, .5 + .36 * (-1) ** i, rise=.012)
+    s.room(2.4, .30, 5200)
+    s.save('factory', .56, .8)
+    subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', HERE + 'factory.ogg', '-ar', '48000', '-ac', '2', '-c:a', 'pcm_s16le', '-map_metadata', '-1', '-fflags', '+bitexact', '-flags', '+bitexact', HERE + 'factory.wav'], check=True)
+    os.unlink(HERE + 'factory.ogg')
+
+
+if __name__ == '__main__':   # all of them, or those that are named
+    for f in (default, mac, eleven, ten, ubuntu, seven, ninety_eight, three_one, factory):
+        if len(sys.argv) < 2 or f.__name__ in sys.argv[1:]:
+            f()

@@ -4,6 +4,7 @@ import base64, glob, json, os, re, struct, sys, zlib
 
 HOME = '/var/lib/meridian'
 PLACE = HOME + '/boot'                      # Plymouth: ThemeDir=/var/lib/meridian, Theme=boot
+QUIET = HOME + '/no-boot-sound'             # Factory without its sound
 MARK = 'MERIDIAN-BOOT-SCREEN'
 LARGEST = 8000000
 KINDS = ('item', 'part', 'motion', 'cover', 'band', 'film')
@@ -200,8 +201,23 @@ def script(sc):
         out += '\nfirst = 0; if (Plymouth.GetMode() == "shutdown") first = %d; if (Plymouth.GetMode() == "reboot") first = %d;' % (sc['intro'] * 2, sc['intro'] * 2)
     else:
         out += '\nfirst = 0;'
-    out += '\n// 50 calls a second, a new picture every second one\nt = first; n = 0;\nfun refresh() {\n  t++; if (t %% 2) return;\n  n = Math.Int(t / 2); if (n >= %d) { n = %d; t = %d; }\n%s}\nPlymouth.SetRefreshFunction(refresh);\n' % (
-        sc['frames'], sc['intro'], sc['intro'] * 2, step)
+    out += '''
+// 50 calls a second, a new picture every second one. Plymouth tells the time, too: a computer that is too slow leaves pictures out and stays on time
+t = first; n = -1; began = -1; clock = 0; runs = 0;
+fun progress(time, part) {
+  if (began < 0) { if (runs > 0) began = time - (t - first) / 50; }
+  clock = time;
+}
+Plymouth.SetBootProgressFunction(progress);
+fun refresh() {
+  runs = 1; t++;
+  if (began >= 0) { v = first + (clock - began) * 50; if (v > t + 5) t = Math.Int(v); }
+  if (t >= %d) { v = Math.Int((t - %d) / %d) * %d; t -= v; began += v / 50; }
+  v = Math.Int(t / 2); if (v == n) return;
+  n = v;
+%s}
+Plymouth.SetRefreshFunction(refresh);
+''' % (sc['frames'] * 2, sc['intro'] * 2, (sc['frames'] - sc['intro']) * 2, (sc['frames'] - sc['intro']) * 2, step)
     # the question goes below the words
     ask = max([210] + [e['y'] + e['h'] / 2 for e in sc['els'] if e['img'] in ('name', 'starting', 'line') and not isinstance(e['y'], list)]) + 30
     return out + TAIL.replace('ASK', '%g' % ask).replace('INK', rgb(sc['ink'])).replace('NOTE', '0, 0, 0' if sum(int(sc['bottom'][i:i + 2], 16) for i in (1, 3, 5)) > 380 else '1, 1, 1')
@@ -212,6 +228,8 @@ def theme(sc):
     files = {n + '.png': d for n, d in sc['images'].items()}
     files['boot.plymouth'] = ('[Plymouth Theme]\nName=Meridian\nDescription=Meridian boot screen\nModuleName=script\n\n[script]\nImageDir=%s\nScriptFile=%s/boot.script\n' % (PLACE, PLACE)).encode()
     files['boot.script'] = script(sc).encode()
+    if 'forge0' in sc['images'] and sc['intro'] == 86 and not os.path.exists(QUIET):   # Factory at its own speed: meridian-boot-sound plays along
+        files['sound'] = b'factory\n'
     files['scene.json'] = json.dumps({k: v for k, v in sc.items() if k != 'images'}, separators=(',', ':')).encode()
     return files
 
