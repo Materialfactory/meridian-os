@@ -2,8 +2,8 @@
 """tools/make-factory-film.py [--frames 0,40,..] [--size WxH] OUTDIR: the pictures of the "Factory" boot screen, modelled and rendered with Blender (pip install bpy).
 A ball of light wobbles between two machines, brighter and brighter. tools/make-factory-film.py --pack OUTDIR puts the pictures together (numpy, Pillow)."""
 import math, os, random, sys
-COUNT, W, H = 72, 400, 250
-SECONDS = 3.6
+COUNT, W, H = 56, 400, 250
+SECONDS = 3.6   # what happens in it; it is played in 2.2
 
 
 def smooth(q):
@@ -247,7 +247,7 @@ def render(out, frames, w, h):
 
 
 def pack(out):
-    """light around what is bright, soft edges, the flash at the end; then 36 pictures on a sheet"""
+    """light around what is bright, soft edges, the flash at the end; then 28 pictures on a sheet"""
     import numpy as np
     from PIL import Image, ImageFilter
     here = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../files/usr/share/meridian/factory')
@@ -257,7 +257,7 @@ def pack(out):
     edge = np.clip((1 - far) / .42, 0, 1)   # a round picture with a wide soft edge
     edge = edge * edge * (3 - 2 * edge)
     middle = np.exp(-(((x - W / 2) / W * 1.6) ** 2 + ((y - H / 2) / H) ** 2) * 7)[..., None]
-    sheets = [np.zeros((6 * H, 6 * W, 4), np.uint8) for _ in range(2)]
+    sheets = [np.zeros((4 * H, 7 * W, 4), np.uint8) for _ in range(2)]
     for n in range(COUNT):
         q = n / (COUNT - 1)
         im = Image.open('%s/f%03d.png' % (out, n)).convert('RGBA')
@@ -273,8 +273,8 @@ def pack(out):
         cell = np.dstack([a, edge * 255 * smooth((n + 1) / 5)]).round().astype(int)
         cell[..., :3] = np.minimum(255, (cell[..., :3] + 2) // 4 * 4)   # few colours: a smaller file
         cell[cell[..., 3] == 0] = 0
-        i = n % 36
-        sheets[n // 36][i // 6 * H:i // 6 * H + H, i % 6 * W:i % 6 * W + W] = cell
+        i = n % 28
+        sheets[n // 28][i // 7 * H:i // 7 * H + H, i % 7 * W:i % 7 * W + W] = cell
     for i, s in enumerate(sheets):
         name = '%s/film%d.png' % (here, i)
         Image.fromarray(s).save(name, optimize=True)

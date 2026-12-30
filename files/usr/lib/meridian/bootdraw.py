@@ -470,7 +470,7 @@ def factory(add, ly, logo, lw, lh, white, there, total):
     """A ball of light wobbles between two machines until everything is bright (tools/make-factory-film.py); then the logo comes flying from the front."""
     for i in range(2):
         with open('/usr/share/meridian/factory/film%d.png' % i, 'rb') as f:
-            add('film%d' % i, f.read(), 1440, 900, 0, ly, 4, 1, [1 if i * white <= 2 * t < (i + 1) * white else 0 for t in range(total)], 'film', cells=[6, 6, round(i * white / 2), round((i + 1) * white / 2)])
+            add('film%d' % i, f.read(), 1440, 900, 0, ly, 4, 1, [1 if i * white <= 2 * t < (i + 1) * white else 0 for t in range(total)], 'film', cells=[7, 4, round(i * white / 2), round((i + 1) * white / 2)])
     if logo is not None:
         w, h, cw, ch, half = 1440, 900, 576, 360, max(1, round((there - white) / 2))
         soft, p = canvas(cw, ch)   # what comes near the edge fades
@@ -508,7 +508,7 @@ def factory(add, ly, logo, lw, lh, white, there, total):
             g.setColorAt(at, c)
         p.fillRect(im.rect(), g)
         p.end()
-        wave = [max(0.0, min(1.0, (t - there + 1) / (white * .16))) for t in range(total)]
+        wave = [max(0.0, min(1.0, (t - there + 1) / (white * .22))) for t in range(total)]
         add('ring', im, 1000, 1000, 0, ly, 1, [round((.2 + .8 * (1 - (1 - q) ** 2)) * 16) / 16 for q in wave], [.8 * (1 - q) ** 1.5 if q > 0 else 0 for q in wave], 'motion')
     k = white / 144
     im, p = canvas(16, 10)
@@ -541,7 +541,7 @@ def scene(spec):
     elif anim == 'flash':
         intro, frames = round(224 / speed), round(100 / speed)
     elif anim == 'factory':
-        intro, frames = round(132 / speed), round(100 / speed)
+        intro, frames = round(86 / speed), round(70 / speed)
     elif anim == 'splash':
         intro, frames = round(130 / speed), round(50 / speed)
     elif anim in ('blocks', 'band'):
@@ -588,9 +588,9 @@ def scene(spec):
     white = round(intro * 172 / 224)   # when the whole screen is white
     glows = anim in ('flash', 'factory')
     if anim == 'factory':
-        white = round(intro * 90 / 132)
-        there = white + round(intro * 14 / 132)   # the logo has landed
-    born = lambda t: smooth((t - white * (1 + 7 / 172)) / (white * 12 / 172)) if anim == 'flash' else smooth((t - there + 1) / (intro * .07))   # what comes out of the white
+        white = round(intro * 56 / 86)
+        there = white + round(intro * 10 / 86)   # the logo has landed
+    born = lambda t: smooth((t - white * (1 + 7 / 172)) / (white * 12 / 172)) if anim == 'flash' else smooth((t - there + 1) / (intro * .09))   # what comes out of the white
     morph = anim == 'lights' and s['logo'] == 'wave'
     if morph:   # the dots are one, at the right foot of the M; the line is in its middle, where the ball drops out; the M is complete and the ball on the ground
         meet, fall, drawn = round(intro * .47), round(intro * .47) + round(intro * .17), round(intro * .47) + 2 * round(intro * .17)
