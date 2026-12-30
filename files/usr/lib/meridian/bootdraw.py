@@ -12,7 +12,7 @@ BLUE, WHITE, BALL = '#4272d2', '#ffffff', '#89afee'
 FPS = 25
 DROPS = 20   # drops that the M is made of when the two dots burst
 STEPS = 28   # pictures of the M while it is drawn
-ANIMS = {'flash': 'Energy: white flash', 'orbit': 'Classic: three dots', 'splash': 'Splash: drops', 'lights': 'Dots that draw the logo', 'blocks': 'Moving blocks', 'band': 'Colour band at the bottom', 'ring': 'Dots in a ring', 'bar': 'Bar that fills', 'arc': 'Turning ring', 'none': 'Nothing moves'}
+ANIMS = {'factory': 'Factory: ball of light', 'flash': 'Energy: white flash', 'orbit': 'Classic: three dots', 'splash': 'Splash: drops', 'lights': 'Dots that draw the logo', 'blocks': 'Moving blocks', 'band': 'Colour band at the bottom', 'ring': 'Dots in a ring', 'bar': 'Bar that fills', 'arc': 'Turning ring', 'none': 'Nothing moves'}
 LOGOS = {'wave': 'Meridian logo', 'white': 'Logo in one colour', 'blue': 'Logo in blue', 'pixel': 'Logo in pixels', 'picture': 'My own picture', 'none': 'No picture'}
 BACKS = {'plain': 'Two colours', 'clouds': 'Sky with clouds'}
 
@@ -26,7 +26,7 @@ def version():
 
 
 STYLES = {
-    'default': dict(text='', text2='', top='#0b0f16', bottom='#0b0f16', ink='#ffffff', back='plain', logo='wave', anim='flash', speed=1.0),
+    'default': dict(text='', text2='', top='#0b0f16', bottom='#0b0f16', ink='#ffffff', back='plain', logo='wave', anim='factory', speed=1.0),
     '11': dict(text='', text2='', top='#000000', bottom='#000000', ink='#ffffff', back='plain', logo='blue', anim='arc', speed=1.0),
     '10': dict(text='', text2='', top='#000000', bottom='#000000', ink='#ffffff', back='plain', logo='blue', anim='ring', speed=1.0),
     'mac': dict(text='', text2='', top='#000000', bottom='#000000', ink='#ffffff', back='plain', logo='wave', anim='bar', speed=1.0),
@@ -36,7 +36,7 @@ STYLES = {
     '31': dict(text='Meridian OS', text2=('Version ' + version()).strip(), top='#000000', bottom='#000000', ink='#000000', back='plain', logo='pixel', anim='blocks', speed=1.0),
 }
 # the three boot screens of the Default theme: name on the button, movement, file
-KINDS = {'classic': ('Classic', 'orbit', 'classic'), 'energy': ('Energy', 'flash', 'default'), 'splash': ('Splash', 'splash', 'splash')}
+KINDS = {'factory': ('Factory', 'factory', 'default'), 'classic': ('Classic', 'orbit', 'classic'), 'energy': ('Energy', 'flash', 'energy'), 'splash': ('Splash', 'splash', 'splash')}
 for _k, _v in STYLES.items():
     _v['style'] = _k
 FONTS = {'default': ('Inter', 57), '11': ('Meridian UI', 50), '10': ('Meridian UI', 50), 'mac': ('Inter', 50), 'ubuntu': ('Ubuntu', 50), '7': ('Open Sans', 50), '98': ('Liberation Sans', 75), '31': ('P052', 50)}
@@ -461,6 +461,52 @@ def flash(add, ly, white, intro, total):
     add('flash', im, 960, 600, 0, 0, 0, 1, [up(t, .972) if t < white else 1 if t < hold else (1 - after(t)) ** 3.5 for t in range(total)], 'cover')
 
 
+def coming(q):
+    """how large the logo is while it flies in"""
+    return 1 + 3.4 * (1 - max(0.0, min(1.0, q))) ** 2.6
+
+
+def factory(add, ly, logo, lw, lh, white, there, total):
+    """A ball of light wobbles between two machines until everything is bright (tools/make-factory-film.py); then the logo comes flying from the front."""
+    for i in range(2):
+        with open('/usr/share/meridian/factory/film%d.png' % i, 'rb') as f:
+            add('film%d' % i, f.read(), 1440, 900, 0, ly, 4, 1, [1 if i * white <= 2 * t < (i + 1) * white else 0 for t in range(total)], 'film', cells=[6, 6, round(i * white / 2), round((i + 1) * white / 2)])
+    if logo is not None:
+        w, h, cw, ch, half = 1440, 900, 576, 360, max(1, round((there - white) / 2))
+        soft, p = canvas(cw, ch)   # what comes near the edge fades
+        p.scale(cw / 200, ch / 200)
+        g = QRadialGradient(QPointF(100, 100), 100)
+        for at, o in ((0, 1), (.62, 1), (.8, .55), (1, 0)):
+            g.setColorAt(at, QColor(0, 0, 0, round(255 * o)))
+        p.fillRect(QRectF(0, 0, 200, 200), g)
+        p.end()
+        light, k = halo(mark(640, '#3a9bff', '#3a7dff'), 220, 220 * BOX[3] / BOX[2])
+        sheet, p = canvas(5 * cw, 2 * ch)
+        for i in range(10):
+            cell, c = canvas(cw, ch)
+            c.translate(cw / 2, ch / 2)
+            c.scale(cw / w, cw / w)
+            for j in range(4):   # quick, so it leaves a trail
+                z = coming((i + 1 - .3 * (3 - j)) / 20)
+                c.setOpacity((.18, .28, .45, 1)[j])
+                if j == 3:
+                    c.drawImage(QRectF(-lw * k * z / 2, -(lh + lw * (k - 1)) * z / 2, lw * k * z, (lh + lw * (k - 1)) * z), light)
+                c.drawImage(QRectF(-lw * z / 2, -lh * z / 2, lw * z, lh * z), logo)
+            c.setOpacity(1)
+            c.resetTransform()
+            c.setCompositionMode(QPainter.CompositionMode_DestinationIn)
+            c.drawImage(0, 0, soft)
+            c.end()
+            p.drawImage(i % 5 * cw, i // 5 * ch, cell)
+        p.end()
+        add('film2', sheet, w, h, 0, ly, 4, 1, [1 if white <= t < white + half else 0 for t in range(total)], 'film', cells=[5, 2, white, white + half])
+    k = white / 144
+    im, p = canvas(16, 10)
+    p.fillRect(im.rect(), QColor(WHITE))
+    p.end()
+    add('flash', im, 960, 600, 0, 0, 0, 1, [smooth((t - 116 * k) / (26 * k)) ** 1.6 if t < white else max(0.0, 1 - (t - white) / (20 * k)) ** 1.7 for t in range(total)], 'cover')
+
+
 def scene(spec):
     s = dict(STYLES['default'])
     s.update(STYLES.get(spec.get('style'), {}))
@@ -471,7 +517,7 @@ def scene(spec):
 
     def add(name, im, w, h, x=0, y=0, z=1, sc=1, o=1, kind='item', **more):
         if name not in img:
-            img[name] = png(im)
+            img[name] = base64.b64encode(im).decode() if isinstance(im, bytes) else png(im)
         rnd = lambda v: [round(q, 4) for q in v] if isinstance(v, list) else round(v, 4)
         els.append(dict(img=name, w=round(w, 2), h=round(h, 2), x=rnd(x), y=rnd(y), z=z, s=rnd(sc), o=rnd(o), kind=kind, **more))
 
@@ -484,6 +530,8 @@ def scene(spec):
         intro, frames = round(130 / speed), round(70 / speed)
     elif anim == 'flash':
         intro, frames = round(224 / speed), round(100 / speed)
+    elif anim == 'factory':
+        intro, frames = round(200 / speed), round(100 / speed)
     elif anim == 'splash':
         intro, frames = round(130 / speed), round(50 / speed)
     elif anim in ('blocks', 'band'):
@@ -528,7 +576,11 @@ def scene(spec):
     burst = anim == 'splash'
     hit = round(intro * .50)   # where the two dots hit each other
     white = round(intro * 172 / 224)   # when the whole screen is white
-    born = lambda t: smooth((t - white * (1 + 7 / 172)) / (white * 12 / 172))   # what comes out of the white
+    glows = anim in ('flash', 'factory')
+    if anim == 'factory':
+        white = round(intro * .72)
+        there = white + round(intro * .10)   # the logo has landed
+    born = lambda t: smooth((t - white * (1 + 7 / 172)) / (white * 12 / 172)) if anim == 'flash' else smooth((t - there + 1) / (intro * .05))   # what comes out of the white
     morph = anim == 'lights' and s['logo'] == 'wave'
     if morph:   # the dots are one, at the right foot of the M; the line is in its middle, where the ball drops out; the M is complete and the ball on the ground
         meet, fall, drawn = round(intro * .47), round(intro * .47) + round(intro * .17), round(intro * .47) + 2 * round(intro * .17)
@@ -539,21 +591,26 @@ def scene(spec):
             o = [smooth((t - hit - 39 * k) / (6 * k)) for t in range(intro)] + [1.0] * frames
             pulse = [.75 * smooth((t - hit - 24 * k) / (30 * k)) for t in range(intro)] + [.55 + .2 * math.cos(2 * math.pi * i / frames) for i in range(frames)]
             add('glow', disc('#5aa8ff', 360, True), 520, 520, 0, ly, 1, 1, pulse, 'motion')
-        elif anim == 'flash':   # the logo itself glows, and the glow fades in and out
+        elif glows:   # the logo itself glows, and the glow fades in and out
             glow = [0.0 if t < white else 1.0 for t in range(intro)] + [.5 + .5 * math.cos(2 * math.pi * i / frames) for i in range(frames)]
             shine = mark(640, '#3a9bff', '#3a7dff') if s['logo'] == 'wave' else logo
             im, k = halo(shine, lw, lh)
             add('halo', im, lw * k, lh + lw * (k - 1), 0, ly, 1, 1, [(.08 + .92 * q) * born(t) for t, q in enumerate(glow)], 'motion')
             o = [(.76 + .24 * q) * born(t) for t, q in enumerate(glow)]
+            if anim == 'factory':   # the logo fades too; it is there as soon as it has landed
+                seen = white + max(1, round((there - white) / 2))   # until then it is part of the film
+                o = [.38 + .62 * q if t >= seen else 0 for t, q in enumerate(glow)]
+                size = [round(coming((t + 1 - white) / (there - white)), 4) if seen <= t < there else 1 for t in range(total)]
+                els[-1].update(o=[round((.05 + .95 * q) if t >= seen else 0, 4) for t, q in enumerate(glow)], s=size)
         elif anim == 'lights':
             o = [0.0] * intro + [1.0] * frames if morph else [smooth((i - intro * .72) / (intro * .28)) for i in range(intro)] + [1.0] * frames
             pulse = [0.0 if i < intro * .62 else .75 * smooth((i - intro * .62) / (intro * .38)) for i in range(intro)] + [.55 + .2 * math.cos(2 * math.pi * i / frames) for i in range(frames)]
             add('glow', disc('#5aa8ff', 360, True), 520, 520, 0, ly, 1, 1, pulse, 'motion')
         else:
             o = 1
-        add('logo', logo, lw, lh, 0, ly, 3 if burst else 2, 1, o)
+        add('logo', logo, lw, lh, 0, ly, 3 if burst else 2, size if anim == 'factory' else 1, o)
     # ---- words
-    later = [born(t) for t in range(total)] if anim == 'flash' else 1   # they are there after the flash
+    later = [born(t) for t in range(total)] if glows else 1   # they are there after the flash
     y = 163 if s['style'] == 'default' else row(272) if s['style'] == '31' else ly + (225 if s['style'] == '98' else 190)
     text = s['text'].strip()[:40]
     if not text and s['style'] == 'default':
@@ -580,17 +637,19 @@ def scene(spec):
     ay = 280 if s['style'] == 'default' else row(420) if s['style'] == '31' else y + (120 if s['text2'].strip() else 90)
     if anim == 'flash':
         flash(add, ly, white, intro, total)
+    if anim == 'factory':
+        factory(add, ly, logo, lw, lh, white, there, total)
     if burst:   # the two dots fly around, hit each other and burst; the drops become the logo
         for i, (c, way) in enumerate(zip(('#2b5cf0', '#6fc3ff'), collide(hit, ly))):   # dark blue and light blue
             xs, ys = zip(*(way(min(t, hit)) for t in range(total)))
             add('light%d' % i, disc(c, 200, True), 130, 130, list(xs), list(ys), 5, 1, [smooth(t / 10) if t < hit else max(0.0, 1 - (t - hit) / 3) for t in range(total)], 'motion')
         splash(add, place, ly, lw or 220, hit, intro, total, s['logo'] == 'wave')
-    if anim in ('orbit', 'flash') or burst:   # each dot glides through the centre on its own line, largest at the ends
+    if anim == 'orbit' or glows or burst:   # each dot glides through the centre on its own line, largest at the ends
         for i, c in enumerate(DOTS[::-1]):
             a = math.pi / 2 - i * math.pi * 2 / 3
-            co = [math.cos(2 * math.pi * ((2 if anim == 'flash' else 1) * (t - intro) / frames - i / 6)) for t in range(total)]
+            co = [math.cos(2 * math.pi * ((2 if glows else 1) * (t - intro) / frames - i / 6)) for t in range(total)]
             here = [smooth((t - intro * .86) / (intro * .14)) for t in range(intro)] + [1.0] * frames if burst else later   # after the splash
-            if anim == 'flash':   # they glow too, and that fades in and out a little
+            if glows:   # they glow too, and that fades in and out a little
                 soft = [(.62 + .38 * math.cos(2 * math.pi * max(0, t - intro) / frames)) * born(t) for t in range(total)]
                 add('shine%d' % i, gleam(c), 76, 76, [28 * q * math.cos(a) for q in co], [ay + 28 * q * math.sin(a) for q in co], 2, [(3 + 16 * abs(q)) / 19 for q in co], soft, 'motion')
             add('dot%d' % i, disc(c, 48, False), 19, 19, [28 * q * math.cos(a) for q in co], [ay + 28 * q * math.sin(a) for q in co], 3, [(3 + 16 * abs(q)) / 19 for q in co], here, 'motion')

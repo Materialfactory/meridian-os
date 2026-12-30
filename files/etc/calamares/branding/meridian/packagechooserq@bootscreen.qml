@@ -1,11 +1,13 @@
 import QtQuick 2.15
 import QtQuick.Layouts 1.15
 
-// The page that asks for the boot screen: three cards
+// The page that asks for the boot screen: four cards
 Rectangle {
     id: page
     color: "#f1f3f6"
     property var screens: [
+        { name: "Factory", picture: "boot-factory.png", line: "Big and bright",
+          points: ["A ball of light in a machine", "It gets brighter and brighter", "Then the logo flies in"], warning: "NOT RECOMMENDED FOR PHOTOSENSITIVE USERS" },
         { name: "Classic", picture: "boot-classic.png", line: "Calm and simple",
           points: ["The logo stands still", "Three small dots move below it"], warning: "" },
         { name: "Energy", picture: "boot-energy.png", line: "Fast and bright",
@@ -13,10 +15,11 @@ Rectangle {
         { name: "Splash", picture: "boot-splash.png", line: "Playful",
           points: ["Two dots hit each other", "They burst into drops", "The drops become the logo"], warning: "" }
     ]
-    property string chosen: "Energy"
+    property string chosen: "Factory"
     property bool careful: false   // the box at the bottom: nothing that flashes can be picked then
-    onCarefulChanged: if (careful && chosen === "Energy") pick("Classic")
-    function pick(name) { if (careful && name === "Energy") return; chosen = name; config.packageChoice = name; }
+    function flashes(name) { return name === "Factory" || name === "Energy"; }
+    onCarefulChanged: if (careful && flashes(chosen)) pick("Classic")
+    function pick(name) { if (careful && flashes(name)) return; chosen = name; config.packageChoice = name; }
     function onActivate() { pick(chosen); }
     function onLeave() { config.packageChoice = chosen; }
     Component.onCompleted: { if (config.packageChoice) chosen = config.packageChoice; pick(chosen); }
@@ -36,7 +39,7 @@ Rectangle {
         GridLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            columns: 3
+            columns: 2
             rowSpacing: 12
             columnSpacing: 12
             Repeater {
@@ -44,7 +47,7 @@ Rectangle {
                 Rectangle {
                     id: card
                     property bool on: page.chosen === modelData.name
-                    property bool off: page.careful && modelData.name === "Energy"
+                    property bool off: page.careful && page.flashes(modelData.name)
                     enabled: !off
                     opacity: off ? 0.45 : 1
                     Layout.fillWidth: true
@@ -64,28 +67,28 @@ Rectangle {
                     Accessible.checked: on
                     Rectangle {
                         id: badge
-                        anchors { left: parent.left; right: parent.right; top: parent.top; margins: 10 }
-                        height: width * 0.625; color: "#0b0f16"
+                        anchors { left: parent.left; top: parent.top; margins: 10 }
+                        width: parent.width * 0.42; height: width * 0.625; color: "#0b0f16"
                         Image { anchors.fill: parent; source: modelData.picture; fillMode: Image.PreserveAspectCrop; smooth: true; mipmap: true }
                     }
-                    Text { id: title; anchors { left: badge.left; leftMargin: 4; top: badge.bottom; topMargin: 10 } text: modelData.name; font.pixelSize: 17; font.weight: Font.DemiBold; color: "#1b2130" }
+                    Text { id: title; anchors { left: badge.right; leftMargin: 12; top: badge.top } text: modelData.name; font.pixelSize: 17; font.weight: Font.DemiBold; color: "#1b2130" }
                     Text { anchors { left: title.left; right: parent.right; rightMargin: 12; top: title.bottom } id: line; elide: Text.ElideRight; text: modelData.line; font.pixelSize: 12; color: "#4a5264" }
                     Rectangle {
-                        anchors { right: badge.right; rightMargin: 4; verticalCenter: title.verticalCenter }
+                        anchors { right: parent.right; rightMargin: 12; verticalCenter: title.verticalCenter }
                         width: 18; height: 18; radius: 9
                         color: card.on ? "#2f7dff" : "transparent"
                         border { width: 1.5; color: card.on ? "#2f7dff" : "#98a1b3" }
                         Rectangle { anchors.centerIn: parent; width: 7; height: 7; radius: 3.5; color: "white"; visible: card.on }
                     }
                     Column {
-                        anchors { left: parent.left; leftMargin: 14; right: parent.right; rightMargin: 12; top: line.bottom; topMargin: 10 }
-                        spacing: 5
+                        anchors { left: title.left; right: parent.right; rightMargin: 10; top: line.bottom; topMargin: 7 }
+                        spacing: 3
                         Repeater {
                             model: modelData.points
-                            Text { width: parent.width; wrapMode: Text.WordWrap; text: "\u2022  " + modelData; font.pixelSize: 13; color: "#2b3344" }
+                            Text { width: parent.width; wrapMode: Text.WordWrap; text: "\u2022  " + modelData; font.pixelSize: 12; color: "#2b3344" }
                         }
-                        Text { visible: modelData.warning !== ""; topPadding: 5; width: parent.width; wrapMode: Text.WordWrap; text: modelData.warning; font.pixelSize: 13; font.weight: Font.Bold; color: "#b3261e" }
                     }
+                    Text { visible: modelData.warning !== ""; anchors { left: badge.left; right: parent.right; rightMargin: 10; bottom: parent.bottom; bottomMargin: 9 } wrapMode: Text.WordWrap; text: modelData.warning; font.pixelSize: 12; font.weight: Font.Bold; color: "#b3261e" }
                     MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { card.forceActiveFocus(); page.pick(modelData.name); } }
                 }
             }
