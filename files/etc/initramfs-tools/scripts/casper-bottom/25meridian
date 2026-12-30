@@ -11,3 +11,9 @@ printf '[Autologin]\nUser=%s\nSession=plasma.desktop\n' "$USERNAME" >> /root/etc
 # the boot files on the stick cannot be rebuilt
 mv /root/usr/sbin/update-initramfs /root/usr/sbin/update-initramfs.distrib
 printf '#!/bin/sh\necho "update-initramfs is disabled in the live session"\n' > /root/usr/sbin/update-initramfs; chmod 755 /root/usr/sbin/update-initramfs
+# "Yes, I am photosensitive" in the start menu: Classic is the boot screen everywhere, and the installer begins with it
+if grep -qw meridian.photosensitive /proc/cmdline; then
+  chroot /root /usr/libexec/meridian-boot-screen first classic
+  sed -i 's/^default: Factory$/default: Classic/' /root/etc/calamares/modules/packagechooserq_bootscreen.conf
+  sed -i 's/property bool careful: false/property bool careful: true/' "/root/etc/calamares/branding/meridian/packagechooserq@bootscreen.qml"
+fi

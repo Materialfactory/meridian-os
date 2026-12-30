@@ -1,0 +1,14 @@
+desktop-image: "/boot/grub/bg.png"
+terminal-left: "0"
+terminal-top: "0"
+terminal-width: "100%"
+terminal-height: "100%"
+terminal-border: "0"
+title-text: ""
++ image { left = 8% top = 6% file = "logo.png" }
++ label { left = 8% top = 19% text = "Meridian OS" color = "#ffffff" }
++ image { left = 8% top = 27% file = "ask.png" }
++ label { left = 8% top = 35% width = 84% text = "The start of Meridian OS has bright, fast flashes. They can cause seizures in some people." color = "#ffffff" }
++ label { left = 8% top = 38% width = 84% text = "Yes: a calm start without flashes.   No: the normal start." color = "#ffffff" }
++ boot_menu { left = 8% top = 44% width = 44% height = 14% item_color = "#ffffff" selected_item_color = "#ffffff" item_height = 34 item_padding = 6 item_spacing = 6 selected_item_pixmap_style = "sel_*.png" scrollbar = false }
++ label { left = 8% top = 92% width = 84% text = "There is no timer. Arrow keys choose, Enter starts, Esc goes back." color = "#ffffff" }

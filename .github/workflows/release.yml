@@ -40,6 +40,7 @@ jobs:
           - Factory has its own sound while the computer starts, made from the notes of the desktop sound, which stays as it was. A box on the "Boot screen" page of Meridian Mixer turns it off.
           - The Windows 7 style keeps its own boot screen, with the line that draws the M.
           - Four boot screens to pick from for the Default theme, in the installer and on the "Boot screen" page of Meridian Mixer: Factory, Classic (the one from 2.0), Energy (two balls of light race until the screen flashes white) and Splash (the dots hit each other and burst into drops that become the logo). Factory and Energy flash brightly and are **not recommended for photosensitive users**; pick Classic or Splash instead.
+          - Before anything starts from the USB stick, the start menu asks **ARE YOU PHOTOSENSITIVE?** and waits, without a timer. "Yes" starts with the calm Classic screen and makes it the default in the installer; "No" keeps Factory.
 
           Everything from 2.0 is in it too: the new logo, desktop, wallpapers, blue pointer and the four editions.
 

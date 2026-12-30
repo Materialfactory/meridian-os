@@ -13,7 +13,7 @@ convert files/usr/share/plymouth/themes/meridian/logo.png -trim +repage -resize 
 cp /usr/share/grub/unicode.pf2 "$T/boot/grub/fonts/"
 convert files/usr/share/wallpapers/MeridianDawn/contents/images/2560x1600.jpg -resize 1280x800^ -gravity south -extent 1280x800 -define png:color-type=2 -depth 8 -interlace none "$T/boot/grub/bg.png"
 cat > "$T/boot/grub/grub.cfg" <<'G'
-set timeout=3
+set timeout=-1
 set default=0
 loadfont /boot/grub/fonts/unicode.pf2
 insmod all_video
@@ -24,24 +24,41 @@ terminal_output gfxterm
 insmod gfxmenu
 set theme=/boot/grub/theme/theme.txt
 export theme
-menuentry "Start Meridian OS" {
-  set gfxpayload=keep
-  linux /casper/vmlinuz boot=casper noprompt fsck.mode=skip quiet splash ---
-  initrd /casper/initrd
-}
-menuentry "Start Meridian OS (safe graphics)" {
-  linux /casper/vmlinuz boot=casper noprompt fsck.mode=skip nomodeset ---
-  initrd /casper/initrd
-}
-menuentry "Check this USB stick, then start" {
-  linux /casper/vmlinuz boot=casper noprompt quiet splash ---
-  initrd /casper/initrd
-}
-menuentry "Start with boot messages shown" {
-  linux /casper/vmlinuz boot=casper noprompt fsck.mode=skip console=tty0 console=ttyS0,115200 systemd.log_target=console ---
-  initrd /casper/initrd
-}
 G
+# Every way to start asks one thing first, without a timer: the default boot screen flashes. "Yes" is marked at the beginning, so that a key pressed by
+# accident never leads to the flashes. It adds a small second start image with the boot screen Classic; scripts/casper-bottom/25meridian does the rest.
+start() {   # title, kernel options, gfxpayload
+  cat <<E
+submenu "$1" {
+  set timeout=-1
+  set default=1
+  set theme=/boot/grub/theme/ask.txt
+  menuentry "No, I am not photosensitive" {
+    ${3:+set gfxpayload=$3}
+    linux /casper/vmlinuz boot=casper noprompt $2 ---
+    initrd /casper/initrd
+  }
+  menuentry "Yes, I am photosensitive" {
+    ${3:+set gfxpayload=$3}
+    linux /casper/vmlinuz boot=casper noprompt meridian.photosensitive $2 ---
+    initrd /casper/initrd /casper/calm
+  }
+}
+E
+}
+{ start "Start Meridian OS" "fsck.mode=skip quiet splash systemd.show_status=error" keep
+  start "Start Meridian OS (safe graphics)" "fsck.mode=skip nomodeset"
+  start "Check this USB stick, then start" "quiet splash systemd.show_status=error"
+  start "Start with boot messages shown" "fsck.mode=skip console=tty0 console=ttyS0,115200 systemd.log_target=console"; } >> "$T/boot/grub/grub.cfg"
+python3 -I - "$PWD" "$T/casper/calm" <<'P'
+import json, sys
+sys.path.insert(0, sys.argv[1] + '/files/usr/lib/meridian')
+import bootfiles
+files = bootfiles.theme(bootfiles.check(json.load(open(sys.argv[1] + '/files/usr/share/meridian/boot-screens/classic.json'))))
+del files['scene.json']
+files['sound'] = b''   # empty: no sound of Factory
+open(sys.argv[2], 'wb').write(bootfiles.cpio([('var/lib/meridian/boot/' + n, 0o100644, d) for n, d in sorted(files.items())]))
+P
 G=$R/usr/lib/grub
 cp "$G"/i386-pc/*.{mod,lst} "$T/boot/grub/i386-pc/"
 grub-mkimage -d "$G/i386-pc" -O i386-pc-eltorito -p /boot/grub -o "$T/boot/grub/i386-pc/eltorito.img" biosdisk iso9660 part_gpt part_msdos normal linux search configfile

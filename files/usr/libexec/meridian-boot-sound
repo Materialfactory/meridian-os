@@ -5,7 +5,7 @@
 #   meridian-boot-sound         go on
 WAV=/usr/share/meridian/sounds/factory.wav NOTE=/run/meridian-boot-sound
 now() { read -r up _ < /proc/uptime; h=${up#*.}; echo $(( ${up%.*} * 1000 + ${h#0} * 10 )); }   # thousandths of a second
-[ "$1" = start ] && [ -e /var/lib/meridian/boot/sound ] && echo $(( $(now) + 250 )) > $NOTE   # the pictures need a moment to be read
+[ "$1" = start ] && [ -s /var/lib/meridian/boot/sound ] && echo $(( $(now) + 250 )) > $NOTE   # the pictures need a moment to be read
 [ -s $NOTE ] || exit 0
 read -r began < $NOTE
 while :; do
