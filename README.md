@@ -30,9 +30,9 @@ On your own Ubuntu 24.04 computer:
 | `files/usr/bin/meridian-mixer` | Meridian Mixer: themes, light or dark, wallpapers, the boot screen editor |
 | `tools/make-startup-sounds.py` | makes the startup sound of every theme |
 | `files/usr/lib/meridian/` | draws boot screens and writes them for Plymouth |
-| `tools/` | draws the themes, icons, wallpapers and ready-made boot screens, and makes the sound of the Media Center |
+| `tools/` | draws the themes, icons, wallpapers, mouse pointers and ready-made boot screens, and makes the sound of the Media Center |
 | `files/usr/bin/meridian-media` | the Media Center of the 7 style |
-| `files/etc/calamares/` | the installer's settings |
+| `files/etc/calamares/` | the installer's settings and its Edition page; `files/usr/libexec/meridian-edition` sets the chosen edition up |
 | `2b-warm.sh` | logs in once at build time, so the first login need not prepare everything |
 | `gen/logo.js` | the logo; `node gen/art.js logo` writes its files |
 | `gen/art.js`, `gen/theme.py` | draw the icons and wallpapers, write the colours and window frames |

@@ -47,11 +47,17 @@ function ownStart(p, as) {
 function urls(names) {
     return names.map(function (a) { return "applications:" + a + ".desktop"; });
 }
+// the edition chosen in the installer (meridian-edition) pins its own programs
+var pins = String(ConfigFile("meridianrc", "Edition").readEntry("pins") || "").split(" ").filter(function (a) { return a; });
+var pro = String(ConfigFile("meridianrc", "Edition").readEntry("name")) === "Pro";
 function tasks(p, names) {
     var t = p.addWidget("org.kde.plasma.icontasks");
     t.currentConfigGroup = ["General"];
-    t.writeConfig("launchers", urls(names || ["org.kde.dolphin", "org.kde.falkon", "org.kde.konsole", "org.kde.kwrite", "org.kde.kolourpaint",
-        "org.kde.kcalc", "org.kde.discover", "meridian-mixer", "systemsettings"]));
+    names = names || ["org.kde.dolphin", "org.kde.falkon", "org.kde.konsole", "org.kde.kwrite", "org.kde.kolourpaint",
+        "org.kde.kcalc", "org.kde.discover", "meridian-mixer", "systemsettings"];
+    if (pro) names = names.filter(function (a) { return a !== "org.kde.kwrite"; });   // Kate takes its place
+    var more = pins.filter(function (a) { return names.indexOf(a) < 0; });
+    t.writeConfig("launchers", urls(names.slice(0, 2).concat(more, names.slice(2))));
     return t;
 }
 function clock(p, format, family, size, date) {   // date: 0 beside or below as it fits, 1 beside, 2 below
@@ -158,7 +164,7 @@ if (look === "98") {
     dock.height = Math.round(56 * u);
     dock.alignment = "center";
     dock.minimumLength = Math.round(200 * u);
-    dock.maximumLength = Math.round(screenGeometry(dock.screen).width - 2 * 300 * u);
+    dock.maximumLength = Math.round(screenGeometry(dock.screen).width - 2 * (pro ? 350 : 300) * u);
     ownStart(dock, "home");
     tasks(dock, ["org.kde.dolphin", "org.kde.falkon", "org.kde.konsole", "org.kde.kwrite", "org.kde.discover", "meridian-mixer", "systemsettings"]);
     var side = floatingPanel();
@@ -166,7 +172,11 @@ if (look === "98") {
     side.height = dock.height;
     side.alignment = "right";
     side.minimumLength = Math.round(120 * u);
-    side.maximumLength = Math.round(290 * u);
+    side.maximumLength = Math.round((pro ? 480 : 290) * u);
+    if (pro) {   // the four desktops, and how busy the computer is
+        side.addWidget("org.kde.plasma.pager");
+        side.addWidget("org.meridian.meters");
+    }
     side.addWidget("org.kde.plasma.systemtray");
     clock(side, "ddd d MMM", "Inter", 10, 2);
 } else {

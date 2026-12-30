@@ -14,7 +14,7 @@ name=Meridianubuntu
 Image=Meridianubuntu
 
 [kcminputrc][Mouse]
-cursorTheme=Breeze_Snow
+cursorTheme=Yaru
 
 [kwinrc][org.kde.kdecoration2]
 library=org.kde.kwin.aurorae

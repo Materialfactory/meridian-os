@@ -116,7 +116,7 @@ name=Meridian{'Day' if m=='Light' else 'Night'}
 Image=MeridianDawn
 
 [kcminputrc][Mouse]
-cursorTheme=breeze_cursors
+cursorTheme=meridian_cursors
 
 [kwinrc][org.kde.kdecoration2]
 library=org.kde.kwin.aurorae

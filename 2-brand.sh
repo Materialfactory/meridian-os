@@ -54,7 +54,7 @@ cr systemctl enable systemd-timesyncd systemd-resolved >/dev/null 2>&1
 cr systemctl enable --force sddm NetworkManager bluetooth >/dev/null 2>&1; cr systemctl set-default graphical.target
 cr systemctl enable meridian-graphics meridian-later.timer power-profiles-daemon thermald earlyoom >/dev/null 2>&1
 # not needed to reach the desktop: started later (meridian-later) or when something asks for them
-cr systemctl disable console-setup rsyslog dmesg e2scrub_reap ua-reboot-cmds ubuntu-advantage unattended-upgrades udisks2 accounts-daemon casper-md5check >/dev/null 2>&1
+cr systemctl disable console-setup rsyslog dmesg e2scrub_reap ua-reboot-cmds ubuntu-advantage unattended-upgrades udisks2 accounts-daemon casper-md5check ufw >/dev/null 2>&1
 ln -sf /usr/lib/systemd/system/rsyslog.service "$R/etc/systemd/system/syslog.service"   # its socket looks for it by this name
 cr systemctl disable systemd-networkd-wait-online NetworkManager-wait-online networkd-dispatcher motd-news.timer >/dev/null 2>&1 || true
 # Meridian Mixer needs this one to set the boot screen; without it the build must not go on

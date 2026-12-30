@@ -25,6 +25,14 @@ def memory():
     return '%.1f GB' % (os.sysconf('SC_PAGE_SIZE') * os.sysconf('SC_PHYS_PAGES') / 1024 ** 3)
 
 
+def edition():
+    try:
+        with open('/etc/meridian-edition', encoding='utf-8') as f:
+            return f.read().strip()
+    except OSError:
+        return ''
+
+
 class About(QWidget):
     def __init__(self):
         super().__init__()
@@ -49,9 +57,10 @@ class About(QWidget):
         form = QFormLayout()
         form.setContentsMargins(0, 10, 0, 10)
         form.setHorizontalSpacing(18)
-        for key, val in (('Version', '2.0'), ('Base', 'Ubuntu 24.04 LTS'), ('Kernel', platform.release()),
+        for key, val in (('Version', '2.0'), ('Edition', edition()), ('Base', 'Ubuntu 24.04 LTS'), ('Kernel', platform.release()),
                          ('Processor', processor()), ('Memory', memory())):
-            form.addRow(key, QLabel(val, textInteractionFlags=Qt.TextSelectableByMouse))
+            if val:
+                form.addRow(key, QLabel(val, textInteractionFlags=Qt.TextSelectableByMouse))
         v.addLayout(form)
         close = QPushButton('Close')
         close.setMinimumSize(110, 36)

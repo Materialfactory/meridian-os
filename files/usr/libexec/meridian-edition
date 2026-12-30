@@ -1,0 +1,30 @@
+#!/bin/sh
+# meridian-edition Home|Pro|Education|Enterprise: run by the installer inside the new system.
+# Every edition is the same system with the same programs; they differ in what is at hand and in how it is locked.
+case $1 in
+    Home) pins= ;;
+    Pro) pins="org.kde.kate org.kde.plasma-systemmonitor" ;;
+    Education) pins="org.kde.okular org.kde.kcalc org.kde.kolourpaint" ;;
+    Enterprise) pins="org.kde.plasma-systemmonitor" ;;
+    *) echo "unknown edition: $1" >&2; exit 1 ;;
+esac
+echo "$1" > /etc/meridian-edition
+sed -i '/^VARIANT/d' /usr/lib/os-release
+printf 'VARIANT="%s"\nVARIANT_ID=%s\n' "$1" "$(echo "$1" | tr A-Z a-z)" >> /usr/lib/os-release
+printf '[Edition]\nname=%s\npins=%s\n' "$1" "$pins" > /etc/xdg/meridianrc
+case $1 in Pro|Enterprise)   # nothing from outside gets in unasked
+    sed -i 's/^ENABLED=.*/ENABLED=yes/' /etc/ufw/ufw.conf
+    systemctl enable ufw ;;
+esac
+if [ "$1" = Pro ]; then
+    printf '\n[Desktops]\nNumber=4\nRows=2\n' >> /etc/xdg/kwinrc
+    printf '[General]\nMaxClipItems=200\n' > /etc/xdg/klipperrc
+    sed -i 's/^\[General\]$/&\nShowFullPath=true\nRememberOpenedTabs=true/' /etc/xdg/dolphinrc
+fi
+if [ "$1" = Enterprise ]; then
+    # the password is always asked for: at the start, and after three minutes away
+    printf '\n[Daemon]\nAutolock=true\nTimeout=3\nLockGrace=0\nLockOnResume=true\n' >> /etc/xdg/kscreenlockerrc
+    printf '[Autologin]\nUser=\nSession=\n' > /etc/sddm.conf.d/99-enterprise.conf
+    if [ -f /etc/sddm.conf ]; then sed -i 's/^User=.*/User=/' /etc/sddm.conf; fi
+fi
+exit 0

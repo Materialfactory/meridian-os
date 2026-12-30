@@ -41,7 +41,9 @@ jobs:
           - The Default boot screen keeps its three dots, in blue tones.
           - A redesigned Default desktop: a floating dock, a second island for the clock and status, a new start menu with search and your files, and its own buttons, fields and window frames. It starts in dark mode; light mode is one click away in Meridian Mixer.
           - The other themes look closer to what they are modelled on: buttons, menus, scroll bars and the bars of the file manager now change with the theme too.
-          - New wallpapers in sections: Blend (Dawn is the new default), Blocky and Light. The old wave wallpaper is gone.
+          - New wallpapers in sections: Blend (Dawn is the new default), Blocky (with the logo glowing in the middle) and Light. The old wave wallpaper is gone.
+          - A new blue mouse pointer, with a matching hand, text, resize and loading pointer.
+          - The installer asks for an edition: Home, Pro, Education or Enterprise. All are free and have the same programs. Pro has four desktops with a switcher, live processor and memory meters, a firewall that is on, a longer clipboard history, and the code editor and system monitor in the dock. Education has the reader, calculator and drawing program in the dock. Enterprise has the firewall on, always asks for the password and locks after 3 minutes. The installer is also easier to read.
           - Faster start. On our emulated test computer the desktop of an installed system was there after about 94 seconds, against about 126 seconds with 1.5. Real computers are much faster than that, and gain less.
           - The installed system starts without showing the boot menu. Hold Esc to see it. It still appears by itself when there is a second system.
           - A plainer text editor, KWrite, is included.

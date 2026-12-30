@@ -1,0 +1,2 @@
+/* the sidebar is dark on every page */
+#sidebarApp QPushButton { color: #ffffff; }

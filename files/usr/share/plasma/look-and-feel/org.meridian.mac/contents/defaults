@@ -14,7 +14,7 @@ name=Meridianmac
 Image=Meridianmac
 
 [kcminputrc][Mouse]
-cursorTheme=Breeze_Snow
+cursorTheme=breeze_cursors
 
 [kwinrc][org.kde.kdecoration2]
 library=org.kde.kwin.aurorae
