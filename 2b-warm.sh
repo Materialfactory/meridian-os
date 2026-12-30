@@ -4,6 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"; WORK=${WORK:-/var/tmp/meridian}; R=$WORK/root; O=$WORK/warm; L=$O/live; D=:71
 stop() {
+  set +e   # tidying up never fails the build: a program may end by itself just before it is stopped
   for p in $(ls /proc | grep -E '^[0-9]+$'); do [ "$(readlink /proc/$p/root 2>/dev/null)" = "$L" ] && kill -9 "$p" 2>/dev/null; done
   [ -n "${X:-}" ] && kill "$X" 2>/dev/null; sleep 1
   for m in tmp/.X11-unix dev/shm dev/pts dev proc sys run ""; do umount -l "$L/$m" 2>/dev/null; done; umount -l "$O" 2>/dev/null; true
