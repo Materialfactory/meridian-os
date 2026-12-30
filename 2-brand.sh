@@ -7,6 +7,7 @@ mount --bind /dev "$R/dev"; mount --bind /dev/pts "$R/dev/pts"; mount -t proc pr
 cr() { chroot "$R" env -i HOME=/root PATH=/usr/sbin:/usr/bin:/sbin:/bin LC_ALL=C DEBIAN_FRONTEND=noninteractive "$@"; }
 rm -rf "$R/usr/share/icons/MeridianDark" "$R/usr/share/plymouth/themes/meridian"   # links and pictures of an earlier run
 cp -r --no-preserve=ownership files/. "$R/"
+style/build.sh "$R/usr/lib/x86_64-linux-gnu/qt5/plugins/styles/libmeridianstyle.so"
 python3 tools/patch-appmenu.py "$R"
 for m in light dark mac 11 10 ubuntu 7 98 31; do
   L=$R/usr/share/plasma/look-and-feel/org.meridian.$m/contents
@@ -15,8 +16,8 @@ for m in light dark mac 11 10 ubuntu 7 98 31; do
   case $m in light|dark) p=default;; *) p=$m;; esac
   cp "files/usr/share/meridian/themes/preview-$p.png" "$L/previews/preview.png"
 done
-{ cat files/usr/share/color-schemes/MeridianLight.colors | sed '/^\[General\]/,/^$/d; /^\[KDE\]/,$d'
-  printf '\n[General]\nColorScheme=MeridianLight\nfont=Inter,10,-1,5,50,0,0,0,0,0\nmenuFont=Inter,10,-1,5,50,0,0,0,0,0\ntoolBarFont=Inter,10,-1,5,50,0,0,0,0,0\nsmallestReadableFont=Inter,9,-1,5,50,0,0,0,0,0\nfixed=JetBrains Mono,10,-1,5,50,0,0,0,0,0\nBrowserApplication=org.kde.falkon.desktop\n\n[WM]\nactiveFont=Inter,10,-1,5,57,0,0,0,0,0\n\n[Icons]\nTheme=Meridian\n\n[KDE]\nLookAndFeelPackage=org.meridian.light\nSingleClick=false\nwidgetStyle=Breeze\n'
+{ cat files/usr/share/color-schemes/MeridianDark.colors | sed '/^\[General\]/,/^$/d; /^\[KDE\]/,$d'
+  printf '\n[General]\nColorScheme=MeridianDark\nfont=Inter,10,-1,5,50,0,0,0,0,0\nmenuFont=Inter,10,-1,5,50,0,0,0,0,0\ntoolBarFont=Inter,10,-1,5,50,0,0,0,0,0\nsmallestReadableFont=Inter,9,-1,5,50,0,0,0,0,0\nfixed=JetBrains Mono,10,-1,5,50,0,0,0,0,0\nBrowserApplication=org.kde.falkon.desktop\n\n[WM]\nactiveFont=Inter,10,-1,5,57,0,0,0,0,0\n\n[Icons]\nTheme=MeridianDark\n\n[KDE]\nLookAndFeelPackage=org.meridian.dark\nSingleClick=false\nwidgetStyle=Meridian\n'
 } > "$R/etc/xdg/kdeglobals"
 # the dark icon set shares the light set's icons, apart from the logo, which is white there
 ln -sfn ../Meridian/places "$R/usr/share/icons/MeridianDark/places"
@@ -47,6 +48,9 @@ cr update-alternatives --install /usr/share/plymouth/themes/default.plymouth def
 cr update-alternatives --set default.plymouth /usr/share/plymouth/themes/meridian/meridian.plymouth
 # sddm: wait for the graphics driver (meridian-graphics), not for every device
 sed '/systemd-udev-settle/d' "$R/usr/lib/systemd/system/sddm.service" > "$R/etc/systemd/system/sddm.service"
+# the clock and the names of the network: after the screen, not before it
+for n in timesyncd resolved; do sed -e 's/^\(Before=.*\)sysinit\.target /\1/' -e 's/^WantedBy=.*/WantedBy=multi-user.target/' -e '0,/^After=/s//After=display-manager.service /' "$R/usr/lib/systemd/system/systemd-$n.service" > "$R/etc/systemd/system/systemd-$n.service"; rm -f "$R/etc/systemd/system/sysinit.target.wants/systemd-$n.service"; done
+cr systemctl enable systemd-timesyncd systemd-resolved >/dev/null 2>&1
 cr systemctl enable --force sddm NetworkManager bluetooth >/dev/null 2>&1; cr systemctl set-default graphical.target
 cr systemctl enable meridian-graphics meridian-later.timer power-profiles-daemon thermald earlyoom >/dev/null 2>&1
 # not needed to reach the desktop: started later (meridian-later) or when something asks for them

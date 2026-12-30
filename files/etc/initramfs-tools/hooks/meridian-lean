@@ -1,0 +1,10 @@
+#!/bin/sh -e
+# Leave out of the start image what this computer does not use. With an encrypted disk, or one with btrfs, those parts stay.
+# Emulated computers win some four seconds. A start image made later looks again.
+case "$1" in prereqs) echo "btrfs cryptroot cryptopensc cryptgnupg-sc console_setup kbd ntfs_3g plymouth"; exit 0;; esac
+cd "$DESTDIR/scripts" 2>/dev/null || exit 0
+if ! grep -qsE '^[^#[:space:]]' /etc/crypttab; then   # no password to type before the system starts
+  rm -f local-top/cryptroot local-top/cryptopensc local-block/cryptroot local-bottom/cryptroot local-bottom/cryptopensc local-bottom/cryptgnupg-sc init-top/console_setup
+fi
+grep -qsE '^[^#].*[[:space:]]btrfs[[:space:]]' /etc/fstab || rm -f local-premount/btrfs
+exit 0

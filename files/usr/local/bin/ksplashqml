@@ -17,6 +17,6 @@ while kill -0 $wait 2>/dev/null; do
   [ -z "$paused" ] && kwin suspend && paused=1
 done
 [ -n "$paused" ] && kwin resume
-sleep 2; kill $old $new 2>/dev/null
+sleep .7; kill $old $new 2>/dev/null
 sleep 60; rmdir "$lock" 2>/dev/null
 exit 0

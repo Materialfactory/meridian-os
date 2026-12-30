@@ -38,12 +38,6 @@ function floatingPanel() {
     return new Panel;
 }
 
-function start(p) {
-    var k = p.addWidget("org.kde.plasma.kickoff");
-    k.currentConfigGroup = ["General"];
-    k.writeConfig("icon", "meridian-start");
-    k.writeConfig("favoritesPortedToKAstats", false);
-}
 // the start menu that goes with the theme
 function ownStart(p, as) {
     var k = p.addWidget("org.meridian.start");
@@ -56,7 +50,7 @@ function urls(names) {
 function tasks(p, names) {
     var t = p.addWidget("org.kde.plasma.icontasks");
     t.currentConfigGroup = ["General"];
-    t.writeConfig("launchers", urls(names || ["org.kde.dolphin", "org.kde.falkon", "org.kde.konsole", "org.kde.kate", "org.kde.kolourpaint",
+    t.writeConfig("launchers", urls(names || ["org.kde.dolphin", "org.kde.falkon", "org.kde.konsole", "org.kde.kwrite", "org.kde.kolourpaint",
         "org.kde.kcalc", "org.kde.discover", "meridian-mixer", "systemsettings"]));
     return t;
 }
@@ -155,32 +149,31 @@ if (look === "98") {
     side.alignment = "right";
     side.minimumLength = tall;
     side.maximumLength = tall;
-    tasks(side, ["org.kde.falkon", "org.kde.dolphin", "org.kde.kate", "org.kde.discover", "meridian-mixer", "systemsettings", "org.kde.konsole"]).writeConfig("fill", true);
+    tasks(side, ["org.kde.falkon", "org.kde.dolphin", "org.kde.kwrite", "org.kde.discover", "meridian-mixer", "systemsettings", "org.kde.konsole"]).writeConfig("fill", true);
     side.addWidget("org.kde.plasma.trash");
     ownStart(side);
-} else if (mix < 2) {
-    var up = new Panel;
-    up.location = "top";
-    up.height = Math.round(30 * u);
-    up.addWidget("org.kde.plasma.appmenu");
-    up.addWidget("org.kde.plasma.panelspacer");
-    up.addWidget("org.kde.plasma.systemtray");
-    clock(up, "ddd d MMM", "", 0, 1);
-
+} else if (screenGeometry(0).width >= 1240) {   // two islands: programs in the middle, what is going on at the right
     var dock = floatingPanel();
     dock.location = "bottom";
-    dock.height = Math.round(58 * u);
+    dock.height = Math.round(56 * u);
     dock.alignment = "center";
     dock.minimumLength = Math.round(200 * u);
-    dock.maximumLength = Math.round(screenGeometry(dock.screen).width * 0.9);
-    start(dock);
-    tasks(dock);
-    dock.addWidget("org.kde.plasma.trash");
+    dock.maximumLength = Math.round(screenGeometry(dock.screen).width - 2 * 300 * u);
+    ownStart(dock, "home");
+    tasks(dock, ["org.kde.dolphin", "org.kde.falkon", "org.kde.konsole", "org.kde.kwrite", "org.kde.discover", "meridian-mixer", "systemsettings"]);
+    var side = floatingPanel();
+    side.location = "bottom";
+    side.height = dock.height;
+    side.alignment = "right";
+    side.minimumLength = Math.round(120 * u);
+    side.maximumLength = Math.round(290 * u);
+    side.addWidget("org.kde.plasma.systemtray");
+    clock(side, "ddd d MMM", "Inter", 10, 2);
 } else {
     var task = new Panel;
     task.location = "bottom";
     task.height = Math.round(48 * u);
-    start(task);
+    ownStart(task, "home");
     tasks(task);
     task.addWidget("org.kde.plasma.systemtray");
     clock(task, "ddd d MMM", "", 0, 0);

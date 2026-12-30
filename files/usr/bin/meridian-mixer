@@ -13,7 +13,18 @@ THEMES = {'default': ('Default', 'Meridian as it comes, light or dark'),
           '31': ('Windows 3.1 style', 'Program Manager, and icons at the bottom of the desktop')}
 FONTS = {'default': ('Inter,10', 'Inter,9', 'Inter,10,-1,5,57'), '11': ('Meridian UI,9', 'Meridian UI,8', 'Meridian UI,9,-1,5,50'), '10': ('Meridian UI,9', 'Meridian UI,8', 'Meridian UI,9,-1,5,50'), 'mac': ('Inter,10', 'Inter,9', 'Inter,10,-1,5,63'), 'ubuntu': ('Ubuntu,11', 'Ubuntu,9', 'Ubuntu,11,-1,5,75'),
          '7': ('Meridian UI,9', 'Meridian UI,8', 'Meridian UI,9,-1,5,50'), '98': ('Meridian Pixel,9', 'Meridian Pixel,8', 'Meridian Pixel,9,-1,5,75'), '31': ('Meridian Pixel,9', 'Meridian Pixel,8', 'Meridian Pixel,10,-1,5,75')}
-STYLES = {'7': 'Fusion', '98': 'Windows', '31': 'Windows'}   # of buttons and menus
+STYLES = {'default': 'Meridian', '11': 'Meridian11', '10': 'Meridian10', '7': 'Meridian7', '98': 'Meridian98', '31': 'Meridian31', 'mac': 'MeridianMac', 'ubuntu': 'MeridianUbuntu'}   # of buttons and menus (style/)
+# the bars of the file manager: name of the bar, where the words stand, size of the pictures, its buttons ("-": a line)
+FILES = {'default': (('mainToolBar', 'icononly', 16, 'go_back go_forward url_navigators toggle_search'), ('commandBar', 'icontextright', 16, 'create_dir - edit_cut edit_copy edit_paste renamefile movetotrash - sort view_mode - hamburger_menu')),
+         '11': (('mainToolBar', 'icononly', 16, 'go_back go_forward go_up redisplay url_navigators toggle_search'), ('commandBar', 'icontextright', 16, 'create_dir - edit_cut edit_copy edit_paste renamefile movetotrash - sort view_mode - hamburger_menu')),
+         '10': (('commandBar', 'textundericon', 22, 'add_to_places edit_copy edit_paste edit_cut - movetotrash renamefile - create_dir properties - view_mode'), ('mainToolBar', 'icononly', 16, 'go_back go_forward go_up url_navigators toggle_search')),
+         '7': (('mainToolBar', 'icononly', 22, 'go_back go_forward url_navigators toggle_search'), ('commandBar', 'textonly', 16, 'hamburger_menu create_dir view_mode sort')),
+         '98': (('mainToolBar', 'textundericon', 22, 'go_back go_forward go_up - edit_cut edit_copy edit_paste - edit_undo - movetotrash properties - view_mode'), ('addressBar', 'icononly', 16, 'url_navigators')),
+         '31': (('addressBar', 'icononly', 16, 'url_navigators'),),
+         'mac': (('mainToolBar', 'icononly', 16, 'go_back go_forward url_navigators icons details compact - create_dir movetotrash hamburger_menu toggle_search'),),
+         'ubuntu': (('mainToolBar', 'icononly', 16, 'go_back go_forward url_navigators toggle_search icons details hamburger_menu'),)}
+WORDS = {'default': {'create_dir': 'New', 'sort': 'Sort', 'view_mode': 'View'}, '11': {'create_dir': 'New', 'sort': 'Sort', 'view_mode': 'View'}, '10': {'edit_cut': 'Cut', 'edit_copy': 'Copy', 'add_to_places': 'Pin', 'movetotrash': 'Delete', 'renamefile': 'Rename', 'create_dir': 'New folder', 'view_mode': 'View'},
+         '7': {'hamburger_menu': 'Organize', 'create_dir': 'New folder', 'view_mode': 'Views', 'sort': 'Arrange by'}, '98': {'edit_cut': 'Cut', 'edit_copy': 'Copy', 'movetotrash': 'Delete', 'view_mode': 'Views', 'edit_undo': 'Undo', 'go_up': 'Up'}}
 # what stands on the desktop: file name, name, icon, address
 DESK = {'11': [('d', 'Recycle Bin', 'user-trash', 'trash:/')], '7': [('d', 'Recycle Bin', 'user-trash', 'trash:/')], 'ubuntu': [('home', 'Home', 'user-home', 'file://$HOME')],
         '98': [('a', 'My Computer', 'computer', 'file:///'), ('d', 'Recycle Bin', 'user-trash', 'trash:/')]}
@@ -25,8 +36,14 @@ DESK['mac'] = [('hd', 'Meridian HD', 'drive-harddisk', 'file:///')]
 DESK['10'], MORE['10'] = DESK['11'], MORE['11']
 WINDOWS = ('11', '10', '7', '98', '31')
 LAYOUT = '/usr/share/meridian/layout.js'
+BARS = {'dark': 'MeridianNight', 'light': 'MeridianDay'}   # of the Default theme
 BUTTONS = {0: ('XIA', ''), 1: ('', 'IAX'), 2: ('', 'IAX'), 'mac': ('XIA', ''), '11': ('M', 'IAX'), '10': ('M', 'IAX'), 'ubuntu': ('', 'IAX'), '7': ('', 'IAX'), '98': ('M', 'IAX'), '31': ('X', 'IA')}
-WALLS = {'Horizon': 'Horizon', 'Ridge': 'Ridge', 'Slate': 'Slate', 'mac': 'Hills', '11': 'Bloom', '10': 'Light beams', 'ubuntu': 'Aubergine', '7': 'Blue light', '98': 'Teal', '31': 'Small waves'}
+WALLPAPERS = {
+    'Blend': {'Dawn': 'Dawn', 'Neon': 'Neon', 'Dusk': 'Dusk', 'Midnight': 'Midnight', 'Coral': 'Coral', 'Lagoon': 'Lagoon'},
+    'Blocky': {'Circuit': 'Circuit', 'Curl': 'Curl'},
+    'Light': {'Fan': 'Fan', 'City': 'Skyline', 'Arches': 'Arches', 'Eclipse': 'Eclipse', 'Comb': 'Honeycomb', 'Shutters': 'Shutters', 'Ridge': 'Ridge'},
+    'From the themes': {'mac': 'Hills', '11': 'Bloom', '10': 'Light beams', 'ubuntu': 'Aubergine', '7': 'Blue light', '98': 'Teal', '31': 'Small waves'}}
+WALLS = {n: label for part in WALLPAPERS.values() for n, label in part.items()}
 BOOT = ['pkexec', '/usr/libexec/meridian-boot-screen']
 HOME = os.path.expanduser('~')
 PICTURE = os.path.join(os.environ.get('XDG_DATA_HOME') or HOME + '/.local/share', 'meridian', 'boot-picture.png')
@@ -86,7 +103,7 @@ class Work:
             self.conf('kdeglobals', ['General'], key, f[0] + ',-1,5,50,0,0,0,0,0')
         self.conf('kdeglobals', ['General'], 'smallestReadableFont', f[1] + ',-1,5,50,0,0,0,0,0')
         self.conf('kdeglobals', ['WM'], 'activeFont', f[2] + ',0,0,0,0,0')
-        self.conf('kdeglobals', ['KDE'], 'widgetStyle', STYLES.get(theme, 'Breeze'))
+        self.conf('kdeglobals', ['KDE'], 'widgetStyle', STYLES[theme])
         for kind in (1, 2):   # fonts, style of buttons and menus
             m = QDBusMessage.createSignal('/KGlobalSettings', 'org.kde.KGlobalSettings', 'notifyChange')
             m.setArguments([kind, 0])
@@ -135,6 +152,37 @@ class Work:
         elif os.path.exists(path):
             os.unlink(path)
 
+    def files(self, theme):
+        """the file manager with the bars of that system; bars the user has arranged by hand stay"""
+        mark = '<!-- made by Meridian Mixer -->'
+        path = os.path.join(os.environ.get('XDG_DATA_HOME') or HOME + '/.local/share', 'kxmlgui5', 'dolphin', 'dolphinui.rc')
+        try:
+            with open(path) as f:
+                mine = mark in f.read()
+        except OSError:
+            mine = True
+        if mine and theme in FILES:
+            bars = '' if theme != '31' else '<ToolBar noMerge="1" name="mainToolBar" hidden="true"><text>mainToolBar</text><Action name="go_back"/><Action name="go_forward"/></ToolBar>\n'
+            english = os.environ.get('LANG', 'en').startswith(('en', 'C'))
+            bars += ''.join('<ToolBar noMerge="1" name="%s" iconText="%s" iconSize="%d" newline="%s"><text>%s</text>%s</ToolBar>\n' % (
+                name, words, size, 'true' if i else 'false', name, ''.join('<Separator/>' if a == '-' else '<Action name="%s"/>' % a for a in what.split())) for i, (name, words, size, what) in enumerate(FILES[theme]))
+            quiet = {'default': 'edit_cut edit_copy edit_paste renamefile movetotrash', '11': 'edit_cut edit_copy edit_paste renamefile movetotrash', '7': '', '10': '', '98': ''}.get(theme, '').split()
+            props = ''.join('<Action name="%s" priority="0"/>' % a for a in quiet) + (''.join('<Action name="%s" iconText="%s"/>' % x for x in WORDS.get(theme, {}).items()) if english else '')
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open('/usr/share/meridian/files/dolphinui.rc') as a, open(path, 'w') as b:
+                b.write(a.read().replace('@MARK@', mark).replace('@BARS@', bars).replace('@PROPERTIES@', props))
+        elif mine and os.path.exists(path):
+            os.unlink(path)
+        plain = theme == 'default'
+        rc = [('dolphinrc', ['MainWindow'], 'MenuBar', 'Enabled' if theme in ('10', '98', '31') else 'Disabled'), ('dolphinrc', ['General'], 'EditableUrl', 'true' if theme in ('98', '31') else 'false'),
+              ('dolphinrc', ['General'], 'ShowZoomSlider', 'true' if plain or theme == 'mac' else 'false'), ('dolphinrc', ['General'], 'ShowSpaceInfo', 'false')]
+        for name in ('mainToolBar', 'commandBar', 'addressBar'):
+            self.run('kwriteconfig5', '--file', 'dolphinrc', '--group', 'MainWindow', '--group', 'Toolbar ' + name, '--key', 'ToolButtonStyle', '--delete', '')
+        for r in rc:
+            self.conf(*r)
+        from PyQt5.QtCore import QSettings
+        QSettings('meridian', 'files').remove('arranged')
+
     def manager(self, wanted):
         """Program Manager opens by itself with the 3.1 theme, and only then"""
         path = os.path.join(os.environ.get('XDG_CONFIG_HOME') or HOME + '/.config', 'autostart', 'meridian-programs.desktop')
@@ -151,6 +199,7 @@ class Work:
     def mode(self, m):
         self.say('Changing the colours')
         self.run('plasma-apply-lookandfeel', '-a', 'org.meridian.' + m)
+        self.run('plasma-apply-desktoptheme', BARS[m])
 
     def theme(self, t):
         self.st.setValue('theme', t)
@@ -158,18 +207,17 @@ class Work:
         plain = t == 'default'
         self.manager(False)
         self.say('Changing colours, icons and frames')
-        self.run('plasma-apply-lookandfeel', '-a', 'org.meridian.' + (self.st.value('mode', 'light') if plain else t))
+        self.run('plasma-apply-lookandfeel', '-a', 'org.meridian.' + (self.st.value('mode', 'dark') if plain else t))
         # by way of another one: else the tool finds the new name already set and never tells the bars
-        for name in ('breeze-light', 'default' if plain else 'Meridian' + t):
+        for name in ('breeze-light', BARS[self.st.value('mode', 'dark')] if plain else 'Meridian' + t):
             self.run('plasma-apply-desktoptheme', name)
         self.fonts(t)
-        # the old file managers had their menus in view
-        self.conf('dolphinrc', ['MainWindow'], 'MenuBar', 'Enabled' if t in ('98', '31') else 'Disabled')
+        self.files(t)
         self.say('Moving the bars')
         self.layout(1 if plain else 2, t)
         self.buttons(1 if plain else t)
         self.say('Changing the wallpaper')
-        self.st.setValue('shown', self.st.value('wall', 'Horizon') if plain else t)
+        self.st.setValue('shown', self.st.value('wall', 'Dawn') if plain else t)
         self.wall(self.st.value('shown'))
         self.desk(t)
         if t == '31':
@@ -202,7 +250,7 @@ def work(a, st):
             now = 'default'
         else:
             w.mode(a.mode)
-            w.wall(st.value('shown', st.value('wall', 'Horizon')))
+            w.wall(st.value('shown', st.value('wall', 'Dawn')))
     if a.wall:
         w.say('Changing the wallpaper')
         st.setValue('shown', a.wall)
@@ -223,7 +271,7 @@ def window(st, page):
     from concurrent.futures import ThreadPoolExecutor
     from PyQt5.QtCore import QProcess, QRectF, QSize, Qt, QTimer, pyqtSignal
     from PyQt5.QtGui import QColor, QIcon, QImage, QKeySequence, QLinearGradient, QPainter, QPixmap
-    from PyQt5.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QColorDialog, QComboBox, QFileDialog, QFormLayout, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QProgressBar,
+    from PyQt5.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QColorDialog, QComboBox, QFileDialog, QFormLayout, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QProgressBar, QScrollArea,
                                  QPushButton, QShortcut, QSizePolicy, QSlider, QTabWidget, QToolButton, QVBoxLayout, QWidget)
     import bootdraw
 
@@ -521,7 +569,7 @@ def window(st, page):
             self.head(v, 'Light or dark')
             h = QHBoxLayout()
             self.modes = QButtonGroup(self)
-            for m in ('light', 'dark'):
+            for m in ('dark', 'light'):
                 b = QPushButton(m.capitalize(), checkable=True)
                 b.setProperty('value', m)
                 b.setMinimumHeight(38)
@@ -530,20 +578,31 @@ def window(st, page):
                 h.addWidget(b)
             v.addLayout(h)
             self.head(v, 'Wallpaper')
-            g = QGridLayout()
             self.walls = QButtonGroup(self)
-            for i, (n, label) in enumerate(WALLS.items()):
-                b = QToolButton(text=label, checkable=True, toolButtonStyle=Qt.ToolButtonTextUnderIcon)
-                b.setProperty('value', n)
-                b.setIcon(QIcon('/usr/share/wallpapers/Meridian%s/contents/screenshot.png' % n))
-                b.setIconSize(QSize(150, 94))
-                b.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
-                b.clicked.connect(lambda _, n=n: self.work(['--wall', n], 'Changing the wallpaper'))
-                self.walls.addButton(b)
-                g.addWidget(b, i // 4, i % 4)
-            v.addLayout(g)
+            for part, names in WALLPAPERS.items():
+                t = QLabel(part)
+                t.setStyleSheet('font-weight: 600; margin-top: 6px')
+                v.addWidget(t)
+                g = QGridLayout()
+                for i, (n, label) in enumerate(names.items()):
+                    b = QToolButton(text=label, checkable=True, toolButtonStyle=Qt.ToolButtonTextUnderIcon)
+                    b.setProperty('value', n)
+                    b.setIcon(QIcon('/usr/share/wallpapers/Meridian%s/contents/screenshot.png' % n))
+                    b.setIconSize(QSize(150, 94))
+                    b.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
+                    b.clicked.connect(lambda _, n=n: self.work(['--wall', n], 'Changing the wallpaper'))
+                    self.walls.addButton(b)
+                    g.addWidget(b, i // 4, i % 4)
+                for i in range(4):
+                    g.setColumnStretch(i, 1)
+                v.addLayout(g)
             v.addStretch(1)
-            return w
+            s = QScrollArea(widgetResizable=True, frameShape=QScrollArea.NoFrame)
+            s.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+            s.setWidget(w)
+            s.viewport().setAutoFillBackground(False)
+            w.setAutoFillBackground(False)
+            return s
 
         def page_boot(self):
             w = QWidget()
@@ -616,7 +675,7 @@ def window(st, page):
         def refresh(self):
             """show what is set now"""
             now = st.value('theme', 'default')
-            for group, value in ((self.themes, now), (self.modes, st.value('mode', 'light') if now == 'default' else ''), (self.walls, st.value('shown', st.value('wall', 'Horizon')))):
+            for group, value in ((self.themes, now), (self.modes, st.value('mode', 'dark') if now == 'default' else ''), (self.walls, st.value('shown', st.value('wall', 'Dawn')))):
                 group.setExclusive(False)
                 for b in group.buttons():
                     b.setChecked(b.property('value') == value)

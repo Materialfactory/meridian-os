@@ -1,18 +1,23 @@
 #!/bin/sh
 # Keep the loading screen up until the desktop's bars are there (they shrink the free area), so no black screen follows it.
-# A desktop without bars (Windows 3.1 style) is ready with its Program Manager, any other one ten seconds after the desktop itself.
-max=10; case ":$XDG_CONFIG_DIRS:" in *:/usr/share/meridian/light-graphics:*) max=240;; esac
-n=0; seen=0
-while [ $n -lt $max ]; do
-  # "1440, 900" and "0, 30, 1440, 870": ready once both exist and differ in size
-  set -- $(xprop -root _NET_DESKTOP_GEOMETRY _NET_WORKAREA 2>/dev/null | sed -n 's/.*= //p' | tr -d ,)
-  [ $# -ge 6 ] && [ "$1 $2" != "$5 $6" ] && break
-  if [ $((n%4)) = 3 ]; then
-    for w in $(xprop -root _NET_CLIENT_LIST 2>/dev/null | sed -n 's/.*# //p' | tr -d ,); do
-      case "$(xprop -id "$w" WM_CLASS _NET_WM_WINDOW_TYPE 2>/dev/null)" in *meridian-programs*) break 2;; *TYPE_DESKTOP*) seen=$((seen+1));; esac
-    done
-    [ $seen -ge 6 ] && break
-  fi
-  sleep 0.5; n=$((n+1))
-done
+# A desktop without bars (Windows 3.1 style) is ready with its Program Manager, any other one a little after the desktop itself.
+# Nothing here looks again and again: xprop -spy sleeps until something changes, which leaves slow computers their time.
+max=10; case ":$XDG_CONFIG_DIRS:" in *:/usr/share/meridian/light-graphics:*) max=120;; esac
+# xprop only follows what is there already, and at login that is nothing yet
+n=0; until xprop -root _NET_WORKAREA 2>/dev/null | grep -q ' = ' || [ $n -ge $max ]; do sleep 1; n=$((n+1)); done
+# "1440, 900", then "0, 30, 1440, 870": ready once both exist and differ in size
+timeout $max xprop -root -spy _NET_DESKTOP_GEOMETRY _NET_WORKAREA _NET_CLIENT_LIST 2>/dev/null | {
+  full=; area=
+  while read -r name is v; do
+    case $is in =|window) ;; *) continue;; esac   # "= 1440, 900", "window id # 0x1, 0x2"; anything else says there is none
+    v=$(printf %s "$v" | tr -d ,)
+    case $name in
+      _NET_DESKTOP_GEOMETRY*) full=$v;;
+      _NET_WORKAREA*) set -- $v; area="$3 $4";;
+      _NET_CLIENT_LIST*)
+        for w in ${v#*#}; do case "$(xprop -id "$w" WM_CLASS 2>/dev/null)" in *meridian-programs*) pkill -P $$ -x timeout; exit 0;; esac; done;;
+    esac
+    [ -n "$full" ] && [ "${area:- }" != " " ] && [ "$full" != "$area" ] && { pkill -P $$ -x timeout; exit 0; }
+  done
+}
 exit 0

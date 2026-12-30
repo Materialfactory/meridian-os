@@ -8,11 +8,11 @@ from PyQt5.QtWidgets import QAction, QApplication, QListWidget, QListWidgetItem,
 
 # name, programs, place (none: it starts as an icon)
 GROUPS = (('Main', 'org.kde.dolphin systemsettings org.kde.plasma-systemmonitor org.kde.discover org.kde.konsole meridian-mixer meridian-about', (22, 16, 420, 210)),
-          ('Accessories', 'org.kde.kolourpaint org.kde.kate org.kde.kcalc org.kde.gwenview org.kde.okular org.kde.spectacle', None),
+          ('Accessories', 'org.kde.kolourpaint org.kde.kwrite org.kde.kcalc org.kde.gwenview org.kde.okular org.kde.spectacle', None),
           ('Network', 'org.kde.falkon', None),
           ('Applications', '*', None))
 NAMES = {'org.kde.dolphin': 'File Manager', 'systemsettings': 'Control Panel', 'org.kde.plasma-systemmonitor': 'Task List', 'org.kde.discover': 'Program Setup', 'org.kde.konsole': 'DOS-style Prompt', 'org.kde.kolourpaint': 'Paintbrush',
-         'org.kde.kate': 'Write', 'org.kde.kcalc': 'Calculator', 'org.kde.gwenview': 'Picture Viewer', 'org.kde.okular': 'Reader', 'org.kde.spectacle': 'Screen Capture', 'org.kde.falkon': 'Internet'}
+         'org.kde.kwrite': 'Write', 'org.kde.kcalc': 'Calculator', 'org.kde.gwenview': 'Picture Viewer', 'org.kde.okular': 'Reader', 'org.kde.spectacle': 'Screen Capture', 'org.kde.falkon': 'Internet'}
 
 
 def others():

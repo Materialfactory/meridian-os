@@ -1,19 +1,12 @@
-#!/usr/bin/python3
-"""Plays the startup sound of the current theme when the desktop comes up (or the theme given): the user's own file, else the ready-made one."""
-import os, subprocess, sys, time
-from PyQt5.QtCore import QSettings
-
-st = QSettings('meridian', 'mixer')
-theme = sys.argv[1] if len(sys.argv) > 1 else st.value('theme', 'default')
-if len(sys.argv) < 2 and not st.value('sounds', True, bool):
-    sys.exit()
-sound = st.value('sound-' + theme, '')
-if not (sound and os.path.isfile(sound)):
-    sound = '/usr/share/meridian/sounds/%s.ogg' % theme
-if not os.path.isfile(sound):
-    sys.exit()
-end = time.monotonic() + 20   # the sound service may still be starting
-while subprocess.run(['wpctl', 'inspect', '@DEFAULT_AUDIO_SINK@'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode and time.monotonic() < end:
-    time.sleep(.3)
-# through pulse: mpv's own pipewire output runs in real time, and the kernel kills it for that on a slow computer
-os.execvp('mpv', ['mpv', '--no-config', '--ao=pulse,pipewire,alsa', '--no-video', '--no-terminal', '--force-window=no', '--audio-fallback-to-null=yes', '--length=30', '--', sound])
+#!/bin/sh
+# Plays the startup sound of the current theme once the desktop is there (or of the theme given): the user's own file, else the ready-made one.
+conf=${XDG_CONFIG_HOME:-$HOME/.config}/meridian/mixer.conf
+get() { sed -n "s/^$1=//p" "$conf" 2>/dev/null | tail -1; }
+theme=${1:-$(get theme)}; theme=${theme:-default}
+[ $# -gt 0 ] || [ "$(get sounds)" != false ] || exit 0
+own=$(get "sound-$theme"); own=${own#\"}; own=${own%\"}
+f=/usr/share/meridian/sounds/$theme.ogg; [ -f "$own" ] && f=$own
+[ -f "$f" ] || exit 0
+n=0; until wpctl inspect @DEFAULT_AUDIO_SINK@ >/dev/null 2>&1 || [ $n -ge 40 ]; do sleep .5; n=$((n+1)); done   # the sound service may still be starting
+# pw-play starts at once; mpv, for files it cannot read, through pulse: its own pipewire output runs in real time, and the kernel kills it for that on a slow computer
+timeout 40 pw-play "$f" 2>/dev/null || exec mpv --no-config --ao=pulse,pipewire,alsa --no-video --no-terminal --force-window=no --audio-fallback-to-null=yes --length=30 -- "$f"

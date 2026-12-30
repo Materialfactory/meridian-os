@@ -1,0 +1,4 @@
+#!/bin/sh
+# The usual script puts several screens side by side and sets up a second NVIDIA card. With one screen there is nothing to do.
+[ -e /sbin/prime-offload ] || [ "$(cat /sys/class/drm/card*-*/status 2>/dev/null | grep -cx connected)" -gt 1 ] || exit 0
+exec /usr/share/sddm/scripts/Xsetup

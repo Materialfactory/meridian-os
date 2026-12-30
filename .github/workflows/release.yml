@@ -39,6 +39,12 @@ jobs:
           - A new logo: an M with a dot. It is everywhere the wave was: boot screens, Start buttons, icons, wallpapers, the installer and the menu of the USB stick. It is white on dark backgrounds and blue on light ones.
           - The boot screen of the Windows 7 style is new: a dark blue and a light blue dot fly around, become one and draw the M in one line. When the line touches the middle, a ball drops out there and becomes the dot.
           - The Default boot screen keeps its three dots, in blue tones.
+          - A redesigned Default desktop: a floating dock, a second island for the clock and status, a new start menu with search and your files, and its own buttons, fields and window frames. It starts in dark mode; light mode is one click away in Meridian Mixer.
+          - The other themes look closer to what they are modelled on: buttons, menus, scroll bars and the bars of the file manager now change with the theme too.
+          - New wallpapers in sections: Blend (Dawn is the new default), Blocky and Light. The old wave wallpaper is gone.
+          - Faster start. On our emulated test computer the desktop of an installed system was there after about 94 seconds, against about 126 seconds with 1.5. Real computers are much faster than that, and gain less.
+          - The installed system starts without showing the boot menu. Hold Esc to see it. It still appears by itself when there is a second system.
+          - A plainer text editor, KWrite, is included.
 
           Themes: Default, macOS, Windows 11, Windows 10, Ubuntu 24.04, Windows 7, Windows 98 and Windows 3.1 style, each with its own boot screen and startup sound. Change them in Meridian Mixer.
 

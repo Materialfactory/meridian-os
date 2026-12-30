@@ -1,6 +1,6 @@
 [org.kde.kdecoration2]
 library=org.kde.kwin.aurorae
-theme=__aurorae__svg__MeridianLight
+theme=__aurorae__svg__MeridianDark
 ButtonsOnLeft=
 ButtonsOnRight=IAX
 BorderSize=Normal

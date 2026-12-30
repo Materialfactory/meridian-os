@@ -519,6 +519,16 @@ plasma('Meridianubuntu', 'Meridian Ubuntu', ((2, 2, 2, 2), lambda W, H: [(0, 0, 
        (soft('#363636', .99, 14, (15, 15), (0, '#565656', .9)), (10, 10, 10, 10)), (soft('#303030', .98, 8, (9, 9)), (9, 7, 9, 7)), light=('246,246,246', '176,176,176', '240,110,64', '42,42,42'),
        sides=[('north-', ((2, 2, 2, 2), lambda W, H: [(0, 0, W, H, '#131313')], (4, 1, 4, 1)))])
 
+# the Default theme: floating islands of dark or light glass
+for name, title, back, a, line, la, over, text in (('MeridianNight', 'Meridian Night', '#141a26', .86, '#ffffff', .16, '#ffffff', ('238,241,245', '165,174,187', '90,150,255', '24,30,42')),
+                                                   ('MeridianDay', 'Meridian Day', '#f7f9fd', .88, '#1b2b52', .16, '#1b2b52', ('27,32,42', '90,99,114', '38,80,208', '246,248,252'))):
+    glow = '#5fa8ff' if name == 'MeridianNight' else '#2650d0'
+    line_ = lambda half, c: dict(side=(half, 6), pill=('bottom', 1, 3, c))
+    plasma(name, title, (soft(back, a, 18, (19, 19), (0, line, la)), (6, 4, 6, 4)),
+           [('normal-', (soft(over, 0, 10, **line_(20, '#8d97a6')), m)), ('minimized-', (soft(over, 0, 10, **line_(20, '#8d97a6')), m)), ('hover-', (soft(over, .1, 10, **line_(20, '#8d97a6')), m)),
+            ('launcher-hover-', (soft(over, .1, 10, (11, 11)), m)), ('focus-', (soft(over, .14, 10, **line_(14, glow)), m)), ('attention-', (soft('#ff9a3c', .4, 10, **line_(14, '#ff9a3c')), m)), ('progress-', (soft('#4cc38a', .35, 10, (11, 11)), m))],
+           (soft(back, .975, 16, (17, 17), (0, line, .2)), (9, 9, 9, 9)), (soft(back, .98, 9, (10, 10), (0, line, .22)), (9, 7, 9, 7)), light=text, blur=True)
+
 # ---------------------------------------------------------------- pixel icons
 P = dict(k='#000000', w='#ffffff', g='#c0c0c0', d='#808080', y='#ffff00', o='#c0a000', Y='#ffe08a', b='#0000ff', n='#000080', t='#008080', c='#00ffff', r='#ff0000', m='#800000', G='#008000', l='#00d000',
          u='#8b5cf6', B='#3b82f6', C='#35cff5', M='#2f62cf', D='#89afee', E='#5b90f0')
@@ -652,7 +662,7 @@ for y in range(11, 27, 3):
     page.box(9, y, 14, 1, 'd')
 home = Pix().poly([(16, 3), (29, 15), (3, 15)], 'm').box(6, 15, 20, 14, 'Y', 'k').box(13, 19, 6, 10, 'o', 'k').box(8, 18, 3, 4, 'c', 'k').box(21, 18, 3, 4, 'c', 'k')
 desk = Pix().box(3, 5, 26, 18, 't', 'k').box(5, 8, 4, 4, 'w').box(5, 14, 4, 4, 'Y').box(4, 20, 24, 2, 'g').raised(11, 24, 10, 4)
-apps = {'accessories-calculator kcalc org.kde.kcalc': calc, 'accessories-text-editor kate org.kde.kate kwrite': note, 'falkon internet-web-browser org.kde.falkon': globe, 'kolourpaint org.kde.kolourpaint': paint_,
+apps = {'accessories-calculator kcalc org.kde.kcalc': calc, 'accessories-text-editor kate org.kde.kate kwrite org.kde.kwrite': note, 'falkon internet-web-browser org.kde.falkon': globe, 'kolourpaint org.kde.kolourpaint': paint_,
         'meridian-install system-installer': inst, 'meridian-logo': logo, 'meridian-start': start, 'meridian-mixer': mixer, 'org.kde.discover plasmadiscover system-software-install': shop,
         'org.kde.dolphin system-file-manager': comp, 'org.kde.konsole utilities-terminal': term, 'org.kde.plasma-systemmonitor utilities-system-monitor': mon,
         'org.kde.spectacle spectacle': cam, 'preferences-system systemsettings': gear}
@@ -699,7 +709,7 @@ own = {n: open('icons/Meridian/apps/scalable/%s.svg' % n).read() for n in ('meri
 # the glossy pictures of 7 come from make-icons7.py
 icons('Meridian11', 'Meridian 11', 'breeze,hicolor', {'apps': own}, more=[(c, z) for c in ('apps', 'places', 'devices', 'mimetypes') for z in (16, 22, 32, 48, 64, 128)])
 # Ubuntu's own icons (package yaru-theme-icon) under the names KDE's programs ask for
-yaru = {'org.gnome.Calculator': 'accessories-calculator kcalc org.kde.kcalc', 'org.gnome.TextEditor': 'accessories-text-editor kate org.kde.kate kwrite', 'org.gnome.Screenshot': 'org.kde.spectacle spectacle',
+yaru = {'org.gnome.Calculator': 'accessories-calculator kcalc org.kde.kcalc', 'org.gnome.TextEditor': 'accessories-text-editor kate org.kde.kate kwrite org.kde.kwrite', 'org.gnome.Screenshot': 'org.kde.spectacle spectacle',
         'org.gnome.Terminal': 'org.kde.konsole utilities-terminal', 'org.gnome.eog': 'gwenview org.kde.gwenview', 'org.gnome.Evince': 'okular org.kde.okular', 'app-center': 'org.kde.discover plasmadiscover',
         'org.gnome.SystemMonitor': 'org.kde.plasma-systemmonitor', 'org.gnome.Settings': 'systemsettings preferences-system', 'webbrowser-app': 'falkon org.kde.falkon internet-web-browser', 'org.gnome.Nautilus': 'org.kde.dolphin system-file-manager',
         'org.gnome.Characters': 'preferences-desktop-emoticons org.kde.plasma.emojier', 'org.gnome.FileRoller': 'ark org.kde.ark', 'org.gnome.Tweaks': 'meridian-mixer', 'help-browser': 'help-about'}

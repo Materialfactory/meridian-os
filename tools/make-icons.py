@@ -450,7 +450,7 @@ def media():
     return a
 
 
-APPS = {'accessories-calculator kcalc org.kde.kcalc': calculator(), 'accessories-text-editor kate org.kde.kate kwrite': notepad(), 'org.kde.spectacle spectacle': snipping(), 'kolourpaint org.kde.kolourpaint': paint(),
+APPS = {'accessories-calculator kcalc org.kde.kcalc': calculator(), 'accessories-text-editor kate org.kde.kate kwrite org.kde.kwrite': notepad(), 'org.kde.spectacle spectacle': snipping(), 'kolourpaint org.kde.kolourpaint': paint(),
         'org.kde.konsole utilities-terminal': console(), 'gwenview org.kde.gwenview': photos(), 'okular org.kde.okular': document(), 'org.kde.discover plasmadiscover system-software-install': programs(),
         'org.kde.plasma-systemmonitor utilities-system-monitor': tasks(), 'preferences-system systemsettings': control(), 'preferences-system-network': network(), 'org.kde.falkon falkon internet-web-browser': globe(),
         'org.kde.dolphin system-file-manager': explorer(), 'meridian-mixer': mixer(), 'meridian-install system-installer': install(), 'help-browser help-about system-help': help_(), 'meridian-media': media()}

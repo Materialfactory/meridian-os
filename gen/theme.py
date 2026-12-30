@@ -62,7 +62,7 @@ ForegroundPositive={rgb('#22744a' if m=='Light' else '#7fdcb0')}
 ActiveTextColor={al},255
 InactiveTextColor={il},255
 UseTextShadow=false
-TitleAlignment=Center
+TitleAlignment=Left
 TitleVerticalAlignment=Center
 LeftButtons=
 RightButtons=IAX
@@ -84,11 +84,11 @@ TitleEdgeLeftMaximized=10
 TitleEdgeRightMaximized=8
 TitleBorderLeft=6
 TitleBorderRight=6
-TitleHeight=22
+TitleHeight=26
 ButtonWidth=22
 ButtonHeight=22
 ButtonSpacing=6
-ButtonMarginTop=0
+ButtonMarginTop=2
 ExplicitButtonSpacer=6
 PaddingTop=0
 PaddingBottom=0
@@ -101,7 +101,7 @@ PaddingRight=0
     L=f'usr/share/plasma/look-and-feel/org.meridian.{m.lower()}/'
     w(L+'metadata.json',f'{{"KPlugin":{{"Id":"org.meridian.{m.lower()}","Name":"Meridian {m}","Description":"Mac and Windows habits on Linux","Version":"1.0","License":"GPL-2.0","Authors":[{{"Name":"Meridian OS"}}],"ServiceTypes":["Plasma/LookAndFeel"]}},"X-Plasma-APIVersion":"2","KPackageStructure":"Plasma/LookAndFeel"}}\n')
     w(L+'contents/defaults',f"""[kdeglobals][KDE]
-widgetStyle=Breeze
+widgetStyle=Meridian
 
 [kdeglobals][General]
 ColorScheme=Meridian{m}
@@ -110,10 +110,10 @@ ColorScheme=Meridian{m}
 Theme={ic}
 
 [plasmarc][Theme]
-name=default
+name=Meridian{'Day' if m=='Light' else 'Night'}
 
 [Wallpaper]
-Image=MeridianHorizon
+Image=MeridianDawn
 
 [kcminputrc][Mouse]
 cursorTheme=breeze_cursors

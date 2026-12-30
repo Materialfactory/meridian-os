@@ -1,0 +1,7 @@
+#!/bin/sh
+# NetworkManager runs "netplan generate" at every start. That makes systemd read all its settings again, in the middle of
+# starting up, although every connection here belongs to NetworkManager and no systemd setting changes. So write the files only.
+if [ "$*" = generate ] && [ "$(cat /proc/$PPID/comm 2>/dev/null)" = NetworkManager ] && [ -x /usr/libexec/netplan/generate ] && ! grep -rqs networkd /etc/netplan; then
+  exec /usr/libexec/netplan/generate
+fi
+exec /usr/sbin/netplan "$@"

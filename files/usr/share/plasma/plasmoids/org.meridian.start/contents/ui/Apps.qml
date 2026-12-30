@@ -8,18 +8,21 @@ Item {
     id: apps
     visible: false
     property alias user: user
+    property bool wanted: false
     readonly property string userName: user.fullName || user.loginName
     property int turn: 0   // goes up when the list changes
     // the names people know from that system
     readonly property var known: {
-        var w = {"org.kde.kcalc": "Calculator", "org.kde.kolourpaint": "Paint", "org.kde.kate": "Notepad", "org.kde.spectacle": "Snipping Tool", "org.kde.konsole": "Command Prompt", "org.kde.gwenview": "Photo Viewer",
+        var w = {"org.kde.kcalc": "Calculator", "org.kde.kolourpaint": "Paint", "org.kde.kwrite": "Notepad", "org.kde.spectacle": "Snipping Tool", "org.kde.konsole": "Command Prompt", "org.kde.gwenview": "Photo Viewer",
                  "org.kde.okular": "Document Viewer", "org.kde.discover": "Get Programs", "org.kde.plasma-systemmonitor": "Task Manager", "org.kde.dolphin": "Explorer", "org.kde.falkon": "Internet", "systemsettings": "Control Panel"};
+        if (root.look === "home") w = {"org.kde.kcalc": "Calculator", "org.kde.kolourpaint": "Paint", "org.kde.kwrite": "Notes", "org.kde.spectacle": "Screenshot", "org.kde.konsole": "Terminal", "org.kde.gwenview": "Photos",
+                 "org.kde.okular": "Documents", "org.kde.discover": "App store", "org.kde.plasma-systemmonitor": "System Monitor", "org.kde.dolphin": "Files", "org.kde.falkon": "Browser", "systemsettings": "Settings", "org.kde.ark": "Archives"};
         if (root.look === "98") Object.assign(w, {"org.kde.konsole": "DOS-style Prompt", "org.kde.gwenview": "Imaging", "org.kde.dolphin": "Explorer"});
         if ((root.look === "11" || root.look === "search")) Object.assign(w, {"org.kde.konsole": "Terminal", "org.kde.gwenview": "Photos", "org.kde.discover": "Store", "org.kde.dolphin": "File Explorer", "systemsettings": "Settings", "org.kde.falkon": "Browser"});
         if (root.look === "10" || root.look === "search10") Object.assign(w, {"org.kde.gwenview": "Photos", "org.kde.discover": "Store", "org.kde.dolphin": "File Explorer", "systemsettings": "Settings", "org.kde.falkon": "Browser"});
-        if (["logo", "appname", "find", "dock"].indexOf(root.look) >= 0) Object.assign(w, {"org.kde.dolphin": "Finder", "org.kde.kate": "TextEdit", "org.kde.gwenview": "Photos", "org.kde.okular": "Preview", "org.kde.spectacle": "Screenshot",
+        if (["logo", "appname", "find", "dock"].indexOf(root.look) >= 0) Object.assign(w, {"org.kde.dolphin": "Finder", "org.kde.kwrite": "TextEdit", "org.kde.gwenview": "Photos", "org.kde.okular": "Preview", "org.kde.spectacle": "Screenshot",
                  "org.kde.konsole": "Terminal", "org.kde.discover": "Store", "org.kde.plasma-systemmonitor": "Activity Monitor", "org.kde.falkon": "Browser", "systemsettings": "System Settings", "org.kde.ark": "Archive Utility"});
-        if ((root.look === "ubuntu" || root.look === "activities")) Object.assign(w, {"org.kde.kolourpaint": "Drawing", "org.kde.kate": "Text Editor", "org.kde.spectacle": "Screenshot", "org.kde.konsole": "Terminal", "org.kde.gwenview": "Image Viewer",
+        if ((root.look === "ubuntu" || root.look === "activities")) Object.assign(w, {"org.kde.kolourpaint": "Drawing", "org.kde.kwrite": "Text Editor", "org.kde.spectacle": "Screenshot", "org.kde.konsole": "Terminal", "org.kde.gwenview": "Image Viewer",
                  "org.kde.discover": "App Center", "org.kde.plasma-systemmonitor": "System Monitor", "org.kde.dolphin": "Files", "org.kde.falkon": "Web Browser", "systemsettings": "Settings"});
         return w;
     }
@@ -30,7 +33,7 @@ Item {
     PlasmaCore.DataSource {
         id: source
         engine: "apps"
-        connectedSources: sources
+        connectedSources: apps.wanted ? sources : []   // hundreds of files to read: not before the menu is opened
         onSourcesChanged: later.restart()
         onNewData: later.restart()
     }

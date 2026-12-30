@@ -1,0 +1,12 @@
+{
+ "KPlugin": {
+  "Authors": [
+   {
+    "Name": "Meridian OS"
+   }
+  ],
+  "Id": "MeridianComb",
+  "Name": "Meridian Comb",
+  "License": "CC-BY-SA-4.0"
+ }
+}

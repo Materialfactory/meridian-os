@@ -15,7 +15,7 @@ Popup {
     onOpened: { box.all = false; box.more = false; search.text = ""; openGroups = {}; list.currentIndex = -1; search.forceActiveFocus(); }
     function start(a) { visible = false; apps.go(a); }
 
-    readonly property var pinned: ["meridian-mixer", "meridian-media", "org.kde.kcalc", "org.kde.kate", "org.kde.spectacle", "org.kde.kolourpaint", "org.kde.konsole", "org.kde.gwenview", "org.kde.okular", "org.kde.discover", "org.kde.plasma-systemmonitor"]
+    readonly property var pinned: ["meridian-mixer", "meridian-media", "org.kde.kcalc", "org.kde.kwrite", "org.kde.spectacle", "org.kde.kolourpaint", "org.kde.konsole", "org.kde.gwenview", "org.kde.okular", "org.kde.discover", "org.kde.plasma-systemmonitor"]
     function tree() {
         var out = [];
         apps.group("/").forEach(function (g) {

@@ -1,0 +1,12 @@
+{
+ "KPlugin": {
+  "Authors": [
+   {
+    "Name": "Meridian OS"
+   }
+  ],
+  "Id": "MeridianFan",
+  "Name": "Meridian Fan",
+  "License": "CC-BY-SA-4.0"
+ }
+}

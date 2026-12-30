@@ -21,11 +21,11 @@ chroot "$L" sh -c 'useradd -m -s /bin/bash -u 1000 guest; mkdir -p /run/user/100
 as() { chroot "$L" env -i PATH=/usr/local/bin:/usr/bin:/bin su guest -c "export XDG_CURRENT_DESKTOP=KDE KDE_FULL_SESSION=true KDE_SESSION_VERSION=5 DISPLAY=$D XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus LANG=en_US.UTF-8 XDG_DATA_DIRS=/usr/share/plasma:/usr/local/share/:/usr/share/ XDG_CONFIG_DIRS=/etc/xdg HOME=/home/guest LIBGL_ALWAYS_SOFTWARE=1; cd; $*"; }
 as "exec dbus-daemon --session --address=unix:path=/run/user/1000/bus --nofork --nopidfile" >/dev/null 2>&1 &
 sleep 2; as "exec startplasma-x11" >"$O/desktop.log" 2>&1 &
-n=0; until [ "$(as 'xprop -root _NET_WORKAREA' 2>/dev/null | grep -c ', 30,')" = 1 ] || [ $n -gt 60 ]; do sleep 2; n=$((n+1)); done
+n=0; until [ "$(as 'xprop -root _NET_WORKAREA' 2>/dev/null | grep -cE '0, 0, 1440, 8[0-9]+')" = 1 ] || [ $n -gt 60 ]; do sleep 2; n=$((n+1)); done
 [ $n -le 60 ] || { echo "The desktop did not start:"; tail -40 "$O/desktop.log"; exit 1; }
 sleep 15
 as "qdbus org.kde.kglobalaccel /component/plasmashell org.kde.kglobalaccel.Component.invokeShortcut 'activate application launcher'" >/dev/null 2>&1 || true; sleep 5
-for c in "krunner" "systemsettings" "plasma-discover" "plasma-systemmonitor" "ksplashqml org.meridian.light --test" "sddm-greeter --test-mode --theme /usr/share/sddm/themes/breeze"; do as "timeout 15 $c" >/dev/null 2>&1 & done; wait %4 %5 %6 %7 %8 %9 2>/dev/null || true
+for c in "krunner" "systemsettings" "plasma-discover" "plasma-systemmonitor" "ksplashqml org.meridian.dark --test" "sddm-greeter --test-mode --theme /usr/share/sddm/themes/breeze"; do as "timeout 15 $c" >/dev/null 2>&1 & done; wait %4 %5 %6 %7 %8 %9 2>/dev/null || true
 as "timeout 12 /usr/lib/x86_64-linux-gnu/libexec/kscreenlocker_greet --testing" >/dev/null 2>&1 || true
 H=$L/home/guest; K=$R/etc/skel; mkdir -p "$K/.cache" "$K/.config"
 (cd "$H/.cache"; find . -type d -name qmlcache -print0 | tar -c --null -T - ; ) | tar -x -C "$K/.cache"

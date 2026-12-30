@@ -1,0 +1,12 @@
+{
+ "KPlugin": {
+  "Authors": [
+   {
+    "Name": "Meridian OS"
+   }
+  ],
+  "Id": "MeridianArches",
+  "Name": "Meridian Arches",
+  "License": "CC-BY-SA-4.0"
+ }
+}

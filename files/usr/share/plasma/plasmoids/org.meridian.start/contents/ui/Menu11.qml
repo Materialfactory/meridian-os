@@ -10,7 +10,7 @@ Popup {
     top: screen.y + screen.height - root.height - box.height - 12 * u
     onOpened: { box.all = false; box.power = false; search.text = ""; search.forceActiveFocus(); }
     function start(a) { visible = false; apps.go(a); }
-    readonly property var pinned: ["org.kde.falkon", "org.kde.dolphin", "org.kde.discover", "systemsettings", "org.kde.kate", "org.kde.kcalc", "org.kde.kolourpaint", "org.kde.gwenview", "org.kde.spectacle",
+    readonly property var pinned: ["org.kde.falkon", "org.kde.dolphin", "org.kde.discover", "systemsettings", "org.kde.kwrite", "org.kde.kcalc", "org.kde.kolourpaint", "org.kde.gwenview", "org.kde.spectacle",
                                    "org.kde.konsole", "org.kde.okular", "org.kde.plasma-systemmonitor", "meridian-mixer", "org.kde.ark", "meridian-install", "meridian-about"]
 
     component Label: Text { color: "#1b1b1b"; font { family: menu.face; pixelSize: 13 * menu.u } renderType: Text.NativeRendering; elide: Text.ElideRight }

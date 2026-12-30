@@ -17,7 +17,7 @@ Item {
     Plasmoid.constraintHints: PlasmaCore.Types.CanFillArea
     Plasmoid.toolTipMainText: look === "ubuntu" ? "Show Apps" : look === "activities" ? "Activities" : mac ? "" : look === "search" || look === "search10" ? "Search" : "Start"
     Plasmoid.toolTipSubText: ""
-    readonly property int wanted: look === "7" ? 54 * u : look === "98" ? 62 * u : look === "11" ? 44 * u : look === "activities" ? 56 * u : look === "search" ? 206 * u : look === "10" ? 48 * u : look === "search10" ? 344 * u : look === "logo" ? 40 * u : look === "find" ? 32 * u : look === "appname" || look === "dock" ? (own.item ? own.item.implicitWidth : 40 * u) : 0
+    readonly property int wanted: look === "7" ? 54 * u : look === "98" ? 62 * u : look === "11" ? 44 * u : look === "home" ? 48 * u : look === "activities" ? 56 * u : look === "search" ? 206 * u : look === "10" ? 48 * u : look === "search10" ? 344 * u : look === "logo" ? 40 * u : look === "find" ? 32 * u : look === "appname" || look === "dock" ? (own.item ? own.item.implicitWidth : 40 * u) : 0
     Layout.minimumWidth: wanted > 0 ? wanted : -1
     Layout.maximumWidth: wanted > 0 ? wanted : -1
     Layout.minimumHeight: look === "ubuntu" ? width : -1
@@ -27,6 +27,7 @@ Item {
     function toggle() {
         if (look === "find") { apps.run("qdbus org.kde.krunner /App org.kde.krunner.App.toggleDisplay"); return; }
         if (look === "appname") return;
+        apps.wanted = true;
         menu.active = true;
         if (menu.item.visible) {
             menu.item.visible = false;
@@ -40,7 +41,7 @@ Item {
     Loader {
         id: menu
         active: false
-        source: "Menu" + ({"7": "7", "98": "98", "11": "11", "ubuntu": "Ubuntu", "activities": "Ubuntu", "search": "11", "10": "10", "search10": "10", "logo": "Logo", "dock": "Launchpad"}[root.look] || "7") + ".qml"
+        source: "Menu" + ({"home": "Home", "7": "7", "98": "98", "11": "11", "ubuntu": "Ubuntu", "activities": "Ubuntu", "search": "11", "10": "10", "search10": "10", "logo": "Logo", "dock": "Launchpad"}[root.look] || "7") + ".qml"
     }
 
     Loader { id: own; anchors.fill: parent; source: root.look === "dock" ? "Dock.qml" : root.look === "appname" ? "AppName.qml" : "" }
@@ -78,6 +79,16 @@ Item {
         Canvas { x: 13 * root.u; anchors.verticalCenter: parent.verticalCenter; width: 16 * root.u; height: width; onPaint: { var c = getContext("2d"), k = width / 16; c.scale(k, k); c.strokeStyle = "#1b1b1b"; c.lineWidth = 1.4; c.beginPath(); c.arc(10, 6, 4.8, 0, 7); c.stroke(); c.beginPath(); c.moveTo(6.5, 9.5); c.lineTo(1, 15); c.stroke(); } }
         Text { x: 42 * root.u; anchors.verticalCenter: parent.verticalCenter; text: "Type here to search"; color: "#4c4c4c"; font { family: "Meridian UI"; pixelSize: 15 * root.u } renderType: Text.NativeRendering }
     }
+    readonly property color back: PlasmaCore.Theme.backgroundColor
+    readonly property bool dark: .3 * back.r + .59 * back.g + .11 * back.b < .5
+    Rectangle {   // a tile that lights up
+        visible: root.look === "home"
+        anchors.centerIn: parent
+        width: Math.min(parent.width, parent.height) - 6 * root.u; height: width; radius: 12 * root.u
+        color: root.dark ? "#ffffff" : "#1b2b52"
+        opacity: root.open || mouse.pressed ? .16 : mouse.containsMouse ? .1 : 0
+    }
+    PlasmaCore.IconItem { visible: root.look === "home"; anchors.centerIn: parent; width: Math.min(parent.width, parent.height) - 16 * root.u; height: width; usesPlasmaTheme: false; source: "meridian-start" }
     Row {   // the workspace shown as a pill, the next one as a dot
         visible: root.look === "activities"
         anchors.centerIn: parent
@@ -86,7 +97,7 @@ Item {
         Rectangle { width: 8 * root.u; height: width; radius: width / 2; color: "#9a9a9a" }
     }
     Image {
-        visible: root.look !== "activities" && root.look.indexOf("search") !== 0 && (!root.mac || root.look === "logo")
+        visible: root.look !== "home" && root.look !== "activities" && root.look.indexOf("search") !== 0 && (!root.mac || root.look === "logo")
         anchors.centerIn: parent
         readonly property string base: "file:///usr/share/meridian/themes/"
         source: root.look === "98" ? base + (root.open || mouse.pressed ? "start98-down.png" : "start98.png")

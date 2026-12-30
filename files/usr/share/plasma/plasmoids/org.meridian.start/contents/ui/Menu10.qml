@@ -75,7 +75,7 @@ Popup {
                 Label { y: 6 * menu.u; text: "Productivity" }
                 Column {
                     y: 34 * menu.u; spacing: 4 * menu.u
-                    Row { spacing: 4 * menu.u; Tile { a: menu.app("org.kde.kate") } Tile { a: menu.app("org.kde.kcalc") }
+                    Row { spacing: 4 * menu.u; Tile { a: menu.app("org.kde.kwrite") } Tile { a: menu.app("org.kde.kcalc") }
                         Tile {   // today
                             id: clock
                             property date now: new Date()
@@ -192,7 +192,7 @@ Popup {
                 Row {
                     x: 16 * menu.u; y: 92 * menu.u; spacing: 6 * menu.u
                     Repeater {
-                        model: apps.pick(["org.kde.dolphin", "org.kde.falkon", "org.kde.kate", "org.kde.kcalc", "org.kde.kolourpaint"])
+                        model: apps.pick(["org.kde.dolphin", "org.kde.falkon", "org.kde.kwrite", "org.kde.kcalc", "org.kde.kolourpaint"])
                         Rectangle {
                             width: 116 * menu.u; height: 104 * menu.u; color: sa.containsMouse ? "#dfe9f3" : "#ffffff"
                             Pic { anchors.horizontalCenter: parent.horizontalCenter; y: 18 * menu.u; width: 40 * menu.u; source: modelData.icon }

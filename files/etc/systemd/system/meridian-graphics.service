@@ -1,6 +1,10 @@
 [Unit]
 Description=Choose safe drawing settings for this computer
-Before=display-manager.service
+# beside the rest of the start, not after it
+DefaultDependencies=no
+After=systemd-remount-fs.service
+Before=display-manager.service shutdown.target
+Conflicts=shutdown.target
 
 [Service]
 Type=oneshot

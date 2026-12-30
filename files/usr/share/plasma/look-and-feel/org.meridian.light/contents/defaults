@@ -1,5 +1,5 @@
 [kdeglobals][KDE]
-widgetStyle=Breeze
+widgetStyle=Meridian
 
 [kdeglobals][General]
 ColorScheme=MeridianLight
@@ -8,10 +8,10 @@ ColorScheme=MeridianLight
 Theme=Meridian
 
 [plasmarc][Theme]
-name=default
+name=MeridianDay
 
 [Wallpaper]
-Image=MeridianHorizon
+Image=MeridianDawn
 
 [kcminputrc][Mouse]
 cursorTheme=breeze_cursors

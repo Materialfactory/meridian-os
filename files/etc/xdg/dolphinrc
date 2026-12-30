@@ -1,6 +1,8 @@
 # Version: else its first start opens every panel and hides the menus
 [General]
 Version=202
+ShowSpaceInfo=false
+ShowZoomSlider=true
 
 [MainWindow]
 MenuBar=Disabled

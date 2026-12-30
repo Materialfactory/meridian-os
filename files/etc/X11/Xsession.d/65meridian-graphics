@@ -1,6 +1,10 @@
 # Sourced at login, before the loading screen. Computers without working 3D graphics get a lighter desktop;
 # settings the user picks still win. The caller uses "set -e", so nothing here may fail.
 if [ -s /run/meridian/graphics.env ]; then set -a; . /run/meridian/graphics.env; set +a; fi
+# the desktop asks these two and waits for the answer: wake them now
+for n in UDisks2 UPower; do dbus-send --system --type=method_call --dest=org.freedesktop.$n / org.freedesktop.DBus.Peer.Ping 2>/dev/null || true; done
+# menus and pop-ups are read when first opened, not all of them at every start
+export PLASMA_PRELOAD_POLICY=none
 # for /usr/libexec/meridian-refresh-colours
 if [ -d "${XDG_RUNTIME_DIR:-}" ]; then touch "$XDG_RUNTIME_DIR/meridian-session" || true; rm -f "$XDG_RUNTIME_DIR/meridian-colours" || true; fi
 touch -c "$HOME/.config/kdeglobals" "$HOME/.config/kdedefaults/kdeglobals" 2>/dev/null || true
@@ -16,7 +20,7 @@ if [ $meridian_light = 1 ]; then
     XDG_CONFIG_DIRS="/usr/share/meridian/light-graphics:${XDG_CONFIG_DIRS:-/etc/xdg}"; export XDG_CONFIG_DIRS
     # these computers are slow too: show the loading screen now, not only when the desktop gets around to it
     meridian_look=$(sed -n 's/^Theme=//p' "$HOME/.config/ksplashrc" 2>/dev/null | tail -1 || true)
-    if [ "$meridian_look" != None ]; then (setsid /usr/local/bin/ksplashqml "${meridian_look:-org.meridian.light}" >/dev/null 2>&1 &); fi
+    if [ "$meridian_look" != None ]; then (setsid /usr/local/bin/ksplashqml "${meridian_look:-org.meridian.dark}" >/dev/null 2>&1 &); fi
   fi
 fi
-unset meridian_light meridian_look d
+unset meridian_light meridian_look d n

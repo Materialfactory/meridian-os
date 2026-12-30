@@ -3,4 +3,4 @@ text/html=org.kde.falkon.desktop
 x-scheme-handler/http=org.kde.falkon.desktop
 x-scheme-handler/https=org.kde.falkon.desktop
 inode/directory=org.kde.dolphin.desktop
-text/plain=org.kde.kate.desktop
+text/plain=org.kde.kwrite.desktop
