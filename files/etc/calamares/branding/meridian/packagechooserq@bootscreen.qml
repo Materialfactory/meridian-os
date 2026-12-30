@@ -18,11 +18,12 @@ Rectangle {
     property string chosen: "Factory"
     property bool careful: false   // the box at the bottom: nothing that flashes can be picked then
     function flashes(name) { return name === "Factory" || name === "Energy"; }
-    onCarefulChanged: if (careful && flashes(chosen)) pick("Classic")
-    function pick(name) { if (careful && flashes(name)) return; chosen = name; config.packageChoice = name; }
-    function onActivate() { pick(chosen); }
-    function onLeave() { config.packageChoice = chosen; }
-    Component.onCompleted: { if (config.packageChoice) chosen = config.packageChoice; pick(chosen); }
+    onCarefulChanged: settle()
+    function settle() { if (careful && flashes(chosen)) chosen = "Classic"; config.packageChoice = chosen; }   // the box always wins
+    function pick(name) { if (!(careful && flashes(name))) chosen = name; settle(); }
+    function onActivate() { settle(); }
+    function onLeave() { settle(); }
+    Component.onCompleted: { if (config.packageChoice) chosen = config.packageChoice; settle(); }
 
     ColumnLayout {
         anchors.fill: parent
