@@ -252,7 +252,7 @@ def install():
     os.makedirs(w, mode=0o700)
     try:
         need(shutil.disk_usage(w).free > new['size'] * 8 + 500000000, 'There is not enough free space on the disk.')
-        say('STEP Downloading Meridian OS %s' % new['version'])
+        say('STEP Downloading ' + new['title'])
         download(new, w + '/download')
         say('STEP Checking the files')
         m = unpack(w + '/download', w, new['version'])
@@ -270,7 +270,7 @@ def install():
         if not os.path.exists(w + '/busy'):
             shutil.rmtree(w, ignore_errors=True)
     say('PART 100')
-    say('STEP Meridian OS %s is ready' % new['version'])
+    say('STEP %s is ready' % new['title'])
 
 
 def apply(old, m, w):

@@ -1,6 +1,6 @@
-# Meridian OS 2.2
+# Meridian OS 1 Month Anniversary
 
-**1 Month Anniversary Edition**
+Version 2.2
 
 A Linux desktop that sits between macOS and Windows. Built on Ubuntu 24.04 LTS with KDE Plasma 5.27.
 
@@ -38,6 +38,7 @@ On your own Ubuntu 24.04 computer:
 | `files/usr/bin/meridian-media` | the Media Center of the 7 style |
 | `files/etc/calamares/` | the installer's settings and its Edition page; `files/usr/libexec/meridian-edition` sets the chosen edition up |
 | `2b-warm.sh` | logs in once at build time, so the first login need not prepare everything |
+| `VERSION-NAME` | the name shown after "Meridian OS"; the start menu of the stick has it in `files-iso/boot/grub/theme/theme.txt` |
 | `VERSION` | the version number; a release must have a higher one than the last, or Mixer does not offer it |
 | `tools/make-update.py`, `update/after` | make the update file of a release, and what runs after it is installed |
 | `files/usr/libexec/meridian-update` | looks for, downloads and installs an update |

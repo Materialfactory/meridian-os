@@ -1,13 +1,13 @@
 #!/bin/bash
 # Stage 2: put the Meridian look and settings on top of the base
 set -euo pipefail
-cd "$(dirname "$0")"; WORK=${WORK:-/var/tmp/meridian}; R=$WORK/root; V=${MERIDIAN_VERSION:-$(cat VERSION)}
+cd "$(dirname "$0")"; WORK=${WORK:-/var/tmp/meridian}; R=$WORK/root; V=${MERIDIAN_VERSION:-$(cat VERSION)}; N="Meridian OS $(cat VERSION-NAME)"
 trap 'umount -l "$R/dev/pts" "$R/dev" "$R/proc" "$R/sys" 2>/dev/null || true' EXIT
 mount --bind /dev "$R/dev"; mount --bind /dev/pts "$R/dev/pts"; mount -t proc proc "$R/proc"; mount -t sysfs sys "$R/sys"
 cr() { chroot "$R" env -i HOME=/root PATH=/usr/sbin:/usr/bin:/sbin:/bin LC_ALL=C DEBIAN_FRONTEND=noninteractive "$@"; }
 rm -rf "$R/usr/share/icons/MeridianDark" "$R/usr/share/plymouth/themes/meridian"   # links and pictures of an earlier run
 cp -r --no-preserve=ownership files/. "$R/"
-sed -i "s/@VERSION@/$V/g" "$R/etc/skel/Desktop/Read me.txt" "$R/etc/calamares/branding/meridian/branding.desc"
+sed -i "s/@VERSION@/$V/g; s/@NAME@/$N/g" "$R/etc/skel/Desktop/Read me.txt" "$R/etc/calamares/branding/meridian/branding.desc"
 style/build.sh "$R/usr/lib/x86_64-linux-gnu/qt5/plugins/styles/libmeridianstyle.so"
 python3 tools/patch-appmenu.py "$R"
 for m in light dark mac 11 10 ubuntu 7 98 31 v10 v12 v14 v20 v21; do
@@ -23,7 +23,7 @@ done
 # the dark icon set shares the light set's icons, apart from the logo, which is white there
 ln -sfn ../Meridian/places "$R/usr/share/icons/MeridianDark/places"
 for f in "$R"/usr/share/icons/Meridian/apps/scalable/*.svg; do n=${f##*/}; [ -e "$R/usr/share/icons/MeridianDark/apps/scalable/$n" ] || ln -s "../../../Meridian/apps/scalable/$n" "$R/usr/share/icons/MeridianDark/apps/scalable/$n"; done
-printf 'DISTRIB_ID=Meridian\nDISTRIB_RELEASE=%s\nDISTRIB_CODENAME=noble\nDISTRIB_DESCRIPTION="Meridian OS %s"\n' "$V" "$V" > "$R/etc/lsb-release"
+printf 'DISTRIB_ID=Meridian\nDISTRIB_RELEASE=%s\nDISTRIB_CODENAME=noble\nDISTRIB_DESCRIPTION="%s"\n' "$V" "$N" > "$R/etc/lsb-release"
 chmod -x "$R"/etc/update-motd.d/* 2>/dev/null || true
 rm -f "$R/usr/share/applications/calamares.desktop"
 # the password screen needs the safe drawing settings too
@@ -31,7 +31,7 @@ grep -q meridian "$R/etc/pam.d/sddm-greeter" || echo 'session optional        pa
 # identity (diverted, so base-files updates do not undo it)
 cr dpkg-divert --quiet --local --no-rename --divert /usr/lib/os-release.ubuntu --add /usr/lib/os-release
 cat > "$R/usr/lib/os-release" <<O
-PRETTY_NAME="Meridian OS $V"
+PRETTY_NAME="$N"
 NAME="Meridian OS"
 VERSION_ID="$V"
 VERSION="$V"
@@ -41,7 +41,7 @@ ID_LIKE="ubuntu debian"
 UBUNTU_CODENAME=noble
 LOGO=meridian-logo
 O
-printf 'Meridian OS %s \\n \\l\n\n' "$V" > "$R/etc/issue"
+printf '%s \\n \\l\n\n' "$N" > "$R/etc/issue"
 echo meridian > "$R/etc/hostname"; printf '127.0.0.1 localhost\n127.0.1.1 meridian\n' > "$R/etc/hosts"
 mkdir -p "$R/etc/netplan"; printf 'network:\n  version: 2\n  renderer: NetworkManager\n' > "$R/etc/netplan/01-network-manager.yaml"; chmod 600 "$R/etc/netplan/01-network-manager.yaml"
 cr locale-gen en_US.UTF-8 >/dev/null; cr update-locale LANG=en_US.UTF-8

@@ -793,7 +793,7 @@ def window(st, page):
             lab.setPixmap(QIcon.fromTheme('meridian-logo').pixmap(64, 64))
             r.addWidget(lab)
             c = QVBoxLayout()
-            self.head(c, 'Meridian OS ' + QSysInfo.productVersion())
+            self.head(c, QSysInfo.prettyProductName())
             self.up_title = c.itemAt(0).widget()
             self.up_text = QLabel('', wordWrap=True)
             c.addWidget(self.up_text)
@@ -843,8 +843,7 @@ def window(st, page):
             except ValueError:
                 got = {}
             self.found = got.get('new')
-            if got:
-                self.up_title.setText('Meridian OS ' + got['now'])
+            self.up_title.setText(QSysInfo.prettyProductName())
             if not got:
                 self.up_text.setText(out[6:] if out.startswith('ERROR ') else 'It did not work. Try again.')
                 self.up_net.setVisible('Wi-Fi' in out)

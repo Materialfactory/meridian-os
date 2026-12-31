@@ -6,6 +6,6 @@ terminal-height: "100%"
 terminal-border: "0"
 title-text: ""
 + image { left = 8% top = 6% file = "logo.png" }
-+ label { left = 8% top = 19% text = "Meridian OS" color = "#ffffff" }
++ label { left = 8% top = 19% text = "Meridian OS 1 Month Anniversary" color = "#ffffff" }
 + boot_menu { left = 8% top = 24% width = 44% height = 30% item_color = "#ffffff" selected_item_color = "#ffffff" item_height = 34 item_padding = 6 item_spacing = 6 selected_item_pixmap_style = "sel_*.png" scrollbar = false }
 + label { left = 8% top = 92% width = 84% text = "Arrow keys choose, Enter goes on." color = "#ffffff" }

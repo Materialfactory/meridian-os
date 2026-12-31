@@ -7,7 +7,7 @@ cp "$(ls "$R"/boot/vmlinuz-* | sort -V | tail -1)" "$T/casper/vmlinuz"; cp "$(ls
 chroot "$R" dpkg-query -W --showformat='${Package} ${Version}\n' > "$T/casper/filesystem.manifest"
 du -sx --block-size=1 "$R" | cut -f1 > "$T/casper/filesystem.size"
 mksquashfs "$R" "$T/casper/filesystem.squashfs" -noappend -quiet -no-progress -comp zstd -Xcompression-level "${ZSTD:-19}" -b "${BLOCK:-256K}" -wildcards -e 'boot/vmlinuz*' 'boot/initrd*' 'proc/*' 'sys/*' 'dev/*' 'run/*'
-echo "Meridian OS $V - Release amd64" > "$T/.disk/info"
+echo "Meridian OS $(cat VERSION-NAME) - Release amd64" > "$T/.disk/info"
 cp -r files-iso/. "$T/"
 convert files/usr/share/plymouth/themes/meridian/logo.png -trim +repage -resize 104x "$T/boot/grub/theme/logo.png"
 cp /usr/share/grub/unicode.pf2 "$T/boot/grub/fonts/"

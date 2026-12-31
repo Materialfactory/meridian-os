@@ -12,8 +12,8 @@ strings:
     shortProductName: "Meridian OS"
     version: "@VERSION@"
     shortVersion: "@VERSION@"
-    versionedName: "Meridian OS @VERSION@"
-    shortVersionedName: "Meridian OS @VERSION@"
+    versionedName: "@NAME@"
+    shortVersionedName: "@NAME@"
     bootloaderEntryName: "Meridian OS"
 images:
     productLogo: "logo.png"

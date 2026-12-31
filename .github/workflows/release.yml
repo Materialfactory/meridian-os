@@ -36,7 +36,7 @@ jobs:
           cat > notes.md <<'NOTES'
           Write the ISO to a USB stick with balenaEtcher, or Rufus in "DD image" mode, then start the computer from the stick. It needs a 64-bit Intel or AMD PC.
 
-          **New in 2.2, the 1 Month Anniversary Edition**
+          **New in Meridian OS 1 Month Anniversary (version 2.2)**
           - Meridian Mixer updates Meridian OS over Wi-Fi. It looks for a new version on GitHub when you open it; press Update, and it downloads and installs it. If something goes wrong, everything is put back as it was.
           - The Default theme has a new boot screen, Anniversary, with its own sound: the logos slide past faster and faster until the screen fades to white, and "Meridian OS 1 Month Anniversary" appears.
           - Five boot screens to pick from for the Default theme: Anniversary, Factory, Classic, Energy and Splash. Anniversary, Factory and Energy flash brightly and are **not recommended for photosensitive users**; pick Classic or Splash instead.
@@ -58,7 +58,7 @@ jobs:
           NOTES
           V=$(cat VERSION)
           gh release view "v$V" >/dev/null 2>&1 ||
-            gh release create "v$V" --target "$GITHUB_SHA" --title "Meridian OS $V: 1 Month Anniversary Edition" --notes-file notes.md
+            gh release create "v$V" --target "$GITHUB_SHA" --title "Meridian OS $(cat VERSION-NAME)" --notes-file notes.md
           gh release upload "v$V" --clobber "meridian-os-$V-amd64.iso" "meridian-os-$V-amd64.iso.sha256"
           # last, because Meridian Mixer offers the new version as soon as this file is there
           gh release upload "v$V" --clobber "meridian-os-$V-update.tar.xz.sha256" "meridian-os-$V-update.tar.xz"
