@@ -36,14 +36,13 @@ jobs:
           cat > notes.md <<'NOTES'
           Write the ISO to a USB stick with balenaEtcher, or Rufus in "DD image" mode, then start the computer from the stick. It needs a 64-bit Intel or AMD PC.
 
-          **New in 2.1**
-          - The Default theme has a new boot screen, Factory: a ball of light wobbles inside a dark machine, with lightning and sparks, brighter and brighter until the whole screen is lit. Then the logo slams in and glows, and it fades in and out until the desktop is there. The three small dots glow below it.
-          - Factory has its own sound while the computer starts, made from the notes of the desktop sound, which stays as it was. A box on the "Boot screen" page of Meridian Mixer turns it off.
-          - The Windows 7 style keeps its own boot screen, with the line that draws the M.
-          - Four boot screens to pick from for the Default theme, in the installer and on the "Boot screen" page of Meridian Mixer: Factory, Classic (the one from 2.0), Energy (two balls of light race until the screen flashes white) and Splash (the dots hit each other and burst into drops that become the logo). Factory and Energy flash brightly and are **not recommended for photosensitive users**; pick Classic or Splash instead.
-          - Before anything starts from the USB stick, the start menu asks **ARE YOU PHOTOSENSITIVE?** and waits, without a timer. "Yes" starts with the calm Classic screen and makes it the default in the installer; "No" keeps Factory.
-
-          Everything from 2.0 is in it too: the new logo, desktop, wallpapers, blue pointer and the four editions.
+          **New in 2.2, the 1 Month Anniversary Edition**
+          - Meridian Mixer updates Meridian OS over Wi-Fi. It looks for a new version on GitHub when you open it; press Update, and it downloads and installs it. If something goes wrong, everything is put back as it was.
+          - The Default theme has a new boot screen, Anniversary, with its own sound: the logos slide past faster and faster until the screen fades to white, and "Meridian OS 1 Month Anniversary" appears.
+          - Five boot screens to pick from for the Default theme: Anniversary, Factory, Classic, Energy and Splash. Anniversary, Factory and Energy flash brightly and are **not recommended for photosensitive users**; pick Classic or Splash instead.
+          - The start menu of the USB stick still asks **ARE YOU PHOTOSENSITIVE?** before anything starts. "Yes" starts with the calm Classic screen and makes it the default in the installer; "No" keeps Anniversary.
+          - Themes that bring back earlier versions of Meridian: 1.0, 1.2, 1.4, 2.0 and 2.1, each with its own desktop and boot screen.
+          - Fixed: changing the theme now also changes the icons.
 
           Themes: Default, macOS, Windows 11, Windows 10, Ubuntu 24.04, Windows 7, Windows 98 and Windows 3.1 style, each with its own boot screen and startup sound. Change them in Meridian Mixer.
 
@@ -53,13 +52,13 @@ jobs:
 
           The artwork and sounds of the macOS and Windows styles are our own. The Ubuntu style uses the Ubuntu font and the Yaru icons, both free to share. Meridian OS is not made or approved by Apple, Microsoft or Canonical; macOS, Windows and Ubuntu are their trademarks.
 
-          An installed older version does not turn into 2.1 by itself.
+          Meridian OS 2.1 and older cannot update themselves yet: install 2.2 from the ISO once. After that, Meridian Mixer gets new versions.
 
           Built automatically from this repository. It has not been tested on real computers. The installer can erase a whole disk, so back up your files first.
           NOTES
           V=$(cat VERSION)
           gh release view "v$V" >/dev/null 2>&1 ||
-            gh release create "v$V" --target "$GITHUB_SHA" --title "Meridian OS $V" --notes-file notes.md
+            gh release create "v$V" --target "$GITHUB_SHA" --title "Meridian OS $V: 1 Month Anniversary Edition" --notes-file notes.md
           gh release upload "v$V" --clobber "meridian-os-$V-amd64.iso" "meridian-os-$V-amd64.iso.sha256"
           # last, because Meridian Mixer offers the new version as soon as this file is there
           gh release upload "v$V" --clobber "meridian-os-$V-update.tar.xz.sha256" "meridian-os-$V-update.tar.xz"
