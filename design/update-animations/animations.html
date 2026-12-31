@@ -1,0 +1,83 @@
+<body style="margin:0;background:#0b0f16"><svg id=s width=1920 height=1080 viewBox="0 0 1920 1080"></svg><script>
+const V='M8.4 41.2Q1.7 24 8.4 6.8L24 27.3 39.6 6.8',LEG='M39.6 6.8Q46.3 24 39.6 41.2',ALL=V+'Q46.3 24 39.6 41.2';
+const st='fill="none" stroke-linecap="round" stroke-linejoin="round"',P=Math.PI,cl=x=>Math.min(1,Math.max(0,x)),sm=x=>{x=cl(x);return x*x*x*(x*(6*x-15)+10)},seg=(t,a,b)=>sm((t-a)/(b-a));
+const Y='#f4b740',YD='#c48a1e';
+// brush: tip at 0,0, handle downwards
+const brush=(c='#89afee')=>`<path d="M0 0C-7 14 -22 24 -19 50L19 50C22 24 9 16 0 0Z" fill="#e9d3a6"/><path d="M0 0C-7 14 -21 22 -20 34Q-8 27 0 34T20 33C20 22 8 15 0 0Z" fill="${c}"/><rect x="-21" y="48" width="42" height="36" rx="4" fill="#b9c4d6"/><path d="M-21 60h42M-21 71h42" stroke="#8793a8" stroke-width="3"/><path d="M-17 84H17C15 112 9 120 10 150L12 236A12 12 0 0 1 -12 236L-10 150C-9 120 -15 112 -17 84Z" fill="#3b82f6"/><circle cx="0" cy="232" r="4.5" fill="#0b0f16"/>`;
+const hammer=`<rect x="-9" y="30" width="18" height="216" rx="9" fill="#d79a4b"/><rect x="-11" y="150" width="22" height="97" rx="10" fill="#3b82f6"/><path d="M-14 0H34V44H-14Z" fill="#c9d2e0"/><rect x="32" y="-6" width="22" height="56" rx="6" fill="#eef2f8"/><path d="M-13 0V44L-20 36C-38 32 -54 40 -64 56C-62 26 -44 2 -13 0Z" fill="#c9d2e0"/>`;
+const lattice=(x1,x2,y1,y2,n,hor)=>{let d='';for(let i=0;i<n;i++){if(hor){const a=x1+(x2-x1)*i/n,b=x1+(x2-x1)*(i+1)/n;d+=`M${a} ${y2}L${(a+b)/2} ${y1}L${b} ${y2}`}else{const a=y1+(y2-y1)*i/n,b=y1+(y2-y1)*(i+1)/n;d+=i%2?`M${x1} ${a}L${x2} ${b}`:`M${x2} ${a}L${x1} ${b}`;d+=`M${x1} ${b}H${x2}`}}
+ return `<path d="${d}" stroke="${YD}" stroke-width="5" ${st}/>`+(hor?`<path d="M${x1} ${y1}H${x2}M${x1} ${y2}H${x2}" stroke="${Y}" stroke-width="8" ${st}/>`:`<path d="M${x1} ${y1}V${y2}M${x2} ${y1}V${y2}" stroke="${Y}" stroke-width="9" ${st}/>`)};
+let zz='M-34 -40';for(let i=0;i<8;i++)zz+=`L${i%2?-46:46} ${-33+i*11}`;
+const ruler=document.createElementNS('http://www.w3.org/2000/svg','path');ruler.setAttribute('d',zz);const ZL=ruler.getTotalLength();
+const K=12,CY=545,G=`translate(${960-24*K} ${CY-24*K}) scale(${K})`,X=u=>960+(u-24)*K,YY=v=>CY+(v-24)*K;
+function update(T){const L=6,t=T%L;
+ const down=seg(t,.1,2.1)-seg(t,3.7,5.6),near=seg(t,1.9,2.7)-seg(t,3.5,4.2);
+ const dy=-150+138*down,dx=112-24*near,sway=1.6*Math.sin(2*P*t/3)*(1-.55*near)+.5*Math.sin(2*P*t/1.5);
+ const hx=X(39.6)+dx,top=YY(6.8)+dy;
+ const p=.7*cl((t-.7)/3.3)**.95,fade=1-seg(t,4.7,5.7),pt=ruler.getPointAtLength(ZL*p),on=seg(t,.2,.7)-seg(t,4,4.7);
+ const bx=960+pt.x+86*(1-on),by=YY(40.2)+pt.y+18*(1-on),br=-24+7*Math.sin(2*P*cl((t-.7)/3.3)*4)*on;
+ const TX=1560,J=96,F=1000;
+ return `<path d="M570 ${F}H1660" stroke="#232c3b" stroke-width="6" stroke-linecap="round"/>
+ <g transform="${G}"><path d="${LEG}" stroke="#fff" stroke-opacity=".07" stroke-width="6.4" ${st}/><path d="${V}" stroke="#fff" stroke-width="6.4" ${st}/></g>
+ <circle cx="960" cy="${YY(40.2)}" r="47" fill="#89afee" fill-opacity=".07" stroke="#89afee" stroke-width="3.5" stroke-dasharray="9 8.4" stroke-linecap="round"/>
+ <clipPath id=cc><circle cx="960" cy="${YY(40.2)}" r="47"/></clipPath><g clip-path="url(#cc)"><path transform="translate(960 ${YY(40.2)})" d="${zz}" stroke="#89afee" stroke-width="17" ${st} opacity="${p>0?fade:0}" stroke-dasharray="${ZL*p} 9999"/></g>
+ <path d="M${TX+22} 40L1080 ${J-20}M${TX+22} 40L1760 ${J-20}" stroke="${YD}" stroke-width="5"/>
+ ${lattice(TX,TX+46,J,F,18)}${lattice(1040,1770,J-22,J+12,20,1)}<path d="M${TX} ${J-20}L${TX+23} 36L${TX+46} ${J-20}Z" fill="${Y}"/>
+ <rect x="1690" y="${J+6}" width="74" height="70" rx="6" fill="#5b677b"/><path d="M1690 ${J+30}h74M1690 ${J+52}h74" stroke="#465064" stroke-width="4"/>
+ <rect x="${TX-66}" y="${J+20}" width="72" height="76" rx="10" fill="${Y}"/><path d="M${TX-56} ${J+32}h38v34h-46Z" fill="#a9d4ff"/><path d="M${TX-60} ${F}h166l-18 -26h-130Z" fill="${Y}"/>
+ <rect x="${hx-34}" y="${J+8}" width="68" height="20" rx="6" fill="#dfe6f2"/><circle cx="${hx-20}" cy="${J+10}" r="8" fill="#5b677b"/><circle cx="${hx+20}" cy="${J+10}" r="8" fill="#5b677b"/>
+ <g transform="rotate(${sway} ${hx} ${J+20})"><path d="M${hx-7} ${J+26}V${top-64}M${hx+7} ${J+26}V${top-64}" stroke="#c9d2e0" stroke-width="3.5"/><rect x="${hx-17}" y="${top-78}" width="34" height="26" rx="7" fill="${Y}"/><path d="M${hx} ${top-54}v12" stroke="#dfe6f2" stroke-width="7"/>
+ <g transform="translate(${dx} ${dy}) ${G}"><path d="${LEG}" stroke="#fff" stroke-width="6.4" ${st}/></g><path d="M${hx} ${top-46}C${hx-54} ${top-20} ${hx-48} ${top+22} ${hx-40} ${top+34}H${hx+46}C${hx+52} ${top+18} ${hx+54} ${top-20} ${hx} ${top-46}Z" fill="none" stroke="${YD}" stroke-width="8" stroke-linejoin="round"/></g>
+ <g transform="translate(${bx} ${by}) rotate(${br})">${brush()}</g>`}
+const gear=(x,y,N,a,c)=>{const r=5*N,ro=r+8,ri=r-10;let d='';for(let i=0;i<N;i++){const f=(k,R)=>{const q=a+(i+k)*2*P/N;return (x+R*Math.cos(q)).toFixed(1)+' '+(y+R*Math.sin(q)).toFixed(1)};d+=(i?'L':'M')+f(-.29,ri)+'L'+f(-.15,ro)+'L'+f(.15,ro)+'L'+f(.29,ri)}
+ let h='';const n=N>=16?5:0;for(let i=0;i<n;i++){const q=a+i*2*P/n;h+=`<circle cx="${x+r*.55*Math.cos(q)}" cy="${y+r*.55*Math.sin(q)}" r="${r*.19}" fill="#0f1622"/>`}
+ return `<path d="${d}Z" fill="${c}" stroke="#0f1622" stroke-width="3"/>${h}<circle cx="${x}" cy="${y}" r="${Math.max(9,r*.17)}" fill="#0f1622"/>${n?'':`<path d="M${x} ${y}L${x+r*.55*Math.cos(a)} ${y+r*.55*Math.sin(a)}" stroke="#0f1622" stroke-width="7" stroke-linecap="round"/>`}`};
+
+// gears over the whole screen: each new one grips into one that is there already and touches no other
+let sd=7;const rnd=()=>(sd=(sd*16807)%2147483647)/2147483647,GS=[{x:960,y:500,N:30,c:'#33435f'}];
+const CO=['#33435f','#2c4a78','#28566f','#3d4a63','#453f72','#2c4a78','#33435f','#6b552c'];
+for(const [lo,hi,tries] of [[24,36,9000],[16,24,12000],[9,15,20000]])for(let i=0;i<tries;i++){
+ const p=GS[Math.floor(rnd()*GS.length)],N=lo+Math.floor(rnd()*(hi-lo+1)),f=rnd()*2*P,R=5*(p.N+N),x=p.x+R*Math.cos(f),y=p.y+R*Math.sin(f);
+ if(x<-120||x>2040||y<-120||y>1200)continue;
+ if(GS.every(g=>g===p||Math.hypot(g.x-x,g.y-y)>5*(g.N+N)+19))GS.push({x,y,N,p,f,c:CO[Math.floor(rnd()*(N<16?8:7))]})}
+window.count=GS.length;
+function exit(T){
+ for(const g of GS)g.a=g.p?g.f+P+P/g.N-(g.p.N/g.N)*(g.p.a-g.f):T*2*P/30*2.6;
+ const swing=T%2,hit=swing<.9?-9*sm(swing/.9):-9+9*Math.pow(cl((swing-.9)/.22),2),bs=5*Math.sin(P*T);
+ return `<defs><radialGradient id="dk"><stop offset="0" stop-color="#0b0f16" stop-opacity=".93"/><stop offset=".72" stop-color="#0b0f16" stop-opacity=".85"/><stop offset="1" stop-color="#0b0f16" stop-opacity="0"/></radialGradient></defs>
+ ${GS.map(g=>gear(g.x,g.y,g.N,g.a,g.c)).join('').replaceAll('#0f1622','#0b0f16')}
+ <g transform="translate(${960-24*K} ${CY-24*K}) scale(${K})"><path d="${ALL}" stroke="#0b0f16" stroke-opacity=".85" stroke-width="9" ${st}/><path d="${ALL}" stroke="#fff" stroke-width="6.4" ${st}/></g>
+ <circle cx="960" cy="752" r="150" fill="url(#dk)"/><path transform="translate(${960-24*K} ${CY-24*K}) scale(${K})" d="${ALL}" stroke="#fff" stroke-width="6.4" ${st}/>
+ <g transform="translate(960 752)"><g transform="rotate(${-42+hit}) translate(0 -96) scale(.8)">${hammer}</g><g transform="rotate(${42+bs}) translate(0 -106) scale(.85)">${brush()}</g></g>`}
+
+const dots=(t,x,y,k=1)=>['#35cff5','#3b82f6','#2650d0'].map((c,i)=>{const a=P/2-i*P*2/3,q=Math.cos(2*P*(t/2-i/6)),R=.8*(3+16*Math.abs(q));return `<circle cx="${x+k*44.8*q*Math.cos(a)}" cy="${y+k*44.8*q*Math.sin(a)}" r="${R*k}" fill="${c}"/>`}).join('');
+const txt=(x,y,z,w,c,t,m='middle')=>`<text x="${x}" y="${y}" font-family="Inter" font-size="${z}" font-weight="${w}" fill="${c}" text-anchor="${m}">${t}</text>`;
+const info=(t,p,st)=>dots(t,960,892,.8)+txt(960,990,46,700,'#fff',Math.floor(p)+'%')+txt(960,1032,25,500,'#a9b6cc',st);
+const UPD=[[0,'Checking the new version'],[8,'Keeping a copy of the old files'],[22,'Installing Meridian OS 2.3'],[74,'Getting the boot screen ready'],[95,'Almost done']];
+const INS=[[0,'Preparing the disk'],[6,'Copying Meridian OS to this computer'],[64,'Setting your language and keyboard'],[72,'Making your account'],[80,'Adding the boot screen and start menu'],[96,'Almost done']];
+const UL=['Checked the download', 'Version 2.2 to 2.3', 'Saved /usr/share/meridian', 'Saved /usr/lib/meridian', 'Saved /etc/skel', 'Old files are safe', 'Installed Meridian Mixer', 'Installed About Meridian OS', 'Installed /usr/lib/meridian/bootdraw.py', 'Installed /usr/lib/meridian/bootfiles.py', 'Installed /usr/libexec/meridian-boot-screen', 'Installed /usr/libexec/meridian-update', 'Installed the themes', 'Installed the boot screens', 'Installed the icons', 'Installed the wallpapers', 'Installed the installer', 'Updated the icon list', 'Updated the menu', 'Kept your own settings', 'Made the boot files', 'Added the boot screen', 'Wrote /boot/initrd.img', 'Updated the start menu', 'Checked everything again', 'Finished'];
+const IL=['Made the disk ready', 'Made /dev/sda1, 300 MB, for starting up', 'Made /dev/sda2 for Meridian OS', 'Opened /dev/sda2', 'Copied /usr/bin', 'Copied /usr/lib/x86_64-linux-gnu', 'Copied /usr/lib/modules', 'Copied /usr/share/applications', 'Copied /usr/share/icons', 'Copied /usr/share/meridian', 'Copied /usr/share/wallpapers', 'Copied /var/lib', 'Copied /etc', 'Copied everything', 'Wrote /etc/fstab', 'Set the language to English', 'Set the keyboard to US', 'Made your account', 'Set your password', 'Copied your Wi-Fi settings', 'Set up the login screen', 'Added the boot screen', 'Wrote /boot/initrd.img', 'Added the start menu', 'Closed the disk', 'Finished'];
+function ui(t,p,code,press,cur,LINES,ST){ // code 0..1 = how open the panel is
+ const st=ST.filter(z=>p>=z[0]).pop()[1],X0=72,YB=868,LH=34,q=p/100*LINES.length*1.02,n=Math.min(LINES.length,1+Math.floor(q)),sl=n<LINES.length+1&&q<LINES.length?1-sm((q-Math.floor(q))*3):0;
+ let l='';for(let i=Math.max(0,n-19);i<n;i++){const k=n-1-i,o=i==n-1?1-sl:Math.max(0,.72-.034*(k-sl));l+=`<text x="${X0}" y="${YB-(k-sl)*LH}" font-family="Inter" font-size="20" fill="#dfe6f2" opacity="${o}">${LINES[i]}</text>`}
+ const panel=code>0?`<g opacity="${code}">${l}</g>`:'';
+ const btn=txt(72,1002,21,600,press>.2?'#89afee':'#fff',code>.5?'Hide code':'Show code','start');
+ const c=cur?`<path transform="translate(${cur[0]} ${cur[1]}) scale(1.5)" d="M0 0V20L5 15.5 8.5 23 12 21.5 8.7 14.2H15Z" fill="#fff" stroke="#0b0f16" stroke-width="1.6"/>`:'';
+ return panel+info(t,p,st)+btn+c}
+const st0=st;
+const scene=(t)=>`<g transform="translate(172.8 0) scale(.82)">${update(t)}</g>`;
+const veil=o=>o>0?`<rect width="1920" height="1080" fill="#000" opacity="${o}"/>`:'';
+const clicks=(t,L)=>{let code=0,press=0;for(const [c,o] of L){if(t>=c)code=o?seg(t,c,c+.45):1-seg(t,c,c+.45);press+=Math.max(0,1-Math.abs(t-c)/.14)}return[code,press]};
+const pct=x=>{x=cl(x);return 100*(x+.035*Math.sin(x*4*P))};
+const cur=(t,a,b)=>{const q=seg(t,a,a+1.3),w=seg(t,b,b+1);return t<a||t>b+1?null:[900-776*q+560*w,1130-130*q+150*w]};
+function upd2(t){if(t>=24){const u=t-25.2;return u<0?veil(1):gears2(u,cl(u/8.6)*100,u<8?"Finishing the update":"Welcome back")+veil(1-seg(u,0,.6)+seg(u,9.2,9.7))}const [c,p]=clicks(t,[[7,1],[18,0]]);return scene(t)+ui(t,pct(t/23.2),c,p,cur(t,5.2,8.2)||cur(t,16.4,19),UL,UPD)+veil(seg(t,23.5,24))}
+function gears2(t,p,s){return `<g transform="translate(0 -85)">${exit(t)}</g>`.replace('translate(0 -85)','translate(0 -85)')+`<defs><radialGradient id="dk2"><stop offset="0" stop-color="#0b0f16" stop-opacity=".95"/><stop offset=".6" stop-color="#0b0f16" stop-opacity=".88"/><stop offset="1" stop-color="#0b0f16" stop-opacity="0"/></radialGradient></defs><ellipse cx="960" cy="958" rx="400" ry="165" fill="url(#dk2)"/>`+info(t,p,s)}
+const mini=(t,s)=>`<g transform="translate(${960-24*8} ${440-24*8}) scale(8)"><path d="${ALL}" stroke="#fff" stroke-width="6.4" ${st}/><circle cx="24" cy="40.2" r="4" fill="#89afee"/></g>${dots(t,960,800)}${txt(960,930,28,500,'#a9b6cc',s)}`;
+function ins(t){
+ if(t<3.5)return mini(t,'Shutting down to install')+veil(1-seg(t,0,.5)+seg(t,2.9,3.4));
+ if(t<4.7)return veil(1);
+ if(t<27){const u=t-4.7,[c,p]=clicks(u,[[7,1],[17,0]]);return scene(u)+ui(u,pct(u/21.4),c,p,cur(u,5.2,8.2)||cur(u,15.4,18),IL,INS)+veil(1-seg(u,0,.6)+seg(u,21.7,22.2))}
+ if(t<28.4)return veil(1);
+ const u=t-28.4;return gears2(u,cl(u/8.6)*100,u<4?'Starting Meridian OS for the first time':u<8?'Getting your desktop ready':'Welcome')+veil(1-seg(u,0,.6)+seg(u,9.2,9.7))}
+const s=document.getElementById('s');window.show=(k,t)=>{s.innerHTML=({update,exit,upd2,ins,gears2:t=>gears2(t,cl(t/8.6)*100,'Finishing the update')})[k](t)}
+</script></body>
