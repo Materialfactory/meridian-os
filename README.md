@@ -1,12 +1,10 @@
-# Meridian OS 1 Month Anniversary
-
-Version 2.2
+# Meridian OS 2.3
 
 A Linux desktop that sits between macOS and Windows. Built on Ubuntu 24.04 LTS with KDE Plasma 5.27.
 
 ## Try it
 
-1. Write `meridian-os-2.2-amd64.iso` to a USB stick of 4 GB or more with balenaEtcher, or Rufus in "DD image" mode. This erases the stick.
+1. Write `meridian-os-2.3-amd64.iso` to a USB stick of 4 GB or more with balenaEtcher, or Rufus in "DD image" mode. This erases the stick.
 2. Restart the computer and open its boot menu (often F12, F10, F9 or Esc), then pick the stick.
 3. The desktop opens without a password. Nothing on the computer changes unless you open **Install Meridian OS**. When it restarts at the end, take the stick out.
 
@@ -38,7 +36,7 @@ On your own Ubuntu 24.04 computer:
 | `files/usr/bin/meridian-media` | the Media Center of the 7 style |
 | `files/etc/calamares/` | the installer's settings and its Edition page; `files/usr/libexec/meridian-edition` sets the chosen edition up |
 | `2b-warm.sh` | logs in once at build time, so the first login need not prepare everything |
-| `VERSION-NAME` | the name shown after "Meridian OS"; the start menu of the stick has it in `files-iso/boot/grub/theme/theme.txt` |
+| `VERSION-NAME` | the name shown after "Meridian OS": the version number, or something like "1 Month Anniversary" |
 | `VERSION` | the version number; a release must have a higher one than the last, or Mixer does not offer it |
 | `tools/make-update.py`, `update/after` | make the update file of a release, and what runs after it is installed |
 | `files/usr/libexec/meridian-update` | looks for, downloads and installs an update |

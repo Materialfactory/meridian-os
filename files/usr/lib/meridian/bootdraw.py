@@ -12,7 +12,7 @@ BLUE, WHITE, BALL = '#4272d2', '#ffffff', '#89afee'
 FPS = 25
 DROPS = 20   # drops that the M is made of when the two dots burst
 STEPS = 28   # pictures of the M while it is drawn
-ANIMS = {'anniversary': 'Anniversary: three logos', 'factory': 'Factory: ball of light', 'flash': 'Energy: white flash', 'orbit': 'Classic: three dots', 'splash': 'Splash: drops', 'lights': 'Dots that draw the logo', 'blocks': 'Moving blocks', 'band': 'Colour band at the bottom', 'ring': 'Dots in a ring', 'bar': 'Bar that fills', 'arc': 'Turning ring', 'none': 'Nothing moves'}
+ANIMS = {'anniversary': 'Meridian: three logos', 'factory': 'Factory: ball of light', 'flash': 'Energy: white flash', 'orbit': 'Classic: three dots', 'splash': 'Splash: drops', 'lights': 'Dots that draw the logo', 'blocks': 'Moving blocks', 'band': 'Colour band at the bottom', 'ring': 'Dots in a ring', 'bar': 'Bar that fills', 'arc': 'Turning ring', 'none': 'Nothing moves'}
 LOGOS = {'wave': 'Meridian logo', 'white': 'Logo in one colour', 'blue': 'Logo in blue', 'pixel': 'Logo in pixels', 'picture': 'My own picture', 'none': 'No picture'}
 BACKS = {'plain': 'Two colours', 'clouds': 'Sky with clouds'}
 
@@ -41,7 +41,7 @@ for _k, _a in (('v10', 'none'), ('v12', 'orbit'), ('v14', 'orbit'), ('v20', 'orb
 OLD = {'v10': (160, 86.4), 'v12': (320, 0), 'v14': (320, 0)}   # size and place of the logo
 READY = '/usr/share/meridian/boot-screens/'
 # the boot screens of the Default theme: name on the button, movement, file
-KINDS = {'anniversary': ('Anniversary', 'anniversary', 'default'), 'factory': ('Factory', 'factory', 'factory'), 'classic': ('Classic', 'orbit', 'classic'), 'energy': ('Energy', 'flash', 'energy'), 'splash': ('Splash', 'splash', 'splash')}
+KINDS = {'anniversary': ('Meridian', 'anniversary', 'default'), 'factory': ('Factory', 'factory', 'factory'), 'classic': ('Classic', 'orbit', 'classic'), 'energy': ('Energy', 'flash', 'energy'), 'splash': ('Splash', 'splash', 'splash')}
 for _k, _v in STYLES.items():
     _v['style'] = _k
 FONTS = {'default': ('Inter', 57), '11': ('Meridian UI', 50), '10': ('Meridian UI', 50), 'mac': ('Inter', 50), 'ubuntu': ('Ubuntu', 50), '7': ('Open Sans', 50), '98': ('Liberation Sans', 75), '31': ('P052', 50)}

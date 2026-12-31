@@ -14,6 +14,6 @@ printf '#!/bin/sh\necho "update-initramfs is disabled in the live session"\n' > 
 # "Yes, I am photosensitive" in the start menu: Classic is the boot screen everywhere, and the installer begins with it
 if grep -qw meridian.photosensitive /proc/cmdline; then
   chroot /root /usr/libexec/meridian-boot-screen first classic
-  sed -i 's/^default: Anniversary$/default: Classic/' /root/etc/calamares/modules/packagechooserq_bootscreen.conf
+  sed -i 's/^default: Meridian$/default: Classic/' /root/etc/calamares/modules/packagechooserq_bootscreen.conf
   sed -i 's/property bool careful: false/property bool careful: true/' "/root/etc/calamares/branding/meridian/packagechooserq@bootscreen.qml"
 fi

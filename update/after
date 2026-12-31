@@ -6,5 +6,9 @@ systemctl enable meridian-update-recover meridian-boot-sound meridian-graphics m
 grep -q meridian /etc/pam.d/sddm-greeter || echo 'session optional        pam_env.so envfile=/run/meridian/graphics.env' >> /etc/pam.d/sddm-greeter
 fc-cache -f
 update-grub
+# who has the boot screen of 2.2 as it came gets it without "1 Month Anniversary"; every other boot screen stays
+if echo "4111ef5abe0e28825eeb87a7b8131fe92e6196e78aec64869cf1f0666f397c39  /var/lib/meridian/boot/name.png" | sha256sum -c --status; then
+    /usr/libexec/meridian-boot-screen refresh
+fi
 # the boot files; the boot screen that was chosen here is put into them again (/etc/initramfs/post-update.d)
 update-initramfs -u -k all

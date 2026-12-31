@@ -6,7 +6,7 @@ Rectangle {
     id: page
     color: "#f1f3f6"
     property var screens: [
-        { name: "Anniversary", picture: "boot-anniversary.png", line: "Fast and bright",
+        { name: "Meridian", picture: "boot-anniversary.png", line: "Fast and bright",
           points: ["Three logos slide past", "They get faster and faster", "Then the screen flashes white"], warning: "NOT RECOMMENDED FOR PHOTOSENSITIVE USERS" },
         { name: "Factory", picture: "boot-factory.png", line: "Big and bright",
           points: ["A ball of light in a machine", "It gets brighter and brighter", "Then the logo flies in"], warning: "NOT RECOMMENDED FOR PHOTOSENSITIVE USERS" },
@@ -17,9 +17,9 @@ Rectangle {
         { name: "Splash", picture: "boot-splash.png", line: "Playful",
           points: ["Two dots hit each other", "They burst into drops", "The drops become the logo"], warning: "" }
     ]
-    property string chosen: "Anniversary"
+    property string chosen: "Meridian"
     property bool careful: false   // the box at the bottom: nothing that flashes can be picked then
-    function flashes(name) { return name === "Anniversary" || name === "Factory" || name === "Energy"; }
+    function flashes(name) { return name === "Meridian" || name === "Factory" || name === "Energy"; }
     onCarefulChanged: settle()
     function settle() { if (careful && flashes(chosen)) chosen = "Classic"; config.packageChoice = chosen; }   // the box always wins
     function pick(name) { if (!(careful && flashes(name))) chosen = name; settle(); }

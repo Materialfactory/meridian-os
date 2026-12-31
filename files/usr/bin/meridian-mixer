@@ -704,7 +704,7 @@ def window(st, page):
             r = QHBoxLayout()
             r.addWidget(QLabel('Default theme:'))
             self.kinds = QButtonGroup(self)
-            tips = {'anniversary': 'The logos of Meridian slide through, faster and faster, then the screen flashes white: Meridian OS, 1 Month Anniversary. Not recommended for photosensitive users', 'factory': 'A ball of light wobbles in a machine until everything is bright, then the logo flies in and glows. Not recommended for photosensitive users', 'classic': 'The logo with three small dots', 'energy': 'One dot races along the M, the other circles below, then the screen flashes white, then the logo glows. Not recommended for photosensitive users', 'splash': 'Two dots hit each other and burst into drops that become the logo'}
+            tips = {'anniversary': 'The logos of Meridian slide through, faster and faster, then the screen flashes white: Meridian OS. Not recommended for photosensitive users', 'factory': 'A ball of light wobbles in a machine until everything is bright, then the logo flies in and glows. Not recommended for photosensitive users', 'classic': 'The logo with three small dots', 'energy': 'One dot races along the M, the other circles below, then the screen flashes white, then the logo glows. Not recommended for photosensitive users', 'splash': 'Two dots hit each other and burst into drops that become the logo'}
             for k, (label, _, _) in bootdraw.KINDS.items():
                 b = QPushButton(label, checkable=True, toolTip=tips[k])
                 b.setProperty('value', k)
@@ -770,7 +770,7 @@ def window(st, page):
             r = QHBoxLayout()
             live = os.path.isdir('/cdrom/casper')
             r.addWidget(QLabel('You are trying Meridian from the USB stick: the start screen can only change once it is installed.' if live else 'The loading screen after you log in shows the same.'), 1)
-            self.loud = QCheckBox('Play its sound', checked=not os.path.exists('/var/lib/meridian/no-boot-sound'), toolTip='Anniversary and Factory have a sound while the computer starts. The startup sound of the desktop has its own box on the Themes page.')
+            self.loud = QCheckBox('Play its sound', checked=not os.path.exists('/var/lib/meridian/no-boot-sound'), toolTip='Meridian and Factory have a sound while the computer starts. The startup sound of the desktop has its own box on the Themes page.')
             self.loud.clicked.connect(lambda on: self.work(['--boot-sound', 'on' if on else 'off'], 'Turning the sound of the boot screen ' + ('on' if on else 'off'), after=self.load_boot))
             r.addWidget(self.loud)
             self.save = QPushButton('Use this boot screen')
@@ -1063,7 +1063,7 @@ def main():
     p.add_argument('--mode', choices=('light', 'dark'))
     p.add_argument('--wall', choices=WALLS)
     p.add_argument('--boot', choices=tuple(THEMES) + KINDS, help='only the boot screen; the last five are those of the Default theme')
-    p.add_argument('--boot-sound', choices=('on', 'off'), help='the sound of the boot screens Anniversary and Factory')
+    p.add_argument('--boot-sound', choices=('on', 'off'), help='the sound of the boot screens Meridian and Factory')
     p.add_argument('--extras', choices=('on', 'off'), help='desktop icons, clock and search field of the Windows themes')
     p.add_argument('--page', type=int, choices=(0, 1, 2, 3), default=0, help='page to open')
     a = p.parse_args()

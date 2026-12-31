@@ -36,13 +36,10 @@ jobs:
           cat > notes.md <<'NOTES'
           Write the ISO to a USB stick with balenaEtcher, or Rufus in "DD image" mode, then start the computer from the stick. It needs a 64-bit Intel or AMD PC.
 
-          **New in Meridian OS 1 Month Anniversary (version 2.2)**
-          - Meridian Mixer updates Meridian OS over Wi-Fi. It looks for a new version on GitHub when you open it; press Update, and it downloads and installs it. If something goes wrong, everything is put back as it was.
-          - The Default theme has a new boot screen, Anniversary, with its own sound: the logos slide past faster and faster until the screen fades to white, and "Meridian OS 1 Month Anniversary" appears.
-          - Five boot screens to pick from for the Default theme: Anniversary, Factory, Classic, Energy and Splash. Anniversary, Factory and Energy flash brightly and are **not recommended for photosensitive users**; pick Classic or Splash instead.
-          - The start menu of the USB stick still asks **ARE YOU PHOTOSENSITIVE?** before anything starts. "Yes" starts with the calm Classic screen and makes it the default in the installer; "No" keeps Anniversary.
-          - Themes that bring back earlier versions of Meridian: 1.0, 1.2, 1.4, 2.0 and 2.1, each with its own desktop and boot screen.
-          - Fixed: changing the theme now also changes the icons.
+          **New in Meridian OS 2.3**
+          - The boot screen of the Default theme now ends with "Meridian OS" alone. The logos, the white flash and the sound are the same as in the 1 Month Anniversary version. It flashes brightly and is **not recommended for photosensitive users**; pick Classic or Splash instead.
+
+          Everything from Meridian OS 1 Month Anniversary (2.2) is in it too: updates over Wi-Fi in Meridian Mixer, five boot screens and the themes of earlier versions.
 
           Themes: Default, macOS, Windows 11, Windows 10, Ubuntu 24.04, Windows 7, Windows 98 and Windows 3.1 style, each with its own boot screen and startup sound. Change them in Meridian Mixer.
 
@@ -52,7 +49,7 @@ jobs:
 
           The artwork and sounds of the macOS and Windows styles are our own. The Ubuntu style uses the Ubuntu font and the Yaru icons, both free to share. Meridian OS is not made or approved by Apple, Microsoft or Canonical; macOS, Windows and Ubuntu are their trademarks.
 
-          Meridian OS 2.1 and older cannot update themselves yet: install 2.2 from the ISO once. After that, Meridian Mixer gets new versions.
+          Meridian OS 2.1 and older cannot update themselves yet: install this version from the ISO once. After that, Meridian Mixer gets new versions.
 
           Built automatically from this repository. It has not been tested on real computers. The installer can erase a whole disk, so back up your files first.
           NOTES
