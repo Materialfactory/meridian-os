@@ -19,6 +19,7 @@ const gear = (N, a, c) => { const r = 5 * N, ro = r + 8, ri = r - 10, m = Math.c
   return [2 * m, `<path d="${d}Z" fill="${c}" stroke="#0b0f16" stroke-width="3"/>${h}<circle cx="${m}" cy="${m}" r="${Math.max(8, r * .17)}" fill="#0b0f16"/>`] };
 (async () => {
   fs.mkdirSync(out, {recursive: true}); for (const n of fs.readdirSync(out)) if (n.endsWith('.png')) fs.unlinkSync(out + n);
+  for (const n of ['dot0.png', 'dot1.png', 'dot2.png']) fs.copyFileSync(__dirname + '/../files/usr/share/plymouth/themes/meridian/' + n, out + n);   // the three dots
   const b = await chromium.launch(), p = await b.newPage({viewport: {width: 1920, height: 1080}});
   await p.goto('file://' + __dirname + '/../design/update-animations/animations.html');
   const shot = async (name, w, h, svg, x = 0, y = 0) => { await p.evaluate(([w, h, x, y, s]) => { document.body.style.background = 'transparent'; const e = document.getElementById('s'); e.setAttribute('width', w); e.setAttribute('height', h); e.setAttribute('viewBox', `${x} ${y} ${w} ${h}`); e.innerHTML = s }, [w, h, x, y, svg]);
