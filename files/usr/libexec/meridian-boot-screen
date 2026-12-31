@@ -10,7 +10,8 @@ sys.path.insert(0, '/usr/lib/meridian')
 import bootfiles
 
 READY = '/usr/share/meridian/boot-screens/%s.json'
-WALLS = {'default': 'MeridianDawn', 'classic': 'MeridianDawn', 'energy': 'MeridianDawn', 'splash': 'MeridianDawn', '11': 'Meridian11', '10': 'Meridian10', 'mac': 'Meridianmac', 'ubuntu': 'Meridianubuntu', '7': 'Meridian7', '98': 'Meridian98', '31': 'Meridian31'}
+WALLS = {'default': 'MeridianDawn', 'classic': 'MeridianDawn', 'energy': 'MeridianDawn', 'splash': 'MeridianDawn', '11': 'Meridian11', '10': 'Meridian10', 'mac': 'Meridianmac', 'ubuntu': 'Meridianubuntu', '7': 'Meridian7', '98': 'Meridian98', '31': 'Meridian31',
+         'v10': 'MeridianHorizon', 'v12': 'MeridianHorizon', 'v14': 'MeridianHorizon', 'v20': 'MeridianDawn', 'v21': 'MeridianDawn'}
 
 
 def main(a):
@@ -48,8 +49,10 @@ def main(a):
         return 0
     if len(a) == 2 and a[0] == 'style' and a[1] in WALLS:
         with open(READY % a[1]) as f:
-            sc = json.load(f)
-        bootfiles.write(bootfiles.check(sc), boot=not live)
+            sc = bootfiles.check(json.load(f))
+        if os.path.isdir(READY[:-7] + a[1]):   # one with a script of its own
+            sc['own'] = a[1]
+        bootfiles.write(sc, boot=not live)
         # the password screen gets the same wallpaper
         picture = '/usr/share/wallpapers/%s/contents/images/2560x1600.' % WALLS[a[1]]
         bootfiles.keep('/usr/share/sddm/themes/breeze/theme.conf.user', ('[General]\ntype=image\nbackground=%s\n' % (picture + ('jpg' if os.path.exists(picture + 'jpg') else 'png'))).encode())

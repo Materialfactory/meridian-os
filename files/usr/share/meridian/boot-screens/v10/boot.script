@@ -1,0 +1,26 @@
+Window.SetBackgroundTopColor(0.043, 0.059, 0.086);
+Window.SetBackgroundBottomColor(0.043, 0.059, 0.086);
+logo.image = Image("logo.png");
+logo.sprite = Sprite(logo.image);
+logo.sprite.SetX(Window.GetX() + Window.GetWidth() / 2 - logo.image.GetWidth() / 2);
+logo.sprite.SetY(Window.GetY() + Window.GetHeight() / 2 - logo.image.GetHeight() / 2);
+t = 0;
+fun refresh() { t++; logo.sprite.SetOpacity(0.8 + 0.2 * Math.Cos(t / 18)); }
+Plymouth.SetRefreshFunction(refresh);
+fun message(text) { msg = Sprite(Image.Text(text, 1, 1, 1)); msg.SetPosition(Window.GetX() + 40, Window.GetY() + Window.GetHeight() - 60, 10); }
+Plymouth.SetMessageFunction(message);
+
+// not in 1.0: the question for the password of an encrypted disk. Nothing of it shows unless there is one
+prompt = Sprite(); entry = Sprite();
+fun password(text, count) {
+  image = Image.Text(text, 1, 1, 1);
+  prompt.SetImage(image); prompt.SetPosition(Window.GetX() + Window.GetWidth() / 2 - image.GetWidth() / 2, Window.GetY() + Window.GetHeight() * 0.72, 9);
+  stars = ""; for (n = 0; n < count; n++) stars = stars + "* ";
+  if (count == 0) stars = " ";
+  image = Image.Text(stars, 1, 1, 1);
+  entry.SetImage(image); entry.SetPosition(Window.GetX() + Window.GetWidth() / 2 - image.GetWidth() / 2, Window.GetY() + Window.GetHeight() * 0.72 + 40, 9);
+  prompt.SetOpacity(1); entry.SetOpacity(1);
+}
+fun normal() { prompt.SetOpacity(0); entry.SetOpacity(0); }
+Plymouth.SetDisplayPasswordFunction(password);
+Plymouth.SetDisplayNormalFunction(normal);

@@ -10,10 +10,18 @@ THEMES = {'default': ('Default', 'Meridian as it comes, light or dark'),
           'ubuntu': ('Ubuntu 24.04 style', 'A dock on the left, a black top bar and orange details'),
           '7': ('Windows 7 style', 'Glass, a round start button and glossy icons'),
           '98': ('Windows 98 style', 'Grey bars, a Start button and pixel icons'),
-          '31': ('Windows 3.1 style', 'Program Manager, and icons at the bottom of the desktop')}
+          '31': ('Windows 3.1 style', 'Program Manager, and icons at the bottom of the desktop'),
+          'v10': ('Meridian 1.0', 'The first one: a menu bar on top, a dock, and the round logo'),
+          'v12': ('Meridian 1.2', 'The wave logo, and the first boot screen with three dots'),
+          'v14': ('Meridian 1.4', 'The last one with the wave logo'),
+          'v20': ('Meridian 2.0', 'The new desktop, the M with a dot, and the calm boot screen'),
+          'v21': ('Meridian 2.1', 'The desktop of 2.0 with the boot screen Factory. Its boot screen flashes: not recommended for photosensitive users')}
+YEARS = ('v10', 'v12', 'v14', 'v20', 'v21')   # earlier versions of Meridian, see tools/make-old-versions.py
+FIRST = YEARS[:3]                             # menu bar and dock
+PLAIN = ('default', 'v20', 'v21')             # the desktop of 2.0
 FONTS = {'default': ('Inter,10', 'Inter,9', 'Inter,10,-1,5,57'), '11': ('Meridian UI,9', 'Meridian UI,8', 'Meridian UI,9,-1,5,50'), '10': ('Meridian UI,9', 'Meridian UI,8', 'Meridian UI,9,-1,5,50'), 'mac': ('Inter,10', 'Inter,9', 'Inter,10,-1,5,63'), 'ubuntu': ('Ubuntu,11', 'Ubuntu,9', 'Ubuntu,11,-1,5,75'),
          '7': ('Meridian UI,9', 'Meridian UI,8', 'Meridian UI,9,-1,5,50'), '98': ('Meridian Pixel,9', 'Meridian Pixel,8', 'Meridian Pixel,9,-1,5,75'), '31': ('Meridian Pixel,9', 'Meridian Pixel,8', 'Meridian Pixel,10,-1,5,75')}
-STYLES = {'default': 'Meridian', '11': 'Meridian11', '10': 'Meridian10', '7': 'Meridian7', '98': 'Meridian98', '31': 'Meridian31', 'mac': 'MeridianMac', 'ubuntu': 'MeridianUbuntu'}   # of buttons and menus (style/)
+STYLES = {'default': 'Meridian', '11': 'Meridian11', '10': 'Meridian10', '7': 'Meridian7', '98': 'Meridian98', '31': 'Meridian31', 'mac': 'MeridianMac', 'ubuntu': 'MeridianUbuntu', 'v10': 'Breeze', 'v12': 'Breeze', 'v14': 'Breeze', 'v20': 'Meridian', 'v21': 'Meridian'}   # of buttons and menus (style/)
 # the bars of the file manager: name of the bar, where the words stand, size of the pictures, its buttons ("-": a line)
 FILES = {'default': (('mainToolBar', 'icononly', 16, 'go_back go_forward url_navigators toggle_search'), ('commandBar', 'icontextright', 16, 'create_dir - edit_cut edit_copy edit_paste renamefile movetotrash - sort view_mode - hamburger_menu')),
          '11': (('mainToolBar', 'icononly', 16, 'go_back go_forward go_up redisplay url_navigators toggle_search'), ('commandBar', 'icontextright', 16, 'create_dir - edit_cut edit_copy edit_paste renamefile movetotrash - sort view_mode - hamburger_menu')),
@@ -32,6 +40,10 @@ DESK = {'11': [('d', 'Recycle Bin', 'user-trash', 'trash:/')], '7': [('d', 'Recy
 MORE = {'11': [('a', 'This PC', 'computer', 'file:///'), ('b', '$USER', 'folder', 'file://$HOME'), ('c', 'Network', 'folder-network', 'remote:/'), ('e', 'Control Panel', 'preferences-system', 'app:systemsettings')],
         '7': [('a', 'Computer', 'computer', 'file:///'), ('b', '$USER', 'folder', 'file://$HOME'), ('c', 'Network', 'folder-network', 'remote:/'), ('e', 'Control Panel', 'preferences-system', 'app:systemsettings'), ('f', 'Media Center', 'meridian-media', 'app:meridian-media')],
         '98': [('b', 'My Documents', 'folder-documents', 'file://$DOCS'), ('c', 'Network Neighborhood', 'folder-network', 'remote:/'), ('e', 'The Internet', 'internet-web-browser', 'app:falkon'), ('f', 'Control Panel', 'preferences-system', 'app:systemsettings')]}
+for _t in YEARS:
+    FONTS[_t] = FONTS['default']
+for _t in PLAIN[1:]:
+    FILES[_t], WORDS[_t] = FILES['default'], WORDS['default']
 DESK['mac'] = [('hd', 'Meridian HD', 'drive-harddisk', 'file:///')]
 DESK['10'], MORE['10'] = DESK['11'], MORE['11']
 WINDOWS = ('11', '10', '7', '98', '31')
@@ -42,7 +54,9 @@ WALLPAPERS = {
     'Blend': {'Dawn': 'Dawn', 'Neon': 'Neon', 'Dusk': 'Dusk', 'Midnight': 'Midnight', 'Coral': 'Coral', 'Lagoon': 'Lagoon'},
     'Blocky': {'Circuit': 'Circuit', 'Curl': 'Curl'},
     'Light': {'Fan': 'Fan', 'City': 'Skyline', 'Arches': 'Arches', 'Eclipse': 'Eclipse', 'Comb': 'Honeycomb', 'Shutters': 'Shutters', 'Ridge': 'Ridge'},
-    'From the themes': {'mac': 'Hills', '11': 'Bloom', '10': 'Light beams', 'ubuntu': 'Aubergine', '7': 'Blue light', '98': 'Teal', '31': 'Small waves'}}
+    'From the themes': {'mac': 'Hills', '11': 'Bloom', '10': 'Light beams', 'ubuntu': 'Aubergine', '7': 'Blue light', '98': 'Teal', '31': 'Small waves'},
+    'From Meridian 1': {'Horizon': 'Horizon', 'Slate': 'Slate'}}
+WALL = {'v10': 'Horizon', 'v12': 'Horizon', 'v14': 'Horizon', 'v20': 'Dawn', 'v21': 'Dawn'}   # of a theme, if it is not called like the theme
 WALLS = {n: label for part in WALLPAPERS.values() for n, label in part.items()}
 KINDS = ('factory', 'classic', 'energy', 'splash')   # the boot screens of the Default theme
 BOOT = ['pkexec', '/usr/libexec/meridian-boot-screen']
@@ -120,6 +134,14 @@ class Work:
             self.bus.send(m)
         self.bus.send(QDBusMessage.createSignal('/KDEPlatformTheme', 'org.kde.KDEPlatformTheme', 'refreshFonts'))
 
+    def icons(self):
+        """tell the open programs about the icons again, now that their style has made them forget the old ones (see style/)"""
+        from PyQt5.QtDBus import QDBusMessage
+        for group in range(6):
+            m = QDBusMessage.createSignal('/KIconLoader', 'org.kde.KIconLoader', 'iconChanged')
+            m.setArguments([group])
+            self.bus.send(m)
+
     def desk(self, theme):
         """the icons that stood on that desktop; only files put there by this program are ever touched"""
         self.media(theme == '7' and self.st.value('extras', True, bool))
@@ -176,16 +198,17 @@ class Work:
             english = os.environ.get('LANG', 'en').startswith(('en', 'C'))
             bars += ''.join('<ToolBar noMerge="1" name="%s" iconText="%s" iconSize="%d" newline="%s"><text>%s</text>%s</ToolBar>\n' % (
                 name, words, size, 'true' if i else 'false', name, ''.join('<Separator/>' if a == '-' else '<Action name="%s"/>' % a for a in what.split())) for i, (name, words, size, what) in enumerate(FILES[theme]))
-            quiet = {'default': 'edit_cut edit_copy edit_paste renamefile movetotrash', '11': 'edit_cut edit_copy edit_paste renamefile movetotrash', '7': '', '10': '', '98': ''}.get(theme, '').split()
+            quiet = {t: 'edit_cut edit_copy edit_paste renamefile movetotrash' for t in PLAIN}
+            quiet = dict(quiet, **{'11': 'edit_cut edit_copy edit_paste renamefile movetotrash', '7': '', '10': '', '98': ''}).get(theme, '').split()
             props = ''.join('<Action name="%s" priority="0"/>' % a for a in quiet) + (''.join('<Action name="%s" iconText="%s"/>' % x for x in WORDS.get(theme, {}).items()) if english else '')
             os.makedirs(os.path.dirname(path), exist_ok=True)
             with open('/usr/share/meridian/files/dolphinui.rc') as a, open(path, 'w') as b:
                 b.write(a.read().replace('@MARK@', mark).replace('@BARS@', bars).replace('@PROPERTIES@', props))
         elif mine and os.path.exists(path):
             os.unlink(path)
-        plain = theme == 'default'
+        plain = theme in PLAIN + FIRST
         rc = [('dolphinrc', ['MainWindow'], 'MenuBar', 'Enabled' if theme in ('10', '98', '31') else 'Disabled'), ('dolphinrc', ['General'], 'EditableUrl', 'true' if theme in ('98', '31') else 'false'),
-              ('dolphinrc', ['General'], 'ShowZoomSlider', 'true' if plain or theme == 'mac' else 'false'), ('dolphinrc', ['General'], 'ShowSpaceInfo', 'false')]
+              ('dolphinrc', ['General'], 'ShowZoomSlider', 'true' if plain or theme == 'mac' else 'false'), ('dolphinrc', ['General'], 'ShowSpaceInfo', 'true' if theme in FIRST else 'false')]
         for name in ('mainToolBar', 'commandBar', 'addressBar'):
             self.run('kwriteconfig5', '--file', 'dolphinrc', '--group', 'MainWindow', '--group', 'Toolbar ' + name, '--key', 'ToolButtonStyle', '--delete', '')
         for r in rc:
@@ -211,23 +234,24 @@ class Work:
         self.run('plasma-apply-lookandfeel', '-a', 'org.meridian.' + m)
         self.run('plasma-apply-desktoptheme', BARS[m])
 
-    def theme(self, t):
+    def theme(self, t, calm=False):
         self.st.setValue('theme', t)
         self.st.sync()
-        plain = t == 'default'
+        plain, old = t == 'default', t in YEARS
         self.manager(False)
         self.say('Changing colours, icons and frames')
         self.run('plasma-apply-lookandfeel', '-a', 'org.meridian.' + (self.st.value('mode', 'dark') if plain else t))
         # by way of another one: else the tool finds the new name already set and never tells the bars
-        for name in ('breeze-light', BARS[self.st.value('mode', 'dark')] if plain else 'Meridian' + t):
+        for name in ('breeze-light', BARS[self.st.value('mode', 'dark')] if plain else 'default' if t in FIRST else BARS['dark'] if old else 'Meridian' + t):
             self.run('plasma-apply-desktoptheme', name)
         self.fonts(t)
+        self.icons()
         self.files(t)
         self.say('Moving the bars')
-        self.layout(1 if plain else 2, t)
-        self.buttons(1 if plain else t)
+        self.layout(1 if plain or old else 2, 'v1' if t in FIRST else 'default' if old else t)
+        self.buttons(1 if plain or old else t)
         self.say('Changing the wallpaper')
-        self.st.setValue('shown', self.st.value('wall', 'Dawn') if plain else t)
+        self.st.setValue('shown', self.st.value('wall', 'Dawn') if plain else WALL.get(t, t))
         self.wall(self.st.value('shown'))
         self.desk(t)
         if t == '31':
@@ -235,6 +259,8 @@ class Work:
         if self.st.value('match', True, bool):
             self.say('Changing the boot screen')
             kind = self.st.value('kind', 'factory')
+            if calm:   # a version whose boot screen flashes, for someone who cannot have that
+                plain, kind = True, 'classic'
             if self.run(*BOOT, 'style', kind_file(kind) if plain else t, limit=300):
                 self.st.setValue('boot', kind_spec(kind) if plain else json.dumps({'style': t}))
 
@@ -246,7 +272,7 @@ def work(a, st):
     fcntl.flock(lock, fcntl.LOCK_EX)
     now = st.value('theme', 'default')
     if a.theme:
-        w.theme(a.theme)
+        w.theme(a.theme, a.calm)
         now = a.theme
     if a.extras:
         st.setValue('extras', a.extras == 'on')
@@ -289,7 +315,7 @@ def window(st, page):
     from PyQt5.QtCore import QProcess, QRectF, QSize, Qt, QTimer, pyqtSignal
     from PyQt5.QtGui import QColor, QIcon, QImage, QKeySequence, QLinearGradient, QPainter, QPixmap
     from PyQt5.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QColorDialog, QComboBox, QFileDialog, QFormLayout, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QProgressBar, QScrollArea,
-                                 QPushButton, QShortcut, QSizePolicy, QSlider, QTabWidget, QToolButton, QVBoxLayout, QWidget)
+                                 QMessageBox, QPushButton, QShortcut, QSizePolicy, QSlider, QTabWidget, QToolButton, QVBoxLayout, QWidget)
     import bootdraw
 
     class Preview(QWidget):
@@ -505,22 +531,31 @@ def window(st, page):
             g.setContentsMargins(16, 14, 16, 14)
             g.setSpacing(12)
             self.themes = QButtonGroup(self)
+            years = QHBoxLayout()
+            years.setSpacing(12)
             for i, (t, (name, tip)) in enumerate(THEMES.items()):
                 b = QToolButton(text=name, checkable=True, toolButtonStyle=Qt.ToolButtonTextUnderIcon, toolTip=tip)
                 b.setProperty('value', t)
                 b.setIcon(QIcon('/usr/share/meridian/themes/preview-%s.png' % t))
-                b.setIconSize(QSize(196, 122))
+                b.setIconSize(QSize(152, 95) if t in YEARS else QSize(196, 122))
                 b.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
-                b.clicked.connect(lambda _, t=t: self.work(['--theme', t], 'Changing to ' + THEMES[t][0], after=self.load_boot))
+                b.clicked.connect(lambda _, t=t: self.pick_theme(t))
                 self.themes.addButton(b)
-                g.addWidget(b, i // 4, i % 4)
+                if t in YEARS:
+                    years.addWidget(b, 1)
+                else:
+                    g.addWidget(b, i // 4, i % 4)
+            part = QVBoxLayout()
+            self.head(part, 'Earlier versions of Meridian')
+            part.addLayout(years)
+            g.addLayout(part, 2, 0, 1, 4)
             self.match = QCheckBox('Change the boot screen together with the theme', checked=st.value('match', True, bool))
             self.match.toggled.connect(lambda on: (st.setValue('match', on), st.sync()))
             self.extras = QCheckBox('Add all the Windows extras (7, 10, 11, 98 and 3.1)', checked=st.value('extras', True, bool))
             self.extras.setToolTip('All the desktop icons, a clock on the desktop in 7 and 3.1, the Media Center in 7, the search field in 10 and 11, the small icons next to Start in 98')
             self.extras.toggled.connect(self.toggle_extras)
-            g.addWidget(self.extras, 2, 0, 1, 4)
-            g.addWidget(self.match, 3, 0, 1, 4)
+            g.addWidget(self.extras, 3, 0, 1, 4)
+            g.addWidget(self.match, 4, 0, 1, 4)
             self.sounds = QCheckBox('Play the startup sound of the theme', checked=st.value('sounds', True, bool))
             self.sounds.toggled.connect(lambda on: (st.setValue('sounds', on), st.sync()))
             self.listen = QPushButton('Play')
@@ -531,9 +566,32 @@ def window(st, page):
             h.addWidget(self.sounds, 1)
             h.addWidget(self.listen)
             h.addWidget(self.own)
-            g.addLayout(h, 4, 0, 1, 4)
+            g.addLayout(h, 5, 0, 1, 4)
             self.playing = QProcess(self)
-            return w
+            return self.scrolled(w)
+
+        def scrolled(self, w):
+            s = QScrollArea(widgetResizable=True, frameShape=QScrollArea.NoFrame)
+            s.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+            s.setWidget(w)
+            s.viewport().setAutoFillBackground(False)
+            w.setAutoFillBackground(False)
+            return s
+
+        def pick_theme(self, t):
+            args = ['--theme', t]
+            if t == 'v21' and st.value('match', True, bool):   # its boot screen flashes, so ask as the start menu does
+                box = QMessageBox(QMessageBox.Warning, 'Meridian 2.1', '<b>ARE YOU PHOTOSENSITIVE?</b>', parent=self)
+                box.setInformativeText('<b>THE BOOT SCREEN OF MERIDIAN 2.1 FLASHES.</b><br>With Yes you get the theme with the calm boot screen Classic.')
+                yes, no = box.addButton('Yes', QMessageBox.YesRole), box.addButton('No', QMessageBox.NoRole)
+                box.addButton(QMessageBox.Cancel)
+                box.setDefaultButton(yes)
+                box.exec_()
+                if box.clickedButton() not in (yes, no):
+                    return self.refresh()
+                if box.clickedButton() is yes:
+                    args.append('--calm')
+            self.work(args, 'Changing to ' + THEMES[t][0], after=self.load_boot)
 
         # ---- startup sounds: ready-made, or a file of the user's for each theme
         def play_sound(self):
@@ -620,12 +678,7 @@ def window(st, page):
                     g.setColumnStretch(i, 1)
                 v.addLayout(g)
             v.addStretch(1)
-            s = QScrollArea(widgetResizable=True, frameShape=QScrollArea.NoFrame)
-            s.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-            s.setWidget(w)
-            s.viewport().setAutoFillBackground(False)
-            w.setAutoFillBackground(False)
-            return s
+            return self.scrolled(w)
 
         def page_boot(self):
             w = QWidget()
@@ -836,6 +889,8 @@ def window(st, page):
 
         def save_boot(self):
             spec = self.spec()
+            if spec['style'] in YEARS and spec == bootdraw.STYLES[spec['style']]:   # unchanged: the real one, with its own script
+                return self.work(['--boot', spec['style']], 'Changing the boot screen', after=self.load_boot)
             path = os.path.join(os.environ.get('XDG_RUNTIME_DIR') or tempfile.gettempdir(), 'meridian-boot-screen.json')
             with open(path, 'w') as f:
                 json.dump(self.preview.sc, f)
@@ -846,7 +901,7 @@ def window(st, page):
             self.work(BOOT + ['custom'], 'Saving the boot screen', stdin=path, after=done)
 
     w = Mixer()
-    w.resize(940, 620)
+    w.resize(940, min(720, QApplication.primaryScreen().availableGeometry().height() - 60))
     w.show()
     return w
 
@@ -854,6 +909,7 @@ def window(st, page):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--theme', choices=THEMES)
+    p.add_argument('--calm', action='store_true', help='with --theme: the calm boot screen Classic, not one that flashes')
     p.add_argument('--mode', choices=('light', 'dark'))
     p.add_argument('--wall', choices=WALLS)
     p.add_argument('--boot', choices=tuple(THEMES) + KINDS, help='only the boot screen; the last four are those of the Default theme')

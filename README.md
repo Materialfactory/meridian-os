@@ -12,7 +12,7 @@ It needs a 64-bit Intel or AMD PC. Macs with Apple chips cannot start it. For a 
 
 ## Themes
 
-Meridian Mixer switches between Default, macOS, Windows 11, Windows 10, Ubuntu 24.04, Windows 7, Windows 98 and Windows 3.1 style, each with a matching boot screen. A box there adds the extras of the Windows styles, such as the Media Center in the 7 style. Its Boot screen page edits the boot screen.
+Meridian Mixer switches between Default, macOS, Windows 11, Windows 10, Ubuntu 24.04, Windows 7, Windows 98 and Windows 3.1 style, each with a matching boot screen. It also brings back earlier versions of Meridian (1.0, 1.2, 1.4, 2.0 and 2.1), each with its own desktop and boot screen. A box there adds the extras of the Windows styles, such as the Media Center in the 7 style. Its Boot screen page edits the boot screen.
 
 ## Build it
 

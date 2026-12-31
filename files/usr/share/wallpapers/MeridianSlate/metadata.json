@@ -1,0 +1,12 @@
+{
+ "KPlugin": {
+  "Authors": [
+   {
+    "Name": "Meridian OS"
+   }
+  ],
+  "Id": "MeridianSlate",
+  "Name": "Meridian Slate",
+  "License": "CC-BY-SA-4.0"
+ }
+}

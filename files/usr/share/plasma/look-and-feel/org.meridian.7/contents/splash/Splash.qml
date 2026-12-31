@@ -28,11 +28,18 @@ Rectangle {
     // fewer steps without working 3D graphics (see /usr/local/bin/ksplashqml)
     Timer {
         interval: root.slow ? 80 : 40; repeat: true
-        running: root.scene !== null && root.scene.frames - root.scene.intro > 1
+        running: root.scene !== null && !root.own && root.scene.frames - root.scene.intro > 1
         onTriggered: { var s = root.scene; root.n = s.intro + Math.floor(Date.now() / 40) % (s.frames - s.intro) }
     }
+    // Meridian 1.0 and 1.2 had loading screens of their own: those are shown as they were
+    readonly property string own: root.scene && /^v[0-9]+$/.test(root.scene.own || "") ? root.scene.own : ""
+    Loader {
+        anchors.fill: parent
+        source: root.own ? "file:///usr/share/meridian/boot-screens/" + root.own + "/Splash.qml" : ""
+        onLoaded: item.stage = Qt.binding(function () { return root.stage })
+    }
     Repeater {
-        model: root.scene ? root.scene.els.length : 0
+        model: root.scene && !root.own ? root.scene.els.length : 0
         Item {
             id: part
             readonly property var e: root.scene.els[index]

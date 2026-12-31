@@ -5,6 +5,7 @@ import base64, glob, json, os, re, struct, sys, zlib
 HOME = '/var/lib/meridian'
 PLACE = HOME + '/boot'                      # Plymouth: ThemeDir=/var/lib/meridian, Theme=boot
 QUIET = HOME + '/no-boot-sound'             # Factory without its sound
+READY = '/usr/share/meridian/boot-screens/'   # those that come with the system
 MARK = 'MERIDIAN-BOOT-SCREEN'
 LARGEST = 8000000
 KINDS = ('item', 'part', 'motion', 'cover', 'band', 'film')
@@ -226,8 +227,16 @@ Plymouth.SetRefreshFunction(refresh);
 def theme(sc):
     """file name -> contents"""
     files = {n + '.png': d for n, d in sc['images'].items()}
+    own = {}
+    if 'own' in sc:   # Meridian 1.0 or 1.2: pictures and script as they were. Never set by check(), so nothing from the desktop gets here
+        for n in os.listdir(READY + sc['own']):
+            if n.endswith('.png') or n == 'boot.script':
+                with open(READY + sc['own'] + '/' + n, 'rb') as f:
+                    own[n] = f.read()
+        files = {}
     files['boot.plymouth'] = ('[Plymouth Theme]\nName=Meridian\nDescription=Meridian boot screen\nModuleName=script\n\n[script]\nImageDir=%s\nScriptFile=%s/boot.script\n' % (PLACE, PLACE)).encode()
     files['boot.script'] = script(sc).encode()
+    files.update(own)
     if 'forge0' in sc['images'] and sc['intro'] == 86 and not os.path.exists(QUIET):   # Factory at its own speed: meridian-boot-sound plays along
         files['sound'] = b'factory\n'
     files['scene.json'] = json.dumps({k: v for k, v in sc.items() if k != 'images'}, separators=(',', ':')).encode()

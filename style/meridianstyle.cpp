@@ -72,8 +72,20 @@ public:
     // ---------------------------------------------------------------- whole windows
     using QProxyStyle::polish;
     using QProxyStyle::unpolish;
+    // Programs keep the icons they have drawn, by name: after a change of theme an open file manager went on showing the old folders.
+    // Every theme has a style of its own, so this is the moment to forget them; Meridian Mixer then announces the new icons once more
+    void polish(QApplication *a) override {
+        QPixmapCache::clear();
+        QProxyStyle::polish(a);
+    }
+    void unpolish(QApplication *a) override {
+        QPixmapCache::clear();
+        QProxyStyle::unpolish(a);
+    }
     void polish(QWidget *w) override {
         QProxyStyle::polish(w);
+        // KDE's Breeze style (themes Meridian 1.0 to 1.4) gives toolbars colours of their own, which would stay when the theme changes
+        if (qobject_cast<QToolBar *>(w) || (w->parentWidget() && qobject_cast<QToolBar *>(w->parentWidget())) || w->inherits("KUrlNavigator") || w->inherits("KUrlNavigatorButtonBase")) if (w->testAttribute(Qt::WA_SetPalette)) w->setPalette(QPalette());
         if (qobject_cast<QMenu *>(w) && round()) w->setAttribute(Qt::WA_TranslucentBackground);
         if (qobject_cast<QAbstractButton *>(w) || qobject_cast<QComboBox *>(w) || qobject_cast<QScrollBar *>(w) || qobject_cast<QAbstractSlider *>(w) || qobject_cast<QTabBar *>(w)) w->setAttribute(Qt::WA_Hover);
         if (w->objectName() == QLatin1String("placesDock") && (k == W10 || k == W7)) { QPalette p = w->palette(); p.setColor(QPalette::Window, Qt::white); w->setPalette(p); w->setAutoFillBackground(true); }

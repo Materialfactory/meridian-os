@@ -7,7 +7,7 @@ from PyQt5.QtGui import QGuiApplication
 app = QGuiApplication(sys.argv)
 import bootdraw, bootfiles
 os.makedirs(sys.argv[1], exist_ok=True)
-todo = dict(bootdraw.STYLES)
+todo = {k: v for k, v in bootdraw.STYLES.items() if k[0] != 'v'}   # those of earlier versions: make-old-versions.py
 todo.update({f: dict(bootdraw.STYLES['default'], anim=a) for _, a, f in bootdraw.KINDS.values()})
 for name, spec in todo.items():
     sc = bootdraw.scene(spec)

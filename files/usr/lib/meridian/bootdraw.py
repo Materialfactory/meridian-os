@@ -1,6 +1,6 @@
 """Turns the settings of a boot screen into pictures and movements (a "scene").
 The mixer's preview, the boot screen itself and the loading screen after login all play the same scene."""
-import base64, math, re
+import base64, json, math, re
 from PyQt5.QtCore import QBuffer, QByteArray, QIODevice, QPointF, QRectF, Qt
 from PyQt5.QtGui import QColor, QFont, QFontMetricsF, QImage, QLinearGradient, QPainter, QPainterPath, QPen, QRadialGradient, QTransform
 
@@ -35,6 +35,11 @@ STYLES = {
     '98': dict(text='Meridian', text2='', top='#3f7fd0', bottom='#cfe6fb', ink='#10204c', back='clouds', logo='wave', anim='band', speed=1.0),
     '31': dict(text='Meridian OS', text2=('Version ' + version()).strip(), top='#000000', bottom='#000000', ink='#000000', back='plain', logo='pixel', anim='blocks', speed=1.0),
 }
+# earlier versions of Meridian: ready-made, see tools/make-old-versions.py. Changed in the mixer, they are drawn here with the logo of that time
+for _k, _a in (('v10', 'none'), ('v12', 'orbit'), ('v14', 'orbit'), ('v20', 'orbit'), ('v21', 'factory')):
+    STYLES[_k] = dict(STYLES['default'], anim=_a)
+OLD = {'v10': (160, 86.4), 'v12': (320, 0), 'v14': (320, 0)}   # size and place of the logo
+READY = '/usr/share/meridian/boot-screens/'
 # the three boot screens of the Default theme: name on the button, movement, file
 KINDS = {'factory': ('Factory', 'factory', 'default'), 'classic': ('Classic', 'orbit', 'classic'), 'energy': ('Energy', 'flash', 'energy'), 'splash': ('Splash', 'splash', 'splash')}
 for _k, _v in STYLES.items():
@@ -521,7 +526,12 @@ def scene(spec):
     s = dict(STYLES['default'])
     s.update(STYLES.get(spec.get('style'), {}))
     s.update({k: v for k, v in spec.items() if k in s or k == 'picture'})
-    img, els = {}, []
+    img, els, old = {}, [], s['style']
+    if old[0] == 'v':
+        if all(s[k] == v for k, v in STYLES[old].items()):
+            with open(READY + old + '.json') as f:
+                return json.load(f)
+        s['style'] = 'default'
     family, size = FONTS[s['style']]
     speed = min(2.0, max(.5, float(s['speed'])))
 
@@ -563,6 +573,8 @@ def scene(spec):
             logo = logo.scaled(640, 640, Qt.KeepAspectRatio, Qt.SmoothTransformation) if max(logo.width(), logo.height()) > 640 else logo
             k = 320 / max(logo.width(), logo.height())
             lw, lh = logo.width() * k, logo.height() * k
+    elif s['logo'] == 'wave' and old in OLD:
+        logo, lw, lh = QImage(READY + old.replace('v14', 'v12') + '/logo.png'), OLD[old][0], OLD[old][0]
     elif s['logo'] in ('wave', 'pixel', 'white', 'blue'):
         lw = 220 if s['style'] in ('default', '7', '11', '10', 'mac', 'ubuntu') else 290
         lh = lw * BOX[3] / BOX[2]
@@ -580,7 +592,7 @@ def scene(spec):
         else:
             logo = mark(640, '#2356bd' if s['back'] == 'clouds' and ink == BLUE else ink, ball, edge=WHITE if s['back'] == 'clouds' and ink == BLUE else None)
     row = lambda y: 86 + (y - PH / 2) * DOT   # the 3.1 panel sits in the middle of the screen
-    ly = 0 if s['style'] == 'default' else row(128) if s['style'] == '31' else -40
+    ly = OLD[old][1] if old in OLD else 0 if s['style'] == 'default' else row(128) if s['style'] == '31' else -40
     if s['style'] == '31':
         add('frame', panel(), PW * DOT, PH * DOT, 0, row(PH / 2), 1)
     burst = anim == 'splash'

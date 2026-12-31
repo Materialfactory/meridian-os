@@ -1,5 +1,5 @@
 // mix: 0 = Mac side, 1 = even blend, 2 = Windows side
-// look: default, or a theme of its own (mac, 11, 10, 7, 98, 31, ubuntu)
+// look: default, or a theme of its own (mac, 11, 10, 7, 98, 31, ubuntu, v1: Meridian 1.0 to 1.4)
 var u = gridUnit / 18;   // follow the user's font size and scaling
 var old = panels();
 for (var i = 0; i < old.length; i++) old[i].remove();
@@ -158,6 +158,27 @@ if (look === "98") {
     tasks(side, ["org.kde.falkon", "org.kde.dolphin", "org.kde.kwrite", "org.kde.discover", "meridian-mixer", "systemsettings", "org.kde.konsole"]).writeConfig("fill", true);
     side.addWidget("org.kde.plasma.trash");
     ownStart(side);
+} else if (look === "v1") {   // Meridian 1.0 to 1.4: a menu bar on top and a dock
+    var head = bar("top", 30);
+    head.addWidget("org.kde.plasma.appmenu");
+    head.addWidget("org.kde.plasma.panelspacer");
+    head.addWidget("org.kde.plasma.systemtray");
+    clock(head, "ddd d MMM", "", 0, 1);
+    var first = floatingPanel();
+    first.location = "bottom";
+    first.height = Math.round(58 * u);
+    first.alignment = "center";
+    first.minimumLength = Math.round(200 * u);
+    first.maximumLength = Math.round(screenGeometry(first.screen).width * 0.9);
+    var k = first.addWidget("org.kde.plasma.kickoff");
+    k.currentConfigGroup = ["General"];
+    k.writeConfig("icon", "meridian-start");
+    k.writeConfig("favoritesPortedToKAstats", false);
+    pins = [];
+    pro = false;
+    tasks(first, ["org.kde.dolphin", "org.kde.falkon", "org.kde.konsole", "org.kde.kate", "org.kde.kolourpaint",
+        "org.kde.kcalc", "org.kde.discover", "meridian-mixer", "systemsettings"]);
+    first.addWidget("org.kde.plasma.trash");
 } else if (screenGeometry(0).width >= 1240) {   // two islands: programs in the middle, what is going on at the right
     var dock = floatingPanel();
     dock.location = "bottom";
