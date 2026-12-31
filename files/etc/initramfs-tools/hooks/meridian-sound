@@ -4,7 +4,8 @@ case "$1" in prereqs) exit 0;; esac
 . /usr/share/initramfs-tools/hook-functions
 [ -x /usr/bin/aplay ] || exit 0
 copy_exec /usr/bin/aplay; copy_exec /usr/bin/amixer
-copy_file script /usr/libexec/meridian-boot-sound; copy_file sound /usr/share/meridian/sounds/factory.wav
+copy_file script /usr/libexec/meridian-boot-sound
+for s in factory anniversary; do copy_file sound /usr/share/meridian/sounds/$s.wav; done
 mkdir -p "$DESTDIR/usr/share/alsa"; cp -r /usr/share/alsa/alsa.conf /usr/share/alsa/cards /usr/share/alsa/ctl /usr/share/alsa/pcm "$DESTDIR/usr/share/alsa/"
 manual_add_modules snd-hda-intel snd-intel8x0 snd-ens1371
 for m in realtek generic conexant analog via idt cirrus cs8409 hdmi; do manual_add_modules snd-hda-codec-$m; done

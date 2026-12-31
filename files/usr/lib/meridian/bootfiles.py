@@ -4,7 +4,7 @@ import base64, glob, json, os, re, struct, sys, zlib
 
 HOME = '/var/lib/meridian'
 PLACE = HOME + '/boot'                      # Plymouth: ThemeDir=/var/lib/meridian, Theme=boot
-QUIET = HOME + '/no-boot-sound'             # Factory without its sound
+QUIET = HOME + '/no-boot-sound'             # boot screens without their sound
 READY = '/usr/share/meridian/boot-screens/'   # those that come with the system
 MARK = 'MERIDIAN-BOOT-SCREEN'
 LARGEST = 8000000
@@ -224,6 +224,12 @@ Plymouth.SetRefreshFunction(refresh);
     return out + TAIL.replace('ASK', '%g' % ask).replace('INK', rgb(sc['ink'])).replace('NOTE', '0, 0, 0' if sum(int(sc['bottom'][i:i + 2], 16) for i in (1, 3, 5)) > 380 else '1, 1, 1')
 
 
+def sound(sc):
+    """the sound that belongs to this boot screen; only at its own speed, because meridian-boot-sound plays in step with the pictures"""
+    there = {e['img'] for e in sc['els']}
+    return 'factory' if 'forge0' in there and sc['intro'] == 86 else 'anniversary' if 'circle' in there and sc['intro'] == 321 else None
+
+
 def theme(sc):
     """file name -> contents"""
     files = {n + '.png': d for n, d in sc['images'].items()}
@@ -237,8 +243,8 @@ def theme(sc):
     files['boot.plymouth'] = ('[Plymouth Theme]\nName=Meridian\nDescription=Meridian boot screen\nModuleName=script\n\n[script]\nImageDir=%s\nScriptFile=%s/boot.script\n' % (PLACE, PLACE)).encode()
     files['boot.script'] = script(sc).encode()
     files.update(own)
-    if 'forge0' in sc['images'] and sc['intro'] == 86 and not os.path.exists(QUIET):   # Factory at its own speed: meridian-boot-sound plays along
-        files['sound'] = b'factory\n'
+    if sound(sc) and not os.path.exists(QUIET):
+        files['sound'] = sound(sc).encode() + b'\n'
     files['scene.json'] = json.dumps({k: v for k, v in sc.items() if k != 'images'}, separators=(',', ':')).encode()
     return files
 

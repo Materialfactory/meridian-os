@@ -1,15 +1,27 @@
 #!/bin/sh
-# Plays the sound of the boot screen "Factory" in step with its pictures. Runs in the start image as soon as the boot screen is there;
-# where the sound card needs longer, meridian-boot-sound.service goes on from the moment the pictures have reached.
+# Plays the sound of the boot screens "Anniversary" and "Factory" in step with their pictures. Runs in the start image as soon as the boot screen
+# is there; where the sound card needs longer, meridian-boot-sound.service goes on from the moment the pictures have reached.
 #   meridian-boot-sound start   the boot screen starts now
 #   meridian-boot-sound         go on
-WAV=/usr/share/meridian/sounds/factory.wav NOTE=/run/meridian-boot-sound
+#   meridian-boot-sound end     the desktop comes: fade out and leave the sound card to it
+NOTE=/run/meridian-boot-sound
 now() { read -r up _ < /proc/uptime; h=${up#*.}; echo $(( ${up%.*} * 1000 + ${h#0} * 10 )); }   # thousandths of a second
-[ "$1" = start ] && [ -s /var/lib/meridian/boot/sound ] && echo $(( $(now) + 250 )) > $NOTE   # the pictures need a moment to be read
+if [ "$1" = end ]; then
+  [ -s $NOTE ] || exit 0
+  rm -f $NOTE; mkdir -p $NOTE.d   # nothing begins from here on
+  card= pid=
+  { read -r card; read -r pid; } 2>/dev/null < $NOTE.d/playing
+  [ -n "$pid" ] && [ "$(cat /proc/$pid/comm 2>/dev/null)" = aplay ] || exit 0
+  for v in 50 36 24 12 0; do amixer -q -c "$card" sset Master $v% >/dev/null 2>&1; sleep .06; done
+  kill "$pid"; sleep .1; amixer -q -c "$card" sset Master 65% >/dev/null 2>&1
+  exit 0
+fi
+if [ "$1" = start ] && read -r name < /var/lib/meridian/boot/sound; then echo "$(( $(now) + 250 )) $name" > $NOTE; fi   # the pictures need a moment to be read
 [ -s $NOTE ] || exit 0
-read -r began < $NOTE
+read -r began name < $NOTE
+case $name in anniversary) long=14000;; factory) long=6000;; *) exit 0;; esac
 while :; do
-  at=$(( $(now) - began )); [ $at -lt 6000 ] || exit 0
+  at=$(( $(now) - began )); [ $at -lt $long ] && [ -s $NOTE ] || exit 0
   card=
   for d in /dev/snd/pcmC*D0p; do [ -e "$d" ] && { card=${d#/dev/snd/pcmC}; card=${card%D0p}; break; }; done   # not a screen's own sound: that is never D0 on a card with speakers
   [ -n "$card" ] && [ $at -ge 0 ] && break
@@ -20,5 +32,9 @@ done
 for c in Speaker Headphone Front PCM; do amixer -q -c "$card" sset "$c" 85% unmute; done >/dev/null 2>&1
 amixer -q -c "$card" sset Master 65% unmute >/dev/null 2>&1
 at=$(( $(now) - began )); [ $at -gt 0 ] || at=0
-tail -c +$(( 45 + at * 192 )) $WAV | aplay -q -D "plughw:$card,0" -t raw -f S16_LE -c 2 -r 48000 - 2>/dev/null
+tail -c +$(( 45 + at * 192 )) /usr/share/meridian/sounds/$name.wav | {
+  exec 3<&0   # what runs in the background gets nothing to read otherwise
+  aplay -q -D "plughw:$card,0" -t raw -f S16_LE -c 2 -r 48000 - <&3 2>/dev/null &
+  printf '%s\n%s\n' "$card" $! > $NOTE.d/playing; wait
+}
 exit 0

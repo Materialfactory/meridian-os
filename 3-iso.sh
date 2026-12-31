@@ -56,7 +56,7 @@ sys.path.insert(0, sys.argv[1] + '/files/usr/lib/meridian')
 import bootfiles
 files = bootfiles.theme(bootfiles.check(json.load(open(sys.argv[1] + '/files/usr/share/meridian/boot-screens/classic.json'))))
 del files['scene.json']
-files['sound'] = b''   # empty: no sound of Factory
+files['sound'] = b''   # empty: no sound
 open(sys.argv[2], 'wb').write(bootfiles.cpio([('var/lib/meridian/boot/' + n, 0o100644, d) for n, d in sorted(files.items())]))
 P
 G=$R/usr/lib/grub
