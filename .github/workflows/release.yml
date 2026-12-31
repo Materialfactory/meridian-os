@@ -36,10 +36,13 @@ jobs:
           cat > notes.md <<'NOTES'
           Write the ISO to a USB stick with balenaEtcher, or Rufus in "DD image" mode, then start the computer from the stick. It needs a 64-bit Intel or AMD PC.
 
-          **New in Meridian OS 2.3**
-          - The boot screen of the Default theme now ends with "Meridian OS" alone, and the logos take turns: one slides through from left to right, the next from top to bottom. The sound is the same as in the 1 Month Anniversary version. It flashes brightly and is **not recommended for photosensitive users**; pick Classic or Splash instead.
+          **New in Meridian OS 2.4**
+          - **A new look for installing.** Press Install and the desktop closes: a crane works on the right leg of the M and a brush paints its dot, with the percent and what is being done. "Show code" at the bottom left shows the real commands and files.
+          - **The same for updates**, from the next version on: this version has to be installed first. Save your work before you press Update; the computer restarts by itself.
+          - **Turning gears** on the first start after an install or an update, with a hammer and a brush as the dot of the M. After that the boot screen you chose is back.
+          - None of these screens flash.
 
-          Everything from Meridian OS 1 Month Anniversary (2.2) is in it too: updates over Wi-Fi in Meridian Mixer, five boot screens and the themes of earlier versions.
+          Everything from Meridian OS 2.3 is in it too: the boot screen "Meridian", which flashes brightly and is **not recommended for photosensitive users** (pick Classic or Splash instead), updates over Wi-Fi in Meridian Mixer, five boot screens and the themes of earlier versions.
 
           Themes: Default, macOS, Windows 11, Windows 10, Ubuntu 24.04, Windows 7, Windows 98 and Windows 3.1 style, each with its own boot screen and startup sound. Change them in Meridian Mixer.
 

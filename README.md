@@ -1,10 +1,10 @@
-# Meridian OS 2.3
+# Meridian OS 2.4
 
 A Linux desktop that sits between macOS and Windows. Built on Ubuntu 24.04 LTS with KDE Plasma 5.27.
 
 ## Try it
 
-1. Write `meridian-os-2.3-amd64.iso` to a USB stick of 4 GB or more with balenaEtcher, or Rufus in "DD image" mode. This erases the stick.
+1. Write `meridian-os-2.4-amd64.iso` to a USB stick of 4 GB or more with balenaEtcher, or Rufus in "DD image" mode. This erases the stick.
 2. Restart the computer and open its boot menu (often F12, F10, F9 or Esc), then pick the stick.
 3. The desktop opens without a password. Nothing on the computer changes unless you open **Install Meridian OS**. When it restarts at the end, take the stick out.
 
@@ -14,7 +14,7 @@ It needs a 64-bit Intel or AMD PC. Macs with Apple chips cannot start it. For a 
 
 Meridian Mixer switches between Default, macOS, Windows 11, Windows 10, Ubuntu 24.04, Windows 7, Windows 98 and Windows 3.1 style, each with a matching boot screen. It also brings back earlier versions of Meridian (1.0, 1.2, 1.4, 2.0 and 2.1), each with its own desktop and boot screen. A box there adds the extras of the Windows styles, such as the Media Center in the 7 style. Its Boot screen page edits the boot screen.
 
-When it opens, Meridian Mixer also looks on GitHub for a newer release of Meridian OS. Its Update page downloads that version and installs it; files, programs and settings stay. If an update fails or is cut off, everything is put back as it was.
+When it opens, Meridian Mixer also looks on GitHub for a newer release of Meridian OS. Its Update page downloads that version and installs it; files, programs and settings stay. If an update fails or is cut off, everything is put back as it was. While it installs, a crane covers the desktop; the start after it shows turning gears, once.
 
 ## Build it
 
@@ -40,6 +40,8 @@ On your own Ubuntu 24.04 computer:
 | `VERSION` | the version number; a release must have a higher one than the last, or Mixer does not offer it |
 | `tools/make-update.py`, `update/after` | make the update file of a release, and what runs after it is installed |
 | `files/usr/libexec/meridian-update` | looks for, downloads and installs an update |
+| `files/usr/lib/meridian/workscreen.py`, `files/usr/libexec/meridian-install-screen` | the crane while updating or installing |
+| `files/usr/share/meridian/gears/`, `tools/make-gears.js`, `files/usr/libexec/meridian-gears` | the gears of the first start after it; design in `design/update-animations/` |
 | `gen/logo.js` | the logo; `node gen/art.js logo` writes its files |
 | `gen/art.js`, `gen/theme.py` | draw the icons and wallpapers, write the colours and window frames |
 | `files-iso/` | the start menu shown by the USB stick |

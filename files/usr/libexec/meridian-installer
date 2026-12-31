@@ -1,0 +1,7 @@
+#!/bin/sh
+# Starts the installer, and with it the screen that is shown while it installs. Both run as root on the USB stick.
+if ! pidof calamares >/dev/null; then
+  rm -f "${XDG_CACHE_HOME:-$HOME/.cache}/calamares/session.log"
+  /usr/libexec/meridian-install-screen $$ >/dev/null 2>&1 &   # the installer gets this process number
+fi
+exec calamares "$@"

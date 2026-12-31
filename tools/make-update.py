@@ -12,7 +12,7 @@ MADE = ('usr/share/icons/Meridian*', 'usr/share/plasma/look-and-feel/org.meridia
         'usr/share/plasma/plasmoids/org.kde.plasma.appmenu/contents/ui/main.qml', 'etc/xdg/kdeglobals', 'etc/lsb-release', 'usr/lib/os-release', 'etc/issue',
         'etc/systemd/system/sddm.service', 'etc/systemd/system/systemd-timesyncd.service', 'etc/systemd/system/systemd-resolved.service')
 # only on the USB stick, see meridian-finish-install
-STICK = re.compile(r'etc/(calamares/|casper\.conf|initramfs-tools/hooks/meridian-live|initramfs-tools/scripts/casper-bottom/|skel/Desktop/)|usr/libexec/meridian-(finish-install|edition)$|usr/share/applications/meridian-install\.desktop')
+STICK = re.compile(r'etc/(calamares/|casper\.conf|initramfs-tools/hooks/meridian-live|initramfs-tools/scripts/casper-bottom/|skel/Desktop/)|usr/libexec/meridian-(finish-install|installer|install-screen|edition)$|usr/share/applications/meridian-install\.desktop')
 paths = set()
 for d, _, names in os.walk(REPO + '/files'):
     paths.update(os.path.relpath(os.path.join(d, n), REPO + '/files') for n in names)

@@ -868,8 +868,16 @@ def window(st, page):
         def update_now(self):
             if self.updating or not self.found:
                 return
+            ask = QMessageBox(QMessageBox.NoIcon, 'Update', '<b>Save your work first</b>', parent=self)
+            ask.setInformativeText('When the download is there, the desktop closes and the update goes in. Then the computer restarts by itself.')
+            go = ask.addButton('Update', QMessageBox.AcceptRole)
+            ask.addButton('Not now', QMessageBox.RejectRole)
+            ask.exec()
+            if ask.clickedButton() is not go:
+                return
+            self.crane = None
             p = self.updating = QProcess(self)
-            self.up_said, self.up_wrong = '', ''
+            self.up_said, self.up_wrong, self.said_lines = '', '', []
             self.news.hide()
             for b in (self.up_go, self.up_look, self.up_net):
                 b.hide()
@@ -886,10 +894,36 @@ def window(st, page):
                 kind, _, t = bytes(self.updating.readLine()).decode(errors='replace').strip().partition(' ')
                 if kind == 'PART' and t.isdigit():
                     self.up_bar.setValue(int(t))
+                    if self.crane and int(t) != 80:
+                        self.crane.at((int(t) - 60) * 2.5)
                 elif kind == 'STEP':
                     self.up_text.setText(t + '…')
+                    if t == 'Checking the files':
+                        self.close_desktop()
+                    if self.crane:
+                        self.crane.say(t.partition('. ')[0])
+                        if t.startswith('Preparing'):
+                            self.crane.toward(98, 40)
+                elif kind == 'LINE':
+                    self.said_lines = (self.said_lines + [t])[-34:]
+                    if self.crane:
+                        self.crane.line(t)
                 elif kind == 'ERROR':
                     self.up_wrong = t
+
+        def close_desktop(self):
+            """the crane over everything, see workscreen.py. Without it the update goes on just the same, in this window"""
+            try:
+                import workscreen
+                self.crane = workscreen.WorkScreen('Shutting down to update')
+                for t in self.said_lines:
+                    self.crane.line(t)
+                self.crane.begin()
+                self.awake = QProcess(self)   # nobody touches the mouse now
+                self.awake.start('kde-inhibit', ['--power', '--screenSaver', 'sleep', '7200'])
+            except Exception as e:
+                print('meridian-mixer: %r' % e, file=sys.stderr)
+                self.crane = None
 
         def updated(self, code, how):
             if not self.updating:
@@ -898,6 +932,15 @@ def window(st, page):
             self.updating.deleteLater()
             self.updating = None
             self.up_bar.hide()
+            if self.crane:
+                self.awake.terminate()
+                if code == 0 and how == 0:
+                    self.found = None
+                    self.crane.finish(self.restart_now, 'Restarting')
+                    return
+                self.crane.stop()
+                self.crane = None
+                self.show()
             if code == 0 and how == 0:
                 self.up_text.setText('The update is in. The computer restarts to finish it.')
                 self.up_again.show()
@@ -912,6 +955,12 @@ def window(st, page):
         def restart(self):
             """counts down from 30 and restarts by itself; Cancel there leaves time to save work"""
             QProcess.startDetached('qdbus', ['org.kde.LogoutPrompt', '/LogoutPrompt', 'promptReboot'])
+
+        def restart_now(self):
+            """end the session as usual; if a program holds that up, behind the black screen, restart without asking it"""
+            QApplication.setFallbackSessionManagementEnabled(False)   # or the black screen would be closed first
+            QTimer.singleShot(25000, lambda: QProcess.startDetached('systemctl', ['-i', 'reboot']))
+            QProcess.startDetached('qdbus', ['org.kde.Shutdown', '/Shutdown', 'org.kde.Shutdown.logoutAndReboot'])
 
         def refresh(self):
             """show what is set now"""

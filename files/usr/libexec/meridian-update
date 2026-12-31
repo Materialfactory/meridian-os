@@ -3,8 +3,9 @@
   meridian-update check     is there a newer version? Prints JSON
   meridian-update install   download it, check it and put it in (as root, through PolicyKit)
   meridian-update recover   an update was cut off, by a power failure for example: put everything back (meridian-update-recover.service)
+Prints STEP (what it does), PART (percent; from 60 on the download is there), LINE (what "Show code" shows) and ERROR.
 It only ever takes files from REPO, and only a version newer than this one. What you changed in /etc stays as you left it."""
-import fcntl, hashlib, json, os, re, shutil, stat, subprocess, sys, tarfile, time, urllib.error, urllib.request
+import fcntl, hashlib, json, os, re, shutil, stat, subprocess, sys, tarfile, threading, urllib.error, urllib.request
 
 REPO = 'Materialfactory/meridian-os'
 API = 'https://api.github.com/repos/%s/releases/latest' % REPO
@@ -173,6 +174,21 @@ def boot_files():
     return subprocess.run(['update-initramfs', '-u', '-k', 'all'], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL).returncode == 0
 
 
+def aloud(cmd):
+    """run it; what it says goes to the screen and into the log"""
+    p = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace')
+
+    def pass_on():
+        for ln in p.stdout:
+            say('LINE ' + ln.rstrip())
+            print(ln.rstrip(), file=sys.stderr)
+    t = threading.Thread(target=pass_on, daemon=True)   # a program that stays behind may keep the pipe open
+    t.start()
+    code = p.wait()
+    t.join(3)
+    return code
+
+
 def recover():
     if os.path.exists(at(WORK, 'busy')):
         undo()
@@ -182,6 +198,7 @@ def recover():
 
 def download(new, path):
     h, done, shown = hashlib.sha256(), 0, -1
+    say('LINE GET ' + new['url'][8:])
     try:
         with fetch(new['url']) as r, open(path, 'wb') as f:
             for b in iter(lambda: r.read(1 << 18), b''):
@@ -195,6 +212,7 @@ def download(new, path):
     except (OSError, ValueError) as e:
         raise Bad('The disk is full.' if getattr(e, 'errno', 0) == 28 else 'The connection was lost. Nothing was changed. Try again.')
     need(done == new['size'] and h.hexdigest() == new['sha'], 'The download was damaged. Nothing was changed. Try again.')
+    say('LINE sha256 %s ok' % new['sha'])
 
 
 def unpack(path, w, version):
@@ -224,6 +242,9 @@ def unpack(path, w, version):
                 os.chmod(q, m['files'][p]['mode'])
                 os.utime(q, (i.mtime, i.mtime))   # the desktop's compiled code goes by the time of its source
                 seen.add(p)
+                if len(seen) % 40 == 1:
+                    say('PART', 60 + 10 * len(seen) // len(m['files']))
+                    say('LINE sha256 ok ' + p)
     need(m and os.path.exists(w + '/after'), 'The update is not complete.')
     for p, e in m['files'].items():
         if 'link' in e:
@@ -288,7 +309,10 @@ def apply(old, m, w):
     os.rename(w + '/version.json', w + '/new/' + HERE)
     plan.append((HERE, 'put'))   # last: until then this is the old version
     had = []
-    for p, _ in plan:
+    for n, (p, _) in enumerate(plan):
+        say('LINE $ cp -p /%s /%s/old/%s' % (p, WORK, p))
+        if n % 20 == 0:
+            say('PART', 70 + 4 * n // len(plan))
         there = os.path.lexists(at(p))
         if there:
             need(not os.path.isdir(at(p)) or os.path.islink(at(p)), '%s is a folder' % p)
@@ -300,7 +324,10 @@ def apply(old, m, w):
     os.rename(w + '/busy.new', w + '/busy')
     os.sync()
     try:
-        for p, what in plan:
+        for n, (p, what) in enumerate(plan):
+            say('LINE $ ' + ('mv /%s.meridian-new /%s' % (p, p) if what == 'put' else 'rm /' + p))
+            if n % 20 == 0:
+                say('PART', 74 + 6 * n // len(plan))
             if what == 'put':
                 put(w + '/new/' + p, at(p))
             else:
@@ -308,7 +335,7 @@ def apply(old, m, w):
         say('PART 80')
         say('STEP Preparing the next start. This takes a few minutes')
         os.chmod(w + '/after', 0o700)
-        need(subprocess.run(['/bin/sh', w + '/after'], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL).returncode == 0, 'after')
+        need(aloud(['/bin/sh', '-x', w + '/after']) == 0, 'after')
         os.sync()
     except BaseException as e:
         print('meridian-update: %r' % e, file=sys.stderr)

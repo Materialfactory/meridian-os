@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=Meridian gears
+Description=The first start after an install or an update
+ModuleName=script
+
+[script]
+ImageDir=/var/lib/meridian/boot
+ScriptFile=/var/lib/meridian/boot/gears.script

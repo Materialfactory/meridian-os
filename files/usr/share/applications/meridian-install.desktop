@@ -2,6 +2,6 @@
 Type=Application
 Name=Install Meridian OS
 Comment=Put Meridian OS on this computer
-Exec=kde-inhibit --power --screenSaver sudo -E env XDG_CONFIG_HOME=/etc/calamares/look calamares
+Exec=kde-inhibit --power --screenSaver sudo -E env XDG_CONFIG_HOME=/etc/calamares/look /usr/libexec/meridian-installer
 Icon=meridian-install
 Categories=Qt;System;

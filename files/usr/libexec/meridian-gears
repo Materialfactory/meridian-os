@@ -1,0 +1,10 @@
+#!/bin/sh
+# The next start, and only that one, shows the gears.
+#   meridian-gears install|update   at the end of an install or an update
+#   meridian-gears done             that start has been (meridian-gears.service)
+E=/boot/grub/grubenv
+case $1 in
+  install|update) [ -f $E ] || { mkdir -p /boot/grub; grub-editenv $E create; }; grub-editenv $E set "meridian_start=meridian.gears=$1";;
+  done) [ -f $E ] && grub-editenv $E unset meridian_start;;
+  *) exit 2;;
+esac

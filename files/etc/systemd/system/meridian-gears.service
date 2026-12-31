@@ -1,0 +1,11 @@
+[Unit]
+Description=The gears are for one start only
+ConditionKernelCommandLine=meridian.gears
+RequiresMountsFor=/boot/grub
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/meridian-gears done
+
+[Install]
+WantedBy=multi-user.target

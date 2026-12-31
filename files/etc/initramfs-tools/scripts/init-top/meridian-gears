@@ -1,0 +1,11 @@
+#!/bin/sh
+# "meridian.gears=install" or "=update" on the kernel's command line: this start shows the gears and is without a sound. GRUB puts it there once
+# (meridian_start in its environment, see /usr/libexec/meridian-gears). Without it, or if anything is missing, the chosen boot screen stays.
+case "$1" in prereqs) echo ""; exit 0;; esac
+kind=
+for a in $(cat /proc/cmdline); do case $a in meridian.gears=install|meridian.gears=update) kind=${a#*=};; esac; done
+G=/var/lib/meridian/gears; B=/var/lib/meridian/boot
+[ -n "$kind" ] && [ -f $G/gears.script ] && [ -f $G/${kind}1.png ] || exit 0
+mv $G/${kind}0.png $G/status0.png; mv $G/${kind}1.png $G/status1.png
+rm -rf $B; mv $G $B
+exit 0

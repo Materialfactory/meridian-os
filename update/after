@@ -2,7 +2,7 @@
 # Runs as root on an installed Meridian OS when meridian-update has put the files of this version in place. It must do no harm when it runs twice.
 # If it fails, everything is put back; so only what the computer needs to start may fail.
 systemctl daemon-reload
-systemctl enable meridian-update-recover meridian-boot-sound meridian-graphics meridian-later.timer
+systemctl enable meridian-update-recover meridian-boot-sound meridian-graphics meridian-later.timer meridian-gears
 grep -q meridian /etc/pam.d/sddm-greeter || echo 'session optional        pam_env.so envfile=/run/meridian/graphics.env' >> /etc/pam.d/sddm-greeter
 fc-cache -f
 update-grub
@@ -11,4 +11,6 @@ if echo "4111ef5abe0e28825eeb87a7b8131fe92e6196e78aec64869cf1f0666f397c39  /var/
     /usr/libexec/meridian-boot-screen refresh
 fi
 # the boot files; the boot screen that was chosen here is put into them again (/etc/initramfs/post-update.d)
-update-initramfs -u -k all
+update-initramfs -u -k all || exit 1
+# that start shows the gears instead, once
+/usr/libexec/meridian-gears update || true

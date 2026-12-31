@@ -1,0 +1,129 @@
+// The first start after an install or an update: turning gears, and a hammer and a brush as the dot of the M. It is there once, in place of the boot
+// screen that was chosen and without its sound (see /etc/initramfs-tools/scripts/init-top/meridian-gears). Pictures and places: tools/make-gears.js
+Window.SetBackgroundTopColor(0.043, 0.059, 0.086);
+Window.SetBackgroundBottomColor(0.043, 0.059, 0.086);
+W = Window.GetWidth(); H = Window.GetHeight(); X = Window.GetX(); Y = Window.GetY();
+u = H / 1080; if (u < 0.6) u = 0.6;
+cx = X + W / 2; top = Y + H / 2 - 540 * u;
+fun size(v) { if (v < 1) return 1; return Math.Int(v + 0.5); }
+fun load(name) {
+  p = Image(name + ".png");
+  if (u != 1) p = p.Scale(size(p.GetWidth() * u), size(p.GetHeight() * u));
+  return p;
+}
+
+// a very large screen has four times as much to draw: every second picture does
+skip = 1; if (H > 1500) skip = 2;
+for (k = 0; k < 6; k++) for (i = 0; i < 24; i += skip) wheel[k][i] = load("g" + k + "-" + i);
+count = 0;
+fun gear(k, x, y, first, way) {
+  w = wheel[k][0].GetWidth();
+  if (cx + x * u > X + W) return;
+  if (cx + x * u + w < X) return;
+  g = Sprite(); g.SetPosition(Math.Int(cx + x * u), Math.Int(top + (y + 540) * u), 1);
+  global.gears[count].sprite = g; global.gears[count].kind = k; global.gears[count].first = first; global.gears[count].way = way;
+  global.count = count + 1;
+}
+// GEARS
+gear(1, -161, -201, 0, 1); gear(1, -274, 77, 10, -1); gear(1, -570, 129, 5, 1); gear(0, -266, -552, 21, -1); gear(1, -541, 427, 16, -1); gear(1, 25,
+99, 0, 1); gear(0, -542, -783, 23, 1); gear(2, -755, -598, 20, -1); gear(2, -898, -405, 23, 1); gear(2, -1112, -297, 0, -1); gear(1, -887, -168, 7,
+-1); gear(0, 316, -8, 8, -1); gear(1, 93, -543, 2, 1); gear(2, -640, -299, 2, 1); gear(1, 525, 299, 8, 1); gear(2, 369, 525, 13, -1); gear(0, 393,
+-553, 7, -1); gear(2, 9, 395, 4, -1); gear(0, -1199, -28, 0, 1); gear(1, -1229, -582, 17, 1); gear(0, -1236, 331, 14, -1); gear(2, 455, -793, 21, 1);
+gear(1, -953, -839, 22, 1); gear(2, 819, 272, 6, -1); gear(0, 707, -377, 20, 1); gear(2, 176, -248, 1, -1); gear(1, -23, -820, 20, -1); gear(1, 902,
+-61, 0, -1); gear(1, -891, 461, 16, 1); gear(1, 761, -676, 2, -1); gear(2, -810, 167, 21, -1); gear(1, 907, 485, 3, 1); gear(2, -455, -146, 21, -1);
+gear(2, -241, 466, 15, 1); gear(3, 1008, -766, 8, 1); gear(3, 548, -181, 5, -1); gear(3, 315, 362, 5, 1); gear(3, 676, 87, 21, 1); gear(3, 685, 577,
+18, -1); gear(3, -1178, -762, 8, -1); gear(4, -427, -353, 12, -1); gear(4, 305, -750, 7, -1); gear(4, 163, 601, 13, 1); gear(4, -198, -765, 18, -1);
+gear(4, 1021, -473, 0, 1); gear(5, -562, -18, 13, 1); gear(5, -626, 402, 20, 1); gear(5, 731, -759, 5, 1); gear(5, -290, 348, 11, 1); gear(5, -931,
+-524, 3,
+-1);
+// END
+
+mark = Sprite(load("mark")); mark.SetPosition(cx - 430 * u, top, 3);
+for (i = 0; i < 12; i++) tool[i] = load("tools" + i);
+tools = Sprite(tool[0]); tools.SetPosition(cx - 150 * u, top + 517 * u, 4);
+
+// three dots, as on the other boot screens
+steps = 16;
+for (i = 0; i < 3; i++) {
+  source = Image("dot" + i + ".png");
+  for (k = 0; k <= steps; k++) { d = u * 0.8 * (3 + 16 * k / steps) * 1.6; if (d < 1) d = 1; wide[i][k] = d; dot[i][k] = source.Scale(d, d); }
+  ball[i] = Sprite();
+  angle = 1.5707963 - i * 2.0943951;
+  dx[i] = 36 * u * Math.Cos(angle); dy[i] = 36 * u * Math.Sin(angle);
+}
+
+for (i = 0; i < 10; i++) digit[i] = load("n" + i);
+digit[10] = load("np");
+for (i = 0; i < 4; i++) number[i] = Sprite();
+fun percent(p) {
+  n = 0;
+  if (p > 99) { part[n] = 1; n++; }
+  if (p > 9) { part[n] = Math.Int(p / 10) % 10; n++; }
+  part[n] = p % 10; n++;
+  part[n] = 10; n++;
+  all = 0; for (i = 0; i < n; i++) all += digit[part[i]].GetWidth();
+  x = cx - all / 2;
+  for (i = 0; i < 4; i++) {
+    if (i < n) { number[i].SetImage(digit[part[i]]); number[i].SetPosition(x, top + 944 * u, 4); number[i].SetOpacity(moving); x += digit[part[i]].GetWidth(); }
+    else number[i].SetOpacity(0);
+  }
+}
+status[0] = load("status0"); status[1] = load("status1");
+words = Sprite();
+fun say(i) { words.SetImage(status[i]); words.SetPosition(cx - status[i].GetWidth() / 2, top + 1007 * u, 4); }
+moving = 1; say(0);
+
+// Plymouth knows how long the last start took. A computer that is too slow for all pictures leaves some out and stays on time.
+t = 0; clock = 0; began = -1; done = 0; shown = -1; last = -1; lasttool = -1; said = 0;
+fun progress(time, part) {
+  if (began < 0) global.began = time - t / 50;
+  global.clock = time - began;
+  p = part; q = clock / (clock + 9); if (q > p) p = (p + q) / 2;   // the very first start: nothing to go by yet
+  p = Math.Int(p * 100); if (p > 99) p = 99;
+  if (p > done) global.done = p;
+}
+Plymouth.SetBootProgressFunction(progress);
+fun refresh() {
+  global.t = t + 1;
+  if (began >= 0) if (clock * 50 > t + 5) global.t = Math.Int(clock * 50);
+  n = Math.Int(t * 0.4 / skip) * skip;
+  if (n != last) {
+    global.last = n;
+    for (i = 0; i < count; i++) {
+      f = (gears[i].first + gears[i].way * (n % 24) + 24) % 24;
+      if (skip == 2) f = Math.Int(f / 2) * 2;
+      gears[i].sprite.SetImage(wheel[gears[i].kind][f]);
+    }
+    n = Math.Int(t * 0.12) % 12;
+    if (n != lasttool) { global.lasttool = n; tools.SetImage(tool[n]); }
+    for (i = 0; i < 3; i++) {
+      c = Math.Cos(6.2831853 * (t / 100 - i / 6));
+      a = c; if (a < 0) a = -a;
+      k = Math.Int(a * steps + 0.5);
+      ball[i].SetImage(dot[i][k]);
+      ball[i].SetPosition(cx + dx[i] * c - wide[i][k] / 2, top + 892 * u + dy[i] * c - wide[i][k] / 2, 4);
+      ball[i].SetOpacity(moving);
+    }
+  }
+  if (done != shown) { global.shown = done; percent(done); if (done > 69) if (said == 0) { global.said = 1; say(1); } }
+}
+Plymouth.SetRefreshFunction(refresh);
+
+// Unlocking an encrypted disk: in place of the percent
+prompt = Sprite(); entry = Sprite();
+fun password(text, count) {
+  global.moving = 0; global.shown = -1; words.SetOpacity(0);
+  image = Image.Text(text, 1, 1, 1);
+  prompt.SetImage(image); prompt.SetPosition(cx - image.GetWidth() / 2, top + 900 * u, 5);
+  stars = ""; for (n = 0; n < count; n++) stars = stars + "* ";
+  if (count == 0) stars = " ";
+  image = Image.Text(stars, 0.21, 0.81, 0.96);
+  entry.SetImage(image); entry.SetPosition(cx - image.GetWidth() / 2, top + 950 * u, 5);
+  prompt.SetOpacity(1); entry.SetOpacity(1);
+}
+fun normal() { global.moving = 1; global.shown = -1; words.SetOpacity(1); prompt.SetOpacity(0); entry.SetOpacity(0); }
+Plymouth.SetDisplayPasswordFunction(password);
+Plymouth.SetDisplayNormalFunction(normal);
+note = Sprite();
+fun message(text) { note.SetImage(Image.Text(text, 1, 1, 1)); note.SetPosition(X + 40, Y + H - 60, 5); }
+Plymouth.SetMessageFunction(message);

@@ -14,5 +14,6 @@ rm -f /boot/initrd.img*
 update-initramfs -c -k "$kernel" || exit 1
 ln -sf "initrd.img-$kernel" /boot/initrd.img
 /usr/libexec/meridian-boot-screen attach || echo "the boot screen could not be added"
-rm -f /usr/libexec/meridian-finish-install
+/usr/libexec/meridian-gears install || echo "the first start will have the usual boot screen"
+rm -f /usr/libexec/meridian-finish-install /usr/libexec/meridian-installer /usr/libexec/meridian-install-screen
 exit 0

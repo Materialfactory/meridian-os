@@ -1,6 +1,6 @@
-# Update and install animations, for version 2.4
+# Update and install animations, of version 2.4
 
-Not built into Meridian OS yet: this is the design. `animations.html` draws every moment of them, `render.js` makes pictures or a video:
+This is the design. In Meridian OS the crane is drawn by `files/usr/lib/meridian/workscreen.py` and the gears are a boot screen of their own, `files/usr/share/meridian/gears`. `animations.html` draws every moment of them, `render.js` makes pictures or a video:
 
     node render.js upd2 3,12 pic                 pictures of the update after 3 and 12 seconds
     node render.js upd2 0 0 1050 update.mp4      the update, 35 seconds at 30 pictures a second
@@ -16,7 +16,7 @@ Not built into Meridian OS yet: this is the design. `animations.html` draws ever
 - Nothing flashes.
 
 ## For building it
-- Percent, status and code must come from the real work; the install lines in `animations.html` come from the installer's log of a real 2.3 install (the names of the copied files are a selection from the system). The update lines are written from what the updater does from 2.2 to 2.3; it has no such log yet.
+- Percent, status and code must come from the real work; the lines in `animations.html` are from a real 2.3 install and an update from 2.2 to 2.3.
 - **Never show the password.** The installer's log holds the password in scrambled form (`usermod -p`). Hide it before a line reaches the screen.
 - Keep the screen awake: the installer only does so when it is started from its icon.
 - Started from the USB stick, a real power-off would lose the answers given to the installer. So it only looks switched off until the install is done.
