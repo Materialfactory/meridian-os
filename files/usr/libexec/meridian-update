@@ -1,0 +1,354 @@
+#!/usr/bin/python3 -I
+"""Brings an installed Meridian OS to the newest version, with the update file that every release on GitHub has. Started by Meridian Mixer.
+  meridian-update check     is there a newer version? Prints JSON
+  meridian-update install   download it, check it and put it in (as root, through PolicyKit)
+  meridian-update recover   an update was cut off, by a power failure for example: put everything back (meridian-update-recover.service)
+It only ever takes files from REPO, and only a version newer than this one. What you changed in /etc stays as you left it."""
+import fcntl, hashlib, json, os, re, shutil, stat, subprocess, sys, tarfile, time, urllib.error, urllib.request
+
+REPO = 'Materialfactory/meridian-os'
+API = 'https://api.github.com/repos/%s/releases/latest' % REPO
+FILES = 'https://github.com/%s/releases/download/' % REPO
+ROOT = '/'
+HERE = 'usr/share/meridian/version.json'   # what this version is made of; written by tools/make-update.py
+WORK = 'var/lib/meridian/update'
+LOG = '/var/log/meridian-update.log'
+LARGEST = 1500000000
+# as changeable as something in /etc: the password screen's wallpaper, and a file of KDE's that Ubuntu may update
+CAREFUL = ('usr/share/sddm/themes/breeze/theme.conf.user', 'usr/share/plasma/plasmoids/org.kde.plasma.appmenu/')
+
+
+class Bad(Exception):
+    pass
+
+
+def need(ok, why):
+    if not ok:
+        raise Bad(why)
+
+
+def say(*t):
+    try:
+        print(*t, flush=True)
+    except OSError:   # the window was closed: go on
+        sys.stdout = open(os.devnull, 'w')
+
+
+def at(*p):
+    return os.path.join(ROOT, *p)
+
+
+def order(v):
+    need(isinstance(v, str) and re.fullmatch(r'\d{1,4}(\.\d{1,4}){0,3}', v), 'strange version number')
+    n = [int(q) for q in v.split('.')]
+    return n + [0] * (4 - len(n))
+
+
+def here():
+    with open(at(HERE), encoding='utf-8') as f:
+        return json.load(f)
+
+
+def fetch(url):
+    q = urllib.request.Request(url, headers={'User-Agent': 'Meridian-Update', 'Accept': 'application/vnd.github+json' if url == API else '*/*'})
+    return urllib.request.urlopen(q, timeout=20)
+
+
+def latest():
+    """version, what is new, and the update file with its size and checksum; None if there is no release with such a file"""
+    try:
+        with fetch(API) as r:
+            rel = json.loads(r.read(2000000))
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            return None
+        raise Bad('GitHub is busy. Try again in an hour.' if e.code in (403, 429) else 'GitHub answered with error %d. Try again later.' % e.code)
+    except (OSError, ValueError):
+        raise Bad('No connection to GitHub. Connect to Wi-Fi and try again.')
+    m = re.fullmatch(r'v(\d+(?:\.\d+)*)', str(rel.get('tag_name')))
+    if not m:
+        return None
+    v = m[1]
+    order(v)
+    for a in rel.get('assets') or []:
+        if a.get('name') == 'meridian-os-%s-update.tar.xz' % v and a.get('state', 'uploaded') == 'uploaded':
+            sha = re.fullmatch('sha256:([0-9a-f]{64})', str(a.get('digest')))
+            url, size = a.get('browser_download_url'), a.get('size')
+            if sha and url == FILES + 'v%s/%s' % (v, a['name']) and type(size) is int and 0 < size < LARGEST:
+                return dict(version=v, title=str(rel.get('name') or 'Meridian OS ' + v)[:80], notes=str(rel.get('body') or '')[:20000], url=url, size=size, sha=sha[1])
+    return None
+
+
+def check():
+    now, new = here(), latest()
+    out = dict(now=now['version'], live=os.path.isdir(at('cdrom/casper')) or os.path.isdir(at('run/casper')))
+    if new and order(new['version']) > order(now['version']):
+        out.update(new=new['version'], title=new['title'], notes=new['notes'], size=new['size'])
+    say(json.dumps(out))
+
+
+# ---- files
+def digest(path):
+    h = hashlib.sha256()
+    with open(path, 'rb') as f:
+        for b in iter(lambda: f.read(1 << 20), b''):
+            h.update(b)
+    return h.hexdigest()
+
+
+def state(path):
+    """what is there now, in the words of version.json"""
+    try:
+        s = os.lstat(path)
+    except (FileNotFoundError, NotADirectoryError):
+        return None
+    if stat.S_ISLNK(s.st_mode):
+        return {'link': os.readlink(path)}
+    need(stat.S_ISREG(s.st_mode), '%s is not a file' % path)
+    return {'sha': digest(path), 'mode': s.st_mode & 0o7777}
+
+
+def same(a, b):
+    return bool(a and b) and a.get('sha') == b.get('sha') and a.get('link') == b.get('link')
+
+
+def sound(files):
+    """nothing outside of /usr and /etc"""
+    for p, e in files.items():
+        need(isinstance(p, str) and re.match('(usr|etc)/', p) and os.path.normpath(p) == p and '..' not in p.split('/'), 'bad path in the update')
+        need(isinstance(e, dict) and (isinstance(e.get('link'), str) or (re.fullmatch('[0-9a-f]{64}', str(e.get('sha'))) and type(e.get('mode')) is int and e['mode'] & ~0o755 == 0)), 'bad entry in the update')
+
+
+def put(src, dst):
+    """a copy that is there completely or not at all"""
+    os.makedirs(os.path.dirname(dst), exist_ok=True)
+    tmp = dst + '.meridian-new'
+    if os.path.lexists(tmp):
+        os.unlink(tmp)
+    if os.path.islink(src):
+        os.symlink(os.readlink(src), tmp)
+    else:
+        shutil.copy2(src, tmp)
+        s = os.stat(src)
+        os.chown(tmp, s.st_uid, s.st_gid)
+        os.chmod(tmp, s.st_mode & 0o7777)
+    os.rename(tmp, dst)
+
+
+def planned(old, new):
+    """which files change: (path, 'put' or 'gone'), and those that stay because they were changed on this computer"""
+    plan, kept = [], []
+    for p, e in sorted(new.items()):
+        now = state(at(p))
+        if same(now, e) and now.get('mode') == e.get('mode'):
+            continue
+        careful = p.startswith('etc/') or p.startswith(CAREFUL)
+        if careful and p in old and not same(now, old[p]):   # changed or taken away here
+            kept.append(p)
+        elif careful and p not in old and now:   # made here
+            kept.append(p)
+        else:
+            plan.append((p, 'put'))
+    for p, e in sorted(old.items()):
+        if p not in new and same(state(at(p)), e):
+            plan.append((p, 'gone'))
+    return plan, kept
+
+
+def undo():
+    """put back what an update that did not finish has changed"""
+    w = at(WORK)
+    with open(w + '/busy') as f:
+        plan = json.load(f)
+    for p, had in plan:
+        if had:
+            put(w + '/old/' + p, at(p))
+        elif os.path.lexists(at(p)):
+            os.unlink(at(p))
+    os.sync()
+    os.unlink(w + '/busy')
+
+
+def boot_files():
+    return subprocess.run(['update-initramfs', '-u', '-k', 'all'], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL).returncode == 0
+
+
+def recover():
+    if os.path.exists(at(WORK, 'busy')):
+        undo()
+        shutil.rmtree(at(WORK), ignore_errors=True)
+        boot_files()
+
+
+def download(new, path):
+    h, done, shown = hashlib.sha256(), 0, -1
+    try:
+        with fetch(new['url']) as r, open(path, 'wb') as f:
+            for b in iter(lambda: r.read(1 << 18), b''):
+                done += len(b)
+                need(done <= new['size'], 'The download is not the right size. Try again.')
+                h.update(b)
+                f.write(b)
+                if done * 60 // new['size'] != shown:
+                    shown = done * 60 // new['size']
+                    say('PART', shown)
+    except (OSError, ValueError) as e:
+        raise Bad('The disk is full.' if getattr(e, 'errno', 0) == 28 else 'The connection was lost. Nothing was changed. Try again.')
+    need(done == new['size'] and h.hexdigest() == new['sha'], 'The download was damaged. Nothing was changed. Try again.')
+
+
+def unpack(path, w, version):
+    """take out what the list in the update names, and check every single file"""
+    with tarfile.open(path, 'r|xz') as t:
+        m, seen = None, set()
+        for i in t:
+            if m is None:
+                need(i.name == 'version.json' and i.isreg() and i.size < 20000000, 'This is not an update of Meridian OS.')
+                raw = t.extractfile(i).read()
+                m = json.loads(raw)
+                need(m.get('version') == version and isinstance(m.get('files'), dict), 'This is not the update that was announced.')
+                sound(m['files'])
+                with open(w + '/version.json', 'wb') as f:
+                    f.write(raw)
+            elif i.name == 'after' and i.isreg():
+                with open(w + '/after', 'wb') as f:
+                    shutil.copyfileobj(t.extractfile(i), f)
+            else:
+                p = i.name[6:]
+                need(i.name.startswith('files/') and i.isreg() and 'sha' in m['files'].get(p, {}), 'The update holds something unknown.')
+                q = w + '/new/' + p
+                os.makedirs(os.path.dirname(q), exist_ok=True)
+                with open(q, 'wb') as f:
+                    shutil.copyfileobj(t.extractfile(i), f)
+                need(digest(q) == m['files'][p]['sha'], 'The update is damaged. Nothing was changed.')
+                os.chmod(q, m['files'][p]['mode'])
+                os.utime(q, (i.mtime, i.mtime))   # the desktop's compiled code goes by the time of its source
+                seen.add(p)
+    need(m and os.path.exists(w + '/after'), 'The update is not complete.')
+    for p, e in m['files'].items():
+        if 'link' in e:
+            os.makedirs(os.path.dirname(w + '/new/' + p), exist_ok=True)
+            os.symlink(e['link'], w + '/new/' + p)
+        else:
+            need(p in seen, 'The update is not complete.')
+    return m
+
+
+def install():
+    need(os.geteuid() == 0, 'needs root')
+    need(not (os.path.isdir(at('cdrom/casper')) or os.path.isdir(at('run/casper'))), 'This is the USB stick. Install Meridian OS first.')
+    lock = open('/run/meridian-update.lock', 'w')
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        raise Bad('An update is running already.')
+    recover()
+    old = here()
+    say('STEP Looking for the newest version')
+    new = latest()
+    need(new and order(new['version']) > order(old['version']), 'Meridian OS is up to date.')
+    w = at(WORK)
+    shutil.rmtree(w, ignore_errors=True)
+    os.makedirs(w, mode=0o700)
+    try:
+        need(shutil.disk_usage(w).free > new['size'] * 8 + 500000000, 'There is not enough free space on the disk.')
+        say('STEP Downloading Meridian OS %s' % new['version'])
+        download(new, w + '/download')
+        say('STEP Checking the files')
+        m = unpack(w + '/download', w, new['version'])
+        os.unlink(w + '/download')
+        say('PART 70')
+        more = [p for p in m.get('packages', []) if p not in old.get('packages', [])]
+        if more:
+            need(all(re.fullmatch('[a-z0-9][a-z0-9+.-]+', p) for p in more), 'bad package name')
+            say('STEP Installing new programs')
+            apt = ['apt-get', '-y', '-o', 'DPkg::Lock::Timeout=300', '--no-install-recommends']
+            env = dict(os.environ, DEBIAN_FRONTEND='noninteractive')
+            need(all(subprocess.run(apt + c, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL).returncode == 0 for c in (['update'], ['install'] + more)), 'New programs could not be installed. Try again.')
+        apply(old, m, w)
+    finally:
+        if not os.path.exists(w + '/busy'):
+            shutil.rmtree(w, ignore_errors=True)
+    say('PART 100')
+    say('STEP Meridian OS %s is ready' % new['version'])
+
+
+def apply(old, m, w):
+    say('STEP Putting in the new files')
+    plan, kept = planned(old['files'], m['files'])
+    # the edition chosen while installing stays
+    mine = w + '/new/usr/lib/os-release'
+    if os.path.exists(mine) and os.path.exists(at('usr/lib/os-release')):
+        with open(at('usr/lib/os-release')) as f:
+            keep = [ln for ln in f if ln.startswith('VARIANT')]
+        with open(mine, 'a') as f:
+            f.writelines(keep)
+    os.chmod(w + '/version.json', 0o644)
+    os.makedirs(w + '/new/' + os.path.dirname(HERE), exist_ok=True)
+    os.rename(w + '/version.json', w + '/new/' + HERE)
+    plan.append((HERE, 'put'))   # last: until then this is the old version
+    had = []
+    for p, _ in plan:
+        there = os.path.lexists(at(p))
+        if there:
+            need(not os.path.isdir(at(p)) or os.path.islink(at(p)), '%s is a folder' % p)
+            put(at(p), w + '/old/' + p)
+        had.append((p, there))
+    with open(w + '/busy.new', 'w') as f:
+        json.dump(had, f)
+    os.sync()
+    os.rename(w + '/busy.new', w + '/busy')
+    os.sync()
+    try:
+        for p, what in plan:
+            if what == 'put':
+                put(w + '/new/' + p, at(p))
+            else:
+                os.unlink(at(p))
+        say('PART 80')
+        say('STEP Preparing the next start. This takes a few minutes')
+        os.chmod(w + '/after', 0o700)
+        need(subprocess.run(['/bin/sh', w + '/after'], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL).returncode == 0, 'after')
+        os.sync()
+    except BaseException as e:
+        print('meridian-update: %r' % e, file=sys.stderr)
+        say('STEP Something went wrong. Putting everything back')
+        undo()
+        boot_files()
+        raise Bad('The update did not work, so everything was put back as it was.')
+    os.unlink(w + '/busy')
+    os.sync()
+    for p in kept:
+        print('kept as it was changed here: /' + p, file=sys.stderr)
+
+
+def main(a):
+    os.umask(0o022)
+    if a == ['check']:
+        check()
+    elif a == ['install']:   # not to be cut off by switching off or falling asleep
+        if os.geteuid() == 0 and shutil.which('systemd-inhibit'):
+            os.execvp('systemd-inhibit', ['systemd-inhibit', '--what=shutdown:sleep:idle:handle-lid-switch', '--who=Meridian Mixer', '--why=Meridian OS is being updated', os.path.abspath(__file__), 'install-now'])
+        install()
+    elif a == ['install-now']:
+        need(os.geteuid() == 0, 'needs root')
+        os.dup2(os.open(LOG, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o644), 2)   # also when the window that started this is closed
+        install()
+    elif a == ['recover']:
+        recover()
+    else:
+        print(__doc__, file=sys.stderr)
+        return 2
+    return 0
+
+
+if __name__ == '__main__':
+    try:
+        sys.exit(main(sys.argv[1:]))
+    except Bad as e:
+        say('ERROR %s' % e)
+        sys.exit(1)
+    except (OSError, ValueError, KeyError, tarfile.TarError) as e:
+        print('meridian-update: %r' % e, file=sys.stderr)
+        say('ERROR The update did not work. Try again.')
+        sys.exit(1)

@@ -1,0 +1,12 @@
+[Unit]
+Description=Put back what an interrupted update of Meridian OS had changed
+ConditionPathExists=/var/lib/meridian/update/busy
+Before=display-manager.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/meridian-update recover
+TimeoutStartSec=600
+
+[Install]
+WantedBy=multi-user.target

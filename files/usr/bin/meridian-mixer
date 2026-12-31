@@ -1,6 +1,6 @@
 #!/usr/bin/python3
 """Meridian Mixer: themes, light or dark, wallpapers, and the boot screen."""
-import argparse, fcntl, getpass, json, os, shutil, subprocess, sys, tempfile
+import argparse, fcntl, getpass, html, json, os, shutil, subprocess, sys, tempfile
 sys.path.insert(0, '/usr/lib/meridian')
 
 THEMES = {'default': ('Default', 'Meridian as it comes, light or dark'),
@@ -60,6 +60,7 @@ WALL = {'v10': 'Horizon', 'v12': 'Horizon', 'v14': 'Horizon', 'v20': 'Dawn', 'v2
 WALLS = {n: label for part in WALLPAPERS.values() for n, label in part.items()}
 KINDS = ('anniversary', 'factory', 'classic', 'energy', 'splash')   # the boot screens of the Default theme
 BOOT = ['pkexec', '/usr/libexec/meridian-boot-screen']
+UPDATE = '/usr/libexec/meridian-update'
 HOME = os.path.expanduser('~')
 PICTURE = os.path.join(os.environ.get('XDG_DATA_HOME') or HOME + '/.local/share', 'meridian', 'boot-picture.png')
 
@@ -312,10 +313,10 @@ def work(a, st):
 def window(st, page):
     import base64, time
     from concurrent.futures import ThreadPoolExecutor
-    from PyQt5.QtCore import QProcess, QRectF, QSize, Qt, QTimer, pyqtSignal
+    from PyQt5.QtCore import QProcess, QSysInfo, QRectF, QSize, Qt, QTimer, pyqtSignal
     from PyQt5.QtGui import QColor, QIcon, QImage, QKeySequence, QLinearGradient, QPainter, QPixmap
     from PyQt5.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QColorDialog, QComboBox, QFileDialog, QFormLayout, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QProgressBar, QScrollArea,
-                                 QMessageBox, QPushButton, QShortcut, QSizePolicy, QSlider, QTabWidget, QToolButton, QVBoxLayout, QWidget)
+                                 QMessageBox, QPushButton, QShortcut, QSizePolicy, QSlider, QTabWidget, QTextBrowser, QToolButton, QVBoxLayout, QWidget)
     import bootdraw
 
     class Preview(QWidget):
@@ -439,10 +440,20 @@ def window(st, page):
             v = QVBoxLayout(self)
             v.setContentsMargins(12, 12, 12, 12)
             self.tabs = QTabWidget()
+            self.news = QWidget(visible=False)   # above every page when there is a newer version
+            h = QHBoxLayout(self.news)
+            h.setContentsMargins(4, 0, 0, 4)
+            self.news_text = QLabel('')
+            h.addWidget(self.news_text, 1)
+            b = QPushButton('Update')
+            b.clicked.connect(lambda: (self.tabs.setCurrentIndex(3), self.update_now()))
+            h.addWidget(b)
+            v.addWidget(self.news)
             v.addWidget(self.tabs)
             self.tabs.addTab(self.page_themes(), 'Themes')
             self.tabs.addTab(self.page_look(), 'Appearance')
             self.tabs.addTab(self.page_boot(), 'Boot screen')
+            self.tabs.addTab(self.page_update(), 'Update')
             self.tabs.setCurrentIndex(page)
             h = QHBoxLayout()
             self.status = QLabel('')
@@ -458,6 +469,7 @@ def window(st, page):
             self.wait = QTimer(self, singleShot=True, interval=250, timeout=self.draw)
             self.refresh()
             self.load_boot()
+            QTimer.singleShot(300, self.look_for_update)
 
         # ---- running a change without ever blocking this window
         def work(self, args, text, stdin=None, after=None):
@@ -508,6 +520,11 @@ def window(st, page):
 
         def closeEvent(self, e):
             """closing the window while a change is under way: let it finish first"""
+            if self.updating and self.isVisible():
+                box = QMessageBox(QMessageBox.Information, 'Meridian Mixer', 'Meridian OS is being updated. The window stays open until that is done.', parent=self)
+                box.exec_()
+                e.ignore()
+                return
             if self.proc and self.isVisible():
                 self.queue = []
                 self.hide()
@@ -763,6 +780,132 @@ def window(st, page):
             v.addLayout(r)
             return w
 
+        # ---- a newer version of Meridian OS, from its releases on GitHub (see /usr/libexec/meridian-update)
+        def page_update(self):
+            w = QWidget()
+            v = QVBoxLayout(w)
+            v.setContentsMargins(24, 20, 24, 16)
+            v.setSpacing(10)
+            self.updating, self.asker, self.found = None, None, None
+            r = QHBoxLayout()
+            r.setSpacing(16)
+            lab = QLabel()
+            lab.setPixmap(QIcon.fromTheme('meridian-logo').pixmap(64, 64))
+            r.addWidget(lab)
+            c = QVBoxLayout()
+            self.head(c, 'Meridian OS ' + QSysInfo.productVersion())
+            self.up_title = c.itemAt(0).widget()
+            self.up_text = QLabel('', wordWrap=True)
+            c.addWidget(self.up_text)
+            r.addLayout(c, 1)
+            v.addLayout(r)
+            self.up_bar = QProgressBar(minimum=0, maximum=100, visible=False)
+            v.addWidget(self.up_bar)
+            self.up_notes = QTextBrowser(openExternalLinks=True, visible=False)
+            v.addWidget(self.up_notes, 1)
+            v.addStretch(0)
+            r = QHBoxLayout()
+            self.up_net = QPushButton('Open Wi-Fi settings', visible=False)
+            self.up_net.clicked.connect(lambda: QProcess.startDetached('systemsettings', ['kcm_networkmanagement']))
+            self.up_look = QPushButton('Check for updates')
+            self.up_look.clicked.connect(self.look_for_update)
+            self.up_go = QPushButton('Update', visible=False)
+            self.up_go.clicked.connect(self.update_now)
+            self.up_again = QPushButton('Restart now', visible=False)
+            self.up_again.clicked.connect(lambda: QProcess.startDetached('qdbus', ['org.kde.LogoutPrompt', '/LogoutPrompt', 'promptReboot']))
+            r.addStretch(1)
+            for b in (self.up_net, self.up_look, self.up_go, self.up_again):
+                b.setMinimumWidth(130)
+                r.addWidget(b)
+            v.addLayout(r)
+            return w
+
+        def look_for_update(self):
+            if self.asker or self.updating:
+                return
+            self.up_text.setText('Looking for a newer version…')
+            self.up_look.setEnabled(False)
+            self.up_net.hide()
+            p = self.asker = QProcess(self)
+            p.finished.connect(self.looked)
+            p.errorOccurred.connect(lambda e: self.looked(1, 1) if e == QProcess.FailedToStart else None)
+            p.start(UPDATE, ['check'])
+
+        def looked(self, code, how):
+            if not self.asker:
+                return
+            out = bytes(self.asker.readAllStandardOutput()).decode(errors='replace').strip()
+            self.asker.deleteLater()
+            self.asker = None
+            self.up_look.setEnabled(True)
+            try:
+                got = json.loads(out)
+            except ValueError:
+                got = {}
+            self.found = got.get('new')
+            if got:
+                self.up_title.setText('Meridian OS ' + got['now'])
+            if not got:
+                self.up_text.setText(out[6:] if out.startswith('ERROR ') else 'It did not work. Try again.')
+                self.up_net.setVisible('Wi-Fi' in out)
+            elif not self.found:
+                self.up_text.setText('You have the newest version.')
+            else:
+                self.up_title.setText(got['title'])
+                stick = got.get('live')
+                self.up_text.setText('You are trying Meridian from the USB stick. Install it first, then it can be updated.' if stick else
+                                     'A new version is ready. You have %s now. It is a download of %d MB. Your files, programs and settings stay.' % (got['now'], max(1, round(got['size'] / 1e6))))
+                self.up_notes.setMarkdown(got.get('notes', ''))
+                self.news_text.setText('<b>%s</b> is ready.' % html.escape(got['title']))
+                self.news.setVisible(not stick)
+                self.up_go.setVisible(not stick)
+            self.up_notes.setVisible(bool(self.found))
+            if not self.found:
+                self.news.hide()
+                self.up_go.hide()
+
+        def update_now(self):
+            if self.updating or not self.found:
+                return
+            p = self.updating = QProcess(self)
+            self.up_said, self.up_wrong = '', ''
+            self.news.hide()
+            for b in (self.up_go, self.up_look, self.up_net):
+                b.hide()
+            self.up_bar.setValue(0)
+            self.up_bar.show()
+            self.up_text.setText('Waiting for your password…')
+            p.readyReadStandardOutput.connect(self.update_heard)
+            p.finished.connect(self.updated)
+            p.errorOccurred.connect(lambda e: self.updated(1, 1) if e == QProcess.FailedToStart else None)
+            p.start('pkexec', [UPDATE, 'install'])
+
+        def update_heard(self):
+            while self.updating.canReadLine():
+                kind, _, t = bytes(self.updating.readLine()).decode(errors='replace').strip().partition(' ')
+                if kind == 'PART' and t.isdigit():
+                    self.up_bar.setValue(int(t))
+                elif kind == 'STEP':
+                    self.up_text.setText(t + '…')
+                elif kind == 'ERROR':
+                    self.up_wrong = t
+
+        def updated(self, code, how):
+            if not self.updating:
+                return
+            self.update_heard()
+            self.updating.deleteLater()
+            self.updating = None
+            self.up_bar.hide()
+            if code == 0 and how == 0:
+                self.up_text.setText('The update is in. Restart the computer to finish it.')
+                self.up_again.show()
+                self.found = None
+            else:   # 126: the password question was closed; 127: it was wrong
+                self.up_text.setText(self.up_wrong or ('Nothing was changed: the password is needed for an update.' if code in (126, 127) else 'The update did not work. Try again.'))
+                self.up_go.show()
+                self.up_look.show()
+
         def refresh(self):
             """show what is set now"""
             now = st.value('theme', 'default')
@@ -915,7 +1058,7 @@ def main():
     p.add_argument('--boot', choices=tuple(THEMES) + KINDS, help='only the boot screen; the last five are those of the Default theme')
     p.add_argument('--boot-sound', choices=('on', 'off'), help='the sound of the boot screens Anniversary and Factory')
     p.add_argument('--extras', choices=('on', 'off'), help='desktop icons, clock and search field of the Windows themes')
-    p.add_argument('--page', type=int, choices=(0, 1, 2), default=0, help='page to open')
+    p.add_argument('--page', type=int, choices=(0, 1, 2, 3), default=0, help='page to open')
     a = p.parse_args()
     from PyQt5.QtCore import QCoreApplication, QSettings
     if not (a.mode or a.wall or a.theme or a.boot or a.boot_sound or a.extras):

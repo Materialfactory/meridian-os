@@ -2,3 +2,5 @@
 *.iso.sha256
 files/usr/share/plasma/look-and-feel/*/contents/layouts/
 __pycache__/
+*-update.tar.xz
+*-update.tar.xz.sha256

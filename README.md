@@ -14,6 +14,8 @@ It needs a 64-bit Intel or AMD PC. Macs with Apple chips cannot start it. For a 
 
 Meridian Mixer switches between Default, macOS, Windows 11, Windows 10, Ubuntu 24.04, Windows 7, Windows 98 and Windows 3.1 style, each with a matching boot screen. It also brings back earlier versions of Meridian (1.0, 1.2, 1.4, 2.0 and 2.1), each with its own desktop and boot screen. A box there adds the extras of the Windows styles, such as the Media Center in the 7 style. Its Boot screen page edits the boot screen.
 
+When it opens, Meridian Mixer also looks on GitHub for a newer release of Meridian OS. Its Update page downloads that version and installs it; files, programs and settings stay. If an update fails or is cut off, everything is put back as it was.
+
 ## Build it
 
 On GitHub: open **Actions**, choose **Build and publish the ISO**, and press **Run workflow**. The ISO then appears under **Releases**.
@@ -34,6 +36,9 @@ On your own Ubuntu 24.04 computer:
 | `files/usr/bin/meridian-media` | the Media Center of the 7 style |
 | `files/etc/calamares/` | the installer's settings and its Edition page; `files/usr/libexec/meridian-edition` sets the chosen edition up |
 | `2b-warm.sh` | logs in once at build time, so the first login need not prepare everything |
+| `VERSION` | the version number; a release must have a higher one than the last, or Mixer does not offer it |
+| `tools/make-update.py`, `update/after` | make the update file of a release, and what runs after it is installed |
+| `files/usr/libexec/meridian-update` | looks for, downloads and installs an update |
 | `gen/logo.js` | the logo; `node gen/art.js logo` writes its files |
 | `gen/art.js`, `gen/theme.py` | draw the icons and wallpapers, write the colours and window frames |
 | `files-iso/` | the start menu shown by the USB stick |

@@ -1,0 +1,10 @@
+#!/bin/sh
+# Runs as root on an installed Meridian OS when meridian-update has put the files of this version in place. It must do no harm when it runs twice.
+# If it fails, everything is put back; so only what the computer needs to start may fail.
+systemctl daemon-reload
+systemctl enable meridian-update-recover meridian-boot-sound meridian-graphics meridian-later.timer
+grep -q meridian /etc/pam.d/sddm-greeter || echo 'session optional        pam_env.so envfile=/run/meridian/graphics.env' >> /etc/pam.d/sddm-greeter
+fc-cache -f
+update-grub
+# the boot files; the boot screen that was chosen here is put into them again (/etc/initramfs/post-update.d)
+update-initramfs -u -k all

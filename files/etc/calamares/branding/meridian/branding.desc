@@ -10,10 +10,10 @@ navigation: widget
 strings:
     productName: "Meridian OS"
     shortProductName: "Meridian OS"
-    version: "2.1"
-    shortVersion: "2.1"
-    versionedName: "Meridian OS 2.1"
-    shortVersionedName: "Meridian OS 2.1"
+    version: "@VERSION@"
+    shortVersion: "@VERSION@"
+    versionedName: "Meridian OS @VERSION@"
+    shortVersionedName: "Meridian OS @VERSION@"
     bootloaderEntryName: "Meridian OS"
 images:
     productLogo: "logo.png"

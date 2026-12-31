@@ -23,10 +23,11 @@ jobs:
 
       - name: Check the ISO
         run: |
-          sha256sum -c meridian-os-2.1-amd64.iso.sha256
+          V=$(cat VERSION)
+          sha256sum -c "meridian-os-$V-amd64.iso.sha256" "meridian-os-$V-update.tar.xz.sha256"
           # GitHub release files must be under 2 GiB
-          test "$(stat -c %s meridian-os-2.1-amd64.iso)" -lt 2147483648
-          xorriso -indev meridian-os-2.1-amd64.iso -report_el_torito plain
+          test "$(stat -c %s "meridian-os-$V-amd64.iso")" -lt 2147483648
+          xorriso -indev "meridian-os-$V-amd64.iso" -report_el_torito plain
 
       - name: Publish the release
         env:
@@ -56,6 +57,9 @@ jobs:
 
           Built automatically from this repository. It has not been tested on real computers. The installer can erase a whole disk, so back up your files first.
           NOTES
-          gh release view v2.1 >/dev/null 2>&1 ||
-            gh release create v2.1 --target "$GITHUB_SHA" --title "Meridian OS 2.1" --notes-file notes.md
-          gh release upload v2.1 --clobber meridian-os-2.1-amd64.iso meridian-os-2.1-amd64.iso.sha256
+          V=$(cat VERSION)
+          gh release view "v$V" >/dev/null 2>&1 ||
+            gh release create "v$V" --target "$GITHUB_SHA" --title "Meridian OS $V" --notes-file notes.md
+          gh release upload "v$V" --clobber "meridian-os-$V-amd64.iso" "meridian-os-$V-amd64.iso.sha256"
+          # last, because Meridian Mixer offers the new version as soon as this file is there
+          gh release upload "v$V" --clobber "meridian-os-$V-update.tar.xz.sha256" "meridian-os-$V-update.tar.xz"

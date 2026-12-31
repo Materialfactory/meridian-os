@@ -7,4 +7,5 @@ apt-get install -y --no-install-recommends debootstrap squashfs-tools xorriso mt
 ./1-base.sh
 ./2-brand.sh
 ./2b-warm.sh
+python3 tools/make-update.py "${WORK:-/var/tmp/meridian}/root" "$PWD" "${MERIDIAN_VERSION:-$(cat VERSION)}"
 ./3-iso.sh
