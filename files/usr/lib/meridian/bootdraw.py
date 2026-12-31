@@ -12,8 +12,8 @@ BLUE, WHITE, BALL = '#4272d2', '#ffffff', '#89afee'
 FPS = 25
 DROPS = 20   # drops that the M is made of when the two dots burst
 STEPS = 28   # pictures of the M while it is drawn
-ANIMS = {'anniversary': 'Meridian: three logos', 'factory': 'Factory: ball of light', 'flash': 'Energy: white flash', 'orbit': 'Classic: three dots', 'splash': 'Splash: drops', 'lights': 'Dots that draw the logo', 'blocks': 'Moving blocks', 'band': 'Colour band at the bottom', 'ring': 'Dots in a ring', 'bar': 'Bar that fills', 'arc': 'Turning ring', 'none': 'Nothing moves'}
-LOGOS = {'wave': 'Meridian logo', 'white': 'Logo in one colour', 'blue': 'Logo in blue', 'pixel': 'Logo in pixels', 'picture': 'My own picture', 'none': 'No picture'}
+ANIMS = {'anniversary': 'Meridian: four logos', 'factory': 'Factory: ball of light', 'flash': 'Energy: white flash', 'orbit': 'Classic: three dots', 'splash': 'Splash: drops', 'lights': 'Dots that draw the logo', 'blocks': 'Moving blocks', 'band': 'Colour band at the bottom', 'ring': 'Dots in a ring', 'bar': 'Bar that fills', 'arc': 'Turning ring', 'none': 'Nothing moves'}
+LOGOS = {'peaks': 'Mountains', 'wave': 'M with a dot', 'white': 'Logo in one colour', 'blue': 'Logo in blue', 'pixel': 'Logo in pixels', 'picture': 'My own picture', 'none': 'No picture'}
 BACKS = {'plain': 'Two colours', 'clouds': 'Sky with clouds'}
 
 
@@ -26,7 +26,7 @@ def version():
 
 
 STYLES = {
-    'default': dict(text='', text2='', top='#0b0f16', bottom='#0b0f16', ink='#ffffff', back='plain', logo='wave', anim='anniversary', speed=1.0),
+    'default': dict(text='', text2='', top='#0b0f16', bottom='#0b0f16', ink='#ffffff', back='plain', logo='peaks', anim='anniversary', speed=1.0),
     '11': dict(text='', text2='', top='#000000', bottom='#000000', ink='#ffffff', back='plain', logo='blue', anim='arc', speed=1.0),
     '10': dict(text='', text2='', top='#000000', bottom='#000000', ink='#ffffff', back='plain', logo='blue', anim='ring', speed=1.0),
     'mac': dict(text='', text2='', top='#000000', bottom='#000000', ink='#ffffff', back='plain', logo='wave', anim='bar', speed=1.0),
@@ -36,8 +36,8 @@ STYLES = {
     '31': dict(text='Meridian OS', text2=('Version ' + version()).strip(), top='#000000', bottom='#000000', ink='#000000', back='plain', logo='pixel', anim='blocks', speed=1.0),
 }
 # earlier versions of Meridian: ready-made, see tools/make-old-versions.py. Changed in the mixer, they are drawn here with the logo of that time
-for _k, _a in (('v10', 'none'), ('v12', 'orbit'), ('v14', 'orbit'), ('v20', 'orbit'), ('v21', 'factory')):
-    STYLES[_k] = dict(STYLES['default'], anim=_a)
+for _k, _a in (('v10', 'none'), ('v12', 'orbit'), ('v14', 'orbit'), ('v20', 'orbit'), ('v21', 'factory'), ('v24', 'anniversary')):
+    STYLES[_k] = dict(STYLES['default'], anim=_a, logo='wave')
 OLD = {'v10': (160, 86.4), 'v12': (320, 0), 'v14': (320, 0)}   # size and place of the logo
 READY = '/usr/share/meridian/boot-screens/'
 # the boot screens of the Default theme: name on the button, movement, file
@@ -540,8 +540,8 @@ def anniversary_times():
     return turns, white - .2, white, white + .36, white + 1.68
 
 
-def anniversary(add, total, speed):
-    """The logos of Meridian 2, 1.2 and 1.0 slide through, blurred by their speed, until the screen flashes white:
+def anniversary(add, total, speed, names=('peaks', 'm', 'wave', 'circle')):
+    """The logos of Meridian 3, 2, 1.2 and 1.0 slide through, blurred by their speed, until the screen flashes white:
     one from the left to the right, the next from the top to the bottom, and so on"""
     turns, dawn, white, fade, end = anniversary_times()
     middle = 86.4   # of the screen; the scene is measured from a place a little above it
@@ -552,13 +552,13 @@ def anniversary(add, total, speed):
             return -out * (1 - (t - come) / (there - come)) ** 3
         return out * ((t - go) / (gone - go)) ** 3 if t > go else 0.0
 
-    for k, name, down in [(k, n, d) for k, n in enumerate(('m', 'wave', 'circle')) for d in (False, True)]:
+    for k, name, down in [(k, n, d) for k, n in enumerate(names) for d in (False, True)]:
         out = 840 if down else 1300   # there it is out of sight
         moves = {}   # how much it is smeared -> frame -> place
         for t in range(total):
             now = t * speed / FPS
             for i, turn in enumerate(turns):
-                if i % 3 == k and bool(i % 2) == down and turn[0] <= now < turn[3] and now < white:
+                if i % len(names) == k and bool(i % 2) == down and turn[0] <= now < turn[3] and now < white:
                     a, b = (place(turn, max(turn[0], min(turn[3], now + q * .5 / FPS)), out) for q in (-1, 1))
                     far = min(range(-1, len(BLUR)), key=lambda i: abs((BLUR[i] if i >= 0 else 0) - (b - a)))
                     moves.setdefault(far, {})[t] = place(turn, now, out)
@@ -625,8 +625,10 @@ def scene(spec):
         intro, frames = round(170 / speed), 10
     total, land = intro + frames, round(intro * .62)
     # ---- picture
-    ours = anim == 'anniversary' and s['style'] == 'default' and s['logo'] == 'wave' and not s['text'].strip() and not s['text2'].strip()   # nothing changed: the words of the anniversary
+    ours = anim == 'anniversary' and old == 'default' and s['logo'] == 'peaks' and not s['text'].strip() and not s['text2'].strip()   # nothing changed: the large mountains
     logo, lw, lh = None, 0, 0
+    if s['logo'] == 'peaks' and anim in ('flash', 'factory', 'splash', 'lights'):   # these are drawn for the M
+        s['logo'] = 'wave'
     if ours:
         pass
     elif s['logo'] == 'picture' and spec.get('picture'):
@@ -637,6 +639,9 @@ def scene(spec):
             logo = logo.scaled(640, 640, Qt.KeepAspectRatio, Qt.SmoothTransformation) if max(logo.width(), logo.height()) > 640 else logo
             k = 320 / max(logo.width(), logo.height())
             lw, lh = logo.width() * k, logo.height() * k
+    elif s['logo'] == 'peaks':
+        logo = QImage(ANNIVERSARY + 'peaks.png')
+        lw, lh = 300, 225
     elif s['logo'] == 'wave' and old in OLD:
         logo, lw, lh = QImage(READY + old.replace('v14', 'v12') + '/logo.png'), OLD[old][0], OLD[old][0]
     elif s['logo'] in ('wave', 'pixel', 'white', 'blue'):
@@ -702,8 +707,14 @@ def scene(spec):
     y = 163 if s['style'] == 'default' else row(272) if s['style'] == '31' else ly + (225 if s['style'] == '98' else 190)
     text = s['text'].strip()[:40]
     if ours:
-        with open(ANNIVERSARY + 'words.png', 'rb') as f:
-            add('name', f.read(), 1000, 600, 0, -23.6, 2, 1, later)
+        # behind the mountains the outline of the M glows, and lights run along it: they disappear behind the mountains and come out again
+        glow = [born(t) * (.92 + .08 * math.cos(2 * math.pi * max(0, t - intro) / frames)) for t in range(total)]
+        for file, w, h, y, z, o in (('rim', 720, 640, 364, 1, glow), ('summit', 840, 930, 475, 3, later)):
+            with open(ANNIVERSARY + file + '.png', 'rb') as f:
+                add('name' if file == 'summit' else file, f.read(), w, h, 0, y - 453.6, z, 1, o)
+        for file, cols, rows, a, b in (('begin', 5, 5, intro - round(25 / speed), intro), ('runs', 10, 5, intro, total)):
+            with open(ANNIVERSARY + file + '.png', 'rb') as f:
+                add(file, f.read(), 640, 600, 0, 378 - 453.6, 2, 1, [1.0 if a <= t < b else 0.0 for t in range(total)], 'film', cells=[cols, rows, a, b])
     elif not text and s['style'] == 'default':
         name = QImage(NAME)
         if s['ink'].lower() != '#ffffff':
@@ -729,7 +740,7 @@ def scene(spec):
     if anim == 'flash':
         flash(add, ly, white, intro, total)
     if anim == 'anniversary':
-        anniversary(add, total, speed)
+        anniversary(add, total, speed, ('m', 'wave', 'circle') if old != 'default' else ('peaks', 'm', 'wave', 'circle'))
     if anim == 'factory':
         factory(add, ly, logo, lw, lh, white, there, total)
     if burst:   # the two dots fly around, hit each other and burst; the drops become the logo
@@ -741,8 +752,8 @@ def scene(spec):
         for i, c in enumerate(DOTS[::-1]):
             a, k = math.pi / 2 - i * math.pi * 2 / 3, 1.6 if ours else 1
             co = [math.cos(2 * math.pi * (max(0, t - intro) / frames - i / 6)) for t in range(total)]
-            dy = 451.4 if ours else ay
-            add('dot%d' % i, disc(c, 96, False), 19 * k, 19 * k, [28 * k * q * math.cos(a) for q in co], [dy + 28 * k * q * math.sin(a) for q in co], 3, [(3 + 16 * abs(q)) / 19 for q in co], later, 'motion')
+            dy = 508.4 if ours else ay
+            add('dot%d' % i, disc(c, 96, False), 19 * k, 19 * k, [28 * k * q * math.cos(a) for q in co], [dy + 28 * k * q * math.sin(a) for q in co], 4, [(3 + 16 * abs(q)) / 19 for q in co], later, 'motion')
     if anim == 'orbit' or glows or burst:   # each dot glides through the centre on its own line, largest at the ends
         for i, c in enumerate(DOTS[::-1]):
             a = math.pi / 2 - i * math.pi * 2 / 3

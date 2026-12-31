@@ -4,7 +4,8 @@ import sys
 import numpy as np
 from PIL import Image
 OUT = sys.argv[1] + '/'
-for name, down in [(n, d) for n in ('m', 'wave', 'circle') for d in (False, True)]:
+# with a name behind the folder: only that one, and only sideways
+for name, down in [(sys.argv[2], False)] if len(sys.argv) > 2 else [(n, d) for n in ('m', 'wave', 'circle') for d in (False, True)]:
     a = np.asarray(Image.open(OUT + name + '.png').convert('RGBA').resize((640, 480), Image.LANCZOS)).astype(float)
     a[..., :3] *= a[..., 3:] / 255
     if down:   # the same, lying on its side
