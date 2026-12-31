@@ -1,11 +1,13 @@
 import QtQuick 2.15
 import QtQuick.Layouts 1.15
 
-// The page that asks for the boot screen: four cards
+// The page that asks for the boot screen
 Rectangle {
     id: page
     color: "#f1f3f6"
     property var screens: [
+        { name: "Anniversary", picture: "boot-anniversary.png", line: "Fast and bright",
+          points: ["Three logos slide past", "They get faster and faster", "Then the screen flashes white"], warning: "NOT RECOMMENDED FOR PHOTOSENSITIVE USERS" },
         { name: "Factory", picture: "boot-factory.png", line: "Big and bright",
           points: ["A ball of light in a machine", "It gets brighter and brighter", "Then the logo flies in"], warning: "NOT RECOMMENDED FOR PHOTOSENSITIVE USERS" },
         { name: "Classic", picture: "boot-classic.png", line: "Calm and simple",
@@ -15,9 +17,9 @@ Rectangle {
         { name: "Splash", picture: "boot-splash.png", line: "Playful",
           points: ["Two dots hit each other", "They burst into drops", "The drops become the logo"], warning: "" }
     ]
-    property string chosen: "Factory"
+    property string chosen: "Anniversary"
     property bool careful: false   // the box at the bottom: nothing that flashes can be picked then
-    function flashes(name) { return name === "Factory" || name === "Energy"; }
+    function flashes(name) { return name === "Anniversary" || name === "Factory" || name === "Energy"; }
     onCarefulChanged: settle()
     function settle() { if (careful && flashes(chosen)) chosen = "Classic"; config.packageChoice = chosen; }   // the box always wins
     function pick(name) { if (!(careful && flashes(name))) chosen = name; settle(); }
@@ -28,7 +30,7 @@ Rectangle {
     ColumnLayout {
         anchors.fill: parent
         anchors.margins: 14
-        spacing: 12
+        spacing: 9
         Text { text: "Choose your boot screen"; font.pixelSize: 24; font.weight: Font.DemiBold; color: "#1b2130" }
         Text {
             Layout.fillWidth: true
@@ -41,7 +43,7 @@ Rectangle {
             Layout.fillWidth: true
             Layout.fillHeight: true
             columns: 2
-            rowSpacing: 12
+            rowSpacing: 9
             columnSpacing: 12
             Repeater {
                 model: page.screens
@@ -69,7 +71,7 @@ Rectangle {
                     Rectangle {
                         id: badge
                         anchors { left: parent.left; top: parent.top; margins: 10 }
-                        width: parent.width * 0.42; height: width * 0.625; color: "#0b0f16"
+                        width: parent.width * 0.37; height: width * 0.625; color: "#0b0f16"
                         Image { anchors.fill: parent; source: modelData.picture; fillMode: Image.PreserveAspectCrop; smooth: true; mipmap: true }
                     }
                     Text { id: title; anchors { left: badge.right; leftMargin: 12; top: badge.top } text: modelData.name; font.pixelSize: 17; font.weight: Font.DemiBold; color: "#1b2130" }
@@ -82,14 +84,14 @@ Rectangle {
                         Rectangle { anchors.centerIn: parent; width: 7; height: 7; radius: 3.5; color: "white"; visible: card.on }
                     }
                     Column {
-                        anchors { left: title.left; right: parent.right; rightMargin: 10; top: line.bottom; topMargin: 7 }
-                        spacing: 3
+                        anchors { left: title.left; right: parent.right; rightMargin: 10; top: line.bottom; topMargin: 3 }
+                        spacing: modelData.warning ? 0 : 3
                         Repeater {
                             model: modelData.points
                             Text { width: parent.width; wrapMode: Text.WordWrap; text: "\u2022  " + modelData; font.pixelSize: 12; color: "#2b3344" }
                         }
                     }
-                    Text { visible: modelData.warning !== ""; anchors { left: badge.left; right: parent.right; rightMargin: 10; bottom: parent.bottom; bottomMargin: 9 } wrapMode: Text.WordWrap; text: modelData.warning; font.pixelSize: 12; font.weight: Font.Bold; color: "#b3261e" }
+                    Text { visible: modelData.warning !== ""; anchors { left: parent.left; right: parent.right; margins: 10; bottom: parent.bottom; bottomMargin: 6 } horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap; text: modelData.warning; font.pixelSize: 12; font.weight: Font.Bold; color: "#b3261e" }
                     MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { card.forceActiveFocus(); page.pick(modelData.name); } }
                 }
             }
