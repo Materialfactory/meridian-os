@@ -541,30 +541,34 @@ def anniversary_times():
 
 
 def anniversary(add, total, speed):
-    """The logos of Meridian 2, 1.2 and 1.0 slide through, blurred by their speed, until the screen flashes white"""
+    """The logos of Meridian 2, 1.2 and 1.0 slide through, blurred by their speed, until the screen flashes white:
+    one from the left to the right, the next from the top to the bottom, and so on"""
     turns, dawn, white, fade, end = anniversary_times()
     middle = 86.4   # of the screen; the scene is measured from a place a little above it
 
-    def place(turn, t):
+    def place(turn, t, out):
         come, there, go, gone = turn
         if t < there:
-            return -1300 * (1 - (t - come) / (there - come)) ** 3
-        return 1300 * ((t - go) / (gone - go)) ** 3 if t > go else 0.0
+            return -out * (1 - (t - come) / (there - come)) ** 3
+        return out * ((t - go) / (gone - go)) ** 3 if t > go else 0.0
 
-    for k, name in enumerate(('m', 'wave', 'circle')):
+    for k, name, down in [(k, n, d) for k, n in enumerate(('m', 'wave', 'circle')) for d in (False, True)]:
+        out = 840 if down else 1300   # there it is out of sight
         moves = {}   # how much it is smeared -> frame -> place
         for t in range(total):
             now = t * speed / FPS
-            for turn in turns[k::3]:
-                if turn[0] <= now < turn[3] and now < white:
-                    a, b = (place(turn, max(turn[0], min(turn[3], now + q * .5 / FPS))) for q in (-1, 1))
+            for i, turn in enumerate(turns):
+                if i % 3 == k and bool(i % 2) == down and turn[0] <= now < turn[3] and now < white:
+                    a, b = (place(turn, max(turn[0], min(turn[3], now + q * .5 / FPS)), out) for q in (-1, 1))
                     far = min(range(-1, len(BLUR)), key=lambda i: abs((BLUR[i] if i >= 0 else 0) - (b - a)))
-                    moves.setdefault(far, {})[t] = place(turn, now)
+                    moves.setdefault(far, {})[t] = place(turn, now, out)
         for far, way in sorted(moves.items()):
-            file = name + (str(far) if far >= 0 else '')
+            file = name + ('v' if down and far >= 0 else '') + (str(far) if far >= 0 else '')
+            more = 2 * BLUR[far] if far >= 0 else 0
             with open(ANNIVERSARY + file + '.png', 'rb') as f:
-                xs = [way.get(t, 0.0) for t in range(total)]
-                add(file, f.read(), 640 + (2 * BLUR[far] if far >= 0 else 0), 480, xs, middle, 4, 1, [round(min(1.0, 1 - (t * speed / FPS - dawn) / (white - dawn)), 4) if t in way else 0 for t in range(total)], 'motion')
+                on = [way.get(t, 0.0) for t in range(total)]
+                x, y = (0, [middle + v for v in on]) if down else (on, middle)
+                add(file, f.read(), 640 + (0 if down else more), 480 + (more if down else 0), x, y, 4, 1, [round(min(1.0, 1 - (t * speed / FPS - dawn) / (white - dawn)), 4) if t in way else 0 for t in range(total)], 'motion')
     im, p = canvas(16, 10)
     p.fillRect(im.rect(), QColor(WHITE))
     p.end()

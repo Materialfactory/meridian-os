@@ -37,7 +37,7 @@ jobs:
           Write the ISO to a USB stick with balenaEtcher, or Rufus in "DD image" mode, then start the computer from the stick. It needs a 64-bit Intel or AMD PC.
 
           **New in Meridian OS 2.3**
-          - The boot screen of the Default theme now ends with "Meridian OS" alone. The logos, the white flash and the sound are the same as in the 1 Month Anniversary version. It flashes brightly and is **not recommended for photosensitive users**; pick Classic or Splash instead.
+          - The boot screen of the Default theme now ends with "Meridian OS" alone, and the logos take turns: one slides through from left to right, the next from top to bottom. The sound is the same as in the 1 Month Anniversary version. It flashes brightly and is **not recommended for photosensitive users**; pick Classic or Splash instead.
 
           Everything from Meridian OS 1 Month Anniversary (2.2) is in it too: updates over Wi-Fi in Meridian Mixer, five boot screens and the themes of earlier versions.
 
