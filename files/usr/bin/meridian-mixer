@@ -1,6 +1,6 @@
 #!/usr/bin/python3
 """Meridian Mixer: themes, light or dark, wallpapers, and the boot screen."""
-import argparse, fcntl, getpass, html, json, os, shutil, subprocess, sys, tempfile
+import argparse, fcntl, getpass, html, json, os, re, shutil, subprocess, sys, tempfile
 sys.path.insert(0, '/usr/lib/meridian')
 
 THEMES = {'default': ('Default', 'Meridian as it comes, light or dark'),
@@ -812,7 +812,7 @@ def window(st, page):
             self.up_go = QPushButton('Update', visible=False)
             self.up_go.clicked.connect(self.update_now)
             self.up_again = QPushButton('Restart now', visible=False)
-            self.up_again.clicked.connect(lambda: QProcess.startDetached('qdbus', ['org.kde.LogoutPrompt', '/LogoutPrompt', 'promptReboot']))
+            self.up_again.clicked.connect(self.restart)
             r.addStretch(1)
             for b in (self.up_net, self.up_look, self.up_go, self.up_again):
                 b.setMinimumWidth(130)
@@ -854,7 +854,9 @@ def window(st, page):
                 stick = got.get('live')
                 self.up_text.setText('You are trying Meridian from the USB stick. Install it first, then it can be updated.' if stick else
                                      'A new version is ready. You have %s now. It is a download of %d MB. Your files, programs and settings stay.' % (got['now'], max(1, round(got['size'] / 1e6))))
-                self.up_notes.setMarkdown(got.get('notes', ''))
+                notes = got.get('notes', '').replace('\r', '')
+                new = re.search(r'\*\*New in.*?(?=\n\n|\Z)', notes, re.S)   # the rest is about the ISO
+                self.up_notes.setMarkdown(new[0] if new else notes)
                 self.news_text.setText('<b>%s</b> is ready.' % html.escape(got['title']))
                 self.news.setVisible(not stick)
                 self.up_go.setVisible(not stick)
@@ -897,13 +899,19 @@ def window(st, page):
             self.updating = None
             self.up_bar.hide()
             if code == 0 and how == 0:
-                self.up_text.setText('The update is in. Restart the computer to finish it.')
+                self.up_text.setText('The update is in. The computer restarts to finish it.')
                 self.up_again.show()
                 self.found = None
+                self.show()
+                QTimer.singleShot(1500, self.restart)
             else:   # 126: the password question was closed; 127: it was wrong
                 self.up_text.setText(self.up_wrong or ('Nothing was changed: the password is needed for an update.' if code in (126, 127) else 'The update did not work. Try again.'))
                 self.up_go.show()
                 self.up_look.show()
+
+        def restart(self):
+            """counts down from 30 and restarts by itself; Cancel there leaves time to save work"""
+            QProcess.startDetached('qdbus', ['org.kde.LogoutPrompt', '/LogoutPrompt', 'promptReboot'])
 
         def refresh(self):
             """show what is set now"""
