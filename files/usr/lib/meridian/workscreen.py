@@ -296,10 +296,10 @@ class WorkScreen(QWidget):
             self.shown = 100
         if int(self.now) != int(before):
             self.raise_()   # over anything that has come up since
-        if self.now < self.DARK + .8 or self.dirty or (self.end and self.now > self.end):
+        if before < self.DARK + .8 or self.dirty or (self.end and self.now > self.end):
             self.dirty = False
             self.update()
-        else:   # only where something moves
+        else:   # only where something moves; what fades in has been drawn whole once more after that
             to = self.fitted()
             for r in (QRectF(890, 80, 660, 830), QRectF(560, 840, 800, 225)):
                 self.update(to.mapRect(r).toAlignedRect())
