@@ -551,12 +551,12 @@ for name, title, back, a, line, la, over, text in (('MeridianNight', 'Meridian N
 for name, title, back, a, line, la, over, text, glow in (('MeridianPeakNight', 'Meridian Peak Night', '#0e1733', .84, '#a9c6ff', .22, '#ffffff', ('242,246,255', '169,185,218', '110,168,255', '19,29,62'), '#7fbaff'),
                                                          ('MeridianPeakDay', 'Meridian Peak Day', '#eef4ff', .86, '#ffffff', .85, '#1b2b52', ('20,33,61', '75,92,128', '47,107,242', '240,245,253'), '#2f6bf2')):
     spot = lambda half, c, thick=3: dict(side=(half, 15), pill=('bottom', 1, thick, c))
-    tint, edge_, day_ = ('#0c1430', (.5, .2, .3, .26, .09), .4) if name.endswith('Night') else ('#eef4ff', (.95, .6, .75, .7, .35), .52)
+    tint, edge_, day_ = ('#0c1430', (.55, .24, .36, .3, .1), .3) if name.endswith('Night') else ('#eef4ff', (1, .65, .8, .75, .35), .38)
     plasma(name, title, (soft(back, a, 24, (25, 25), (0, line, la)), (8, 5, 8, 5)),
            [('normal-', (soft(over, 0, 14, **spot(31, '#93a3c4', 4)), m)), ('minimized-', (soft(over, 0, 14, **spot(31, '#93a3c4', 4)), m)), ('hover-', (soft(over, .1, 14, **spot(31, '#93a3c4', 4)), m)),
             ('launcher-hover-', (soft(over, .1, 14, (15, 15)), m)), ('focus-', (soft(over, .08, 14, **spot(20, glow)), m)), ('attention-', (soft('#ff9a3c', .4, 14, **spot(20, '#ff9a3c')), m)), ('progress-', (soft('#4cc38a', .35, 14, (15, 15)), m))],
            (soft(back, .97, 18, (19, 19), (0, line, .3)), (10, 10, 10, 10)), (soft(back, .98, 10, (11, 11), (0, line, .3)), (9, 7, 9, 7)), light=text, blur=True,
-           frost=((soft(tint, day_, 24, (25, 25), rim=edge_), (8, 5, 8, 5)), (soft(tint, .5, 24, (25, 25), rim=edge_), (10, 10, 10, 10)), (soft(tint, .6, 10, (11, 11), rim=edge_), (9, 7, 9, 7))))
+           frost=((soft(tint, day_, 24, (25, 25), rim=edge_), (8, 5, 8, 5)), (soft(tint, .38, 24, (25, 25), rim=edge_), (10, 10, 10, 10)), (soft(tint, .5, 10, (11, 11), rim=edge_), (9, 7, 9, 7))))
 
 # ---------------------------------------------------------------- pixel icons
 P = dict(k='#000000', w='#ffffff', g='#c0c0c0', d='#808080', y='#ffff00', o='#c0a000', Y='#ffe08a', b='#0000ff', n='#000080', t='#008080', c='#00ffff', r='#ff0000', m='#800000', G='#008000', l='#00d000',

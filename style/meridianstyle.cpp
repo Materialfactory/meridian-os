@@ -162,7 +162,7 @@ public:
             frost::behind(w, g);
         }
         if (e->type() == QEvent::Paint && o->isWidgetType() && o->property("meridianGlass").toBool() && !qobject_cast<QMenu *>(o)) {   // the milk in the glass, below all that the window draws
-            QPainter p(static_cast<QWidget *>(o)); QColor g = qApp->palette().color(QPalette::Window); g.setAlphaF(now.dark ? .7 : .72);
+            QPainter p(static_cast<QWidget *>(o)); QColor g = qApp->palette().color(QPalette::Window); g.setAlphaF(.57);
             p.setCompositionMode(QPainter::CompositionMode_Source); p.fillRect(static_cast<QPaintEvent *>(e)->rect(), g);
         }
         if (e->type() == QEvent::WindowTitleChange) title(static_cast<QWidget *>(o));
@@ -374,7 +374,7 @@ public:
         case PE_FrameMenu: return;
         case PE_PanelMenu: {
             Pen p(q); const QRectF r = o->rect;
-            if (frost::pane(w) && k == W11) { p.box(r, 8, c("#fafafa", now.dark ? 150 : 160), ink(30)); p.box(r.adjusted(1, 1, -1, -1), 7, down(r, {{0, QColor(255, 255, 255, now.dark ? 18 : 70)}, {.3, QColor(255, 255, 255, 0)}}), QColor(255, 255, 255, now.dark ? 46 : 190)); }
+            if (frost::pane(w) && k == W11) { p.box(r, 8, c("#fafafa", now.dark ? 125 : 130), ink(30)); p.box(r.adjusted(1, 1, -1, -1), 7, down(r, {{0, QColor(255, 255, 255, now.dark ? 18 : 70)}, {.3, QColor(255, 255, 255, 0)}}), QColor(255, 255, 255, now.dark ? 46 : 190)); }
             else if (k == W11) p.box(r, 8, c("#fafafa"), ink(38)); else if (k == Mac) p.box(r, 7, c("#f3f3f3"), ink(45)); else if (k == Ubuntu) p.box(r, 12, c("#ffffff"), ink(30));
             else { p.box(r, 0, k == W10 ? c("#f2f2f2") : c("#f0f0f0"), k == W10 ? c("#a0a0a0") : c("#979797")); if (k == W7) { q->setRenderHint(QPainter::Antialiasing, false); q->setPen(c("#e2e3e3")); q->drawLine(o->rect.left() + 29, o->rect.top() + 2, o->rect.left() + 29, o->rect.bottom() - 2); q->setPen(Qt::white); q->drawLine(o->rect.left() + 30, o->rect.top() + 2, o->rect.left() + 30, o->rect.bottom() - 2); } }
             return; }

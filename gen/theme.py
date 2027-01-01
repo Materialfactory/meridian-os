@@ -47,7 +47,7 @@ ForegroundPositive={rgb('#22744a' if m=='Light' else '#7fdcb0')}
          g('bottom',f'<rect x="{r}" y="{r+W}" width="{W}" height="{r}" fill="{f}"/><rect x="{r}" y="{2*r+W-1}" width="{W}" height="1" fill="{l}"/>'),
          g('bottomright',f'<rect x="{r+W}" y="{r+W}" width="{r}" height="{r}" fill="{f}"/><path d="M{2*r+W} {r+W}v{r}h-{r}v-1h{r-1}v-{r-1}z" fill="{l}"/>'),
         ])+'</g>'
-    glass,hi=('.7','.14') if m=='Dark' else ('.72','.8')   # frosted: the window manager blurs what is behind the mask
+    glass,hi=('.57','.16') if m=='Dark' else ('.57','.85')   # frosted: the window manager blurs what is behind the mask
     S='xmlns="http://www.w3.org/2000/svg"'
     w(A+'decoration.svg',f'<svg {S} width="90" height="520">{frame("decoration",0)}{frame("decoration-inactive",100)}{frame("mask",400)}'
       +''.join(f'<g transform="translate(0 {200+i*60})"><rect id="{p}-center" width="50" height="50" fill="{c["win"]}" fill-opacity="{glass}"/></g>' for i,p in enumerate(['decoration-maximized','decoration-maximized-inactive']))+'</svg>')
