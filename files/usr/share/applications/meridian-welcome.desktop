@@ -3,6 +3,6 @@ Type=Application
 Name=Welcome
 Comment=First steps with Meridian OS
 Exec=meridian-welcome
-Icon=meridian-logo
+Icon=meridian-welcome
 Categories=Qt;Settings;
 Keywords=start;help;tips;tour;

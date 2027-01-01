@@ -142,7 +142,7 @@ if __name__ == '__main__':
     app = QApplication(sys.argv[:1])
     app.setApplicationName('meridian-clipboard')
     app.setDesktopFileName('meridian-clipboard')
-    app.setWindowIcon(QIcon.fromTheme('klipper'))
+    app.setWindowIcon(QIcon.fromTheme('meridian-clipboard'))
     s = QLocalSocket()
     s.connectToServer(NAME)
     if s.waitForConnected(300):   # open already: the shortcut closes it

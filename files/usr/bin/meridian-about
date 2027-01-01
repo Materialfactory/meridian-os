@@ -86,7 +86,7 @@ class About(QWidget):
 app = QApplication(sys.argv)
 app.setApplicationDisplayName('')
 app.setDesktopFileName('meridian-about')
-app.setWindowIcon(QIcon.fromTheme('meridian-logo'))
+app.setWindowIcon(QIcon.fromTheme('meridian-about'))
 window = About()
 window.show()
 sys.exit(app.exec_())

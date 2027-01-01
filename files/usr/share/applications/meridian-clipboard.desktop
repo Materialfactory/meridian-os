@@ -4,6 +4,6 @@ Name=Clipboard history
 GenericName=Clipboard
 Comment=The texts you copied last
 Exec=meridian-clipboard
-Icon=klipper
+Icon=meridian-clipboard
 Categories=Qt;Utility;
 Keywords=copy;paste;clipboard;history;

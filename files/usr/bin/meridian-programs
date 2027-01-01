@@ -212,7 +212,7 @@ app.leaving = False
 app.aboutToQuit.connect(lambda: setattr(app, 'leaving', True))
 app.setApplicationDisplayName('')
 app.setDesktopFileName('meridian-programs')
-app.setWindowIcon(QIcon.fromTheme('meridian-start'))
+app.setWindowIcon(QIcon.fromTheme('meridian-programs'))
 if not QDBusConnection.sessionBus().registerService('org.meridian.Programs'):
     sys.exit(0)   # it is open already
 w = Manager()
