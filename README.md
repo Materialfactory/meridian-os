@@ -22,7 +22,7 @@ Meridian Share sends files to a phone in the same Wi-Fi and gets photos from it;
 
 Sierra is an assistant that runs on the computer itself, without an account or a key. It is one program in the start menu and does nothing until it is opened; then it downloads the model you choose (532 MB to 5.7 GB; the smallest is called River; the open model Qwen3.5) from Docker Hub. It can be removed under Options.
 
-Sierra Code is a second program for building things with the same model. You say what you want in plain words; it makes small apps and games and shows them running (closed in, without internet or your files), never code. It also makes operating systems of two kinds: a tiny one from nothing, and a real one on Linux with its own name, look, dock and apps, as an ISO that can be started and installed. Both are tried in a virtual machine you do not see, and pictures of the screen come into the chat. Everything is kept in the folder Sierra Apps.
+Sierra Code is a second program for building things with the same model. You say what you want in plain words; it makes small apps and games, tries them out itself, repairs mistakes and shows them running (closed in, without internet or your files), never code. It also makes operating systems of two kinds: a tiny one from nothing, and a real one on Linux with its own name, look, dock and apps, as an ISO that can be started and installed. Both are tried in a virtual machine you do not see, and pictures of the screen come into the chat. Everything is kept in the folder Sierra Apps.
 
 Programs for Ubuntu can be installed with `sudo apt install`, and appear in the start menu right away. Snaps, Flatpaks (after `sudo apt install flatpak`), Steam (`sudo apt install steam-installer`) and AppImages work too.
 

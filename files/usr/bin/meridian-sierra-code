@@ -39,8 +39,8 @@ Rules for the code:
 - Only when the user asks for Python or for a program for the terminal, write ONE complete file in a ```python block that uses only the standard library.
 - No internet: no links to libraries, fonts, pictures or sounds from elsewhere. Draw with CSS, canvas, SVG or emoji.
 - It must work right away and completely. No placeholders, no "rest of the code here", nothing left to do.
-- It fits a window of any size. A canvas is at most 480 high.
-- Games work with the keyboard and the mouse, have a start button, a score and a way to play again. In a loop, clear the canvas before drawing.
+- It fits a window of any size. A canvas is at most 400 wide and 400 high.
+- Games work with the keyboard and the mouse, have a start button and a score. That button first gives everything its first values and then starts the game, so it also works for playing again. In a loop, clear the canvas before drawing.
 - A game on a grid keeps every position as a cell (column 0, 1, 2 and so on), moves by exactly 1 cell, one step every 130 milliseconds, and multiplies by the cell size only when it draws. Text on a canvas uses textAlign = 'center'.
 - To remember things use localStorage.
 - Keep it as short as it can be while it works well.'''
@@ -309,6 +309,28 @@ class App(QWebEngineView):
         self.page().deleteLater()
         self.hide()
         self.deleteLater()
+
+
+# Sierra tries a new app before the user does: it fills in the fields, presses start, some keys and then the other buttons. Mistakes show up as errors
+TRY = """(function () {
+  const kept = JSON.stringify(Object.assign({}, localStorage));
+  window.alert = () => {}; window.confirm = () => true; window.prompt = () => 'Test';
+  const fire = (e, t) => e.dispatchEvent(new Event(t, {bubbles: true}));
+  const keys = () => [['ArrowRight', 39], ['ArrowDown', 40], [' ', 32]].forEach(([k, c]) => ['keydown', 'keyup'].forEach(t =>
+    (document.activeElement || document.body).dispatchEvent(new KeyboardEvent(t, {key: k, code: k === ' ' ? 'Space' : k, keyCode: c, which: c, bubbles: true}))));
+  document.querySelectorAll('input, textarea').forEach(e => {
+    if (e.value || e.disabled || e.readOnly) return;
+    if (e.type === 'number') e.value = 10; else if (['text', '', 'search', 'textarea'].includes(e.type)) e.value = 'Test'; else return;
+    fire(e, 'input'); fire(e, 'change');
+  });
+  const seen = b => b.offsetParent && !b.disabled, all = [...document.querySelectorAll('button')].slice(0, 14);
+  const first = all.filter(b => /start|play|begin|new/i.test(b.textContent)), rest = all.filter(b => !first.includes(b));
+  first.slice(0, 1).forEach(b => seen(b) && b.click());
+  setTimeout(keys, 400);
+  rest.forEach((b, i) => setTimeout(() => seen(b) && b.click(), 1100 + 60 * i));
+  return kept;
+})()"""
+BACK = '(function () { localStorage.clear(); Object.entries(%s).forEach(([k, v]) => localStorage.setItem(k, v)); })()'
 
 
 # an OS that runs
@@ -656,7 +678,7 @@ class Window(QWidget):
         self.pages.addWidget(self.start_page())
         self.pages.addWidget(self.desk())
         self.draw = QTimer(self, interval=120, singleShot=True, timeout=self.paint)
-        self.look = QTimer(self, interval=1800, singleShot=True, timeout=self.looked)
+        self.look = QTimer(self, interval=2600, singleShot=True, timeout=self.looked)
         QShortcut(QKeySequence.New, self, self.home)
         QShortcut(Qt.Key_Escape, self, self.halt)
         QShortcut(Qt.Key_F5, self, self.run)
@@ -1069,18 +1091,49 @@ class Window(QWidget):
         self.close_app()
         self.empty.hide()
         self.view = App(self.folder, self.stage)
-        self.view.wrong.connect(self.errors.append)
+        self.view.wrong.connect(self.trouble)
         self.stage.layout().addWidget(self.view)
         self.view.run()
         if check:
-            self.look.start()
+            self.view.setEnabled(False)
+            self.view.loadFinished.connect(self.try_)
+
+    def try_(self):
+        self.view.loadFinished.disconnect(self.try_)
+        self.kept = '{}'
+        self.say.setText('Trying it out')
+        self.view.page().runJavaScript(TRY, lambda k: setattr(self, 'kept', k or '{}'))
+        self.look.start()
+
+    def trouble(self, error):
+        self.errors.append(error)
+        if self.view and self.view.isEnabled() and not self.job:
+            self.say.setText('The app just made a mistake. Write "repair it" and Sierra looks for the cause.')
+
+    def explain(self, error):
+        """an error with the line where it happens, and what is usually behind it"""
+        m, lines = re.search(r' \(line (\d+)\)$', error), self.code.split('\n')
+        t = 'this error appears: %s.' % (error[:m.start()] if m else error)
+        if m and 0 < int(m[1]) <= len(lines):
+            t += ' It happens in this line: %s' % lines[int(m[1]) - 1].strip()[:200]
+        if re.search(r'of (undefined|null)|is not (defined|iterable)', error):
+            t += '\nSo something there is still empty. Do not hide that with a check: fill it with its first values before it is used, for example in the function that starts the game or when the page opens.'
+        return t
 
     def looked(self):
-        """a moment after an app started for the first time: did it complain?"""
-        if self.errors and not self.job:
+        """after Sierra tried a new app: everything back as it was, and did it complain?"""
+        if not self.view:
+            return
+        found, view = self.errors[:], self.view
+        view.page().runJavaScript(BACK % self.kept, lambda _: self.view is view and view.run())
+        view.setEnabled(True)
+        self.say.setText('')
+        self.errors = []
+        if found and not self.job:
+            self.errors = found
             if self.repairs < 2:
                 self.repairs += 1
-                self.ask('When the app runs, this error appears: %s. Find the cause and repair it.' % self.errors[0], 'I found a mistake in it, and I am repairing it.')
+                self.ask('I pressed the buttons of the app and ' + self.explain(self.errors[0]) + ' Find the cause and repair it.', 'I found a mistake in it, and I am repairing it.')
             else:
                 self.say.setText('There is still a mistake in the app. Tell Sierra what does not work, or press Undo.')
 
@@ -1145,7 +1198,7 @@ class Window(QWidget):
         if keys is not None:
             self.pressed = keys or None
             return self.run()
-        self.ask(text)
+        self.ask(text + (' (When the app ran, ' + self.explain(self.errors[0]) + ')' if self.errors and self.kind == 'html' else ''))
 
     def ask(self, text, note='', rewrite=False):
         """text goes to the model; note is what the user reads above the answer"""
