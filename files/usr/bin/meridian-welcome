@@ -123,6 +123,7 @@ class Welcome(QWidget):
         for n, (key, name, path) in enumerate(items):
             b = QToolButton(text=name, checkable=True, checked=key == now, toolButtonStyle=Qt.ToolButtonTextUnderIcon, iconSize=QSize(*size), icon=QIcon(rounded(path, *size, self.devicePixelRatioF())))
             b.setFixedSize(size[0] + 14, size[1] + 38)
+            b.setStyleSheet('QToolButton { border: 2px solid transparent; border-radius: 12px; background: palette(button); } QToolButton:hover { border-color: palette(mid); } QToolButton:checked { border-color: #3b7bf6; }')
             b.clicked.connect(lambda _, k=key: used(k))
             group.addButton(b)
             b.key = key
