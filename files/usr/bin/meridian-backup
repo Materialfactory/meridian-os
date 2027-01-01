@@ -1,0 +1,481 @@
+#!/usr/bin/python3
+"""Meridian Backup: a copy of the user's files on another drive, with the older versions of what changed, and the way back.
+  meridian-backup          the window
+  meridian-backup --run    make the backup now; prints PART <percent>, then DONE or FAIL <why>
+  meridian-backup --auto   the same, once a day, if it is wanted and the drive is there (meridian-backup.timer)
+On the drive: Meridian Backup/<name>/Files is the newest copy, Older versions/<date> holds what was changed or deleted since. Plain files, so any computer can read them.
+Nothing in the home folder is ever overwritten or deleted by this program."""
+import fcntl, hashlib, json, os, re, shutil, signal, socket, subprocess, sys, time
+from PyQt5.QtCore import QProcess, QSettings, QSize, Qt, QTimer
+from PyQt5.QtGui import QFont, QIcon
+from PyQt5.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QComboBox, QFrame, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMessageBox,
+                             QProgressBar, QPushButton, QTabWidget, QVBoxLayout, QWidget)
+
+HOME, TOP, FILES, OLD = os.path.expanduser('~'), 'Meridian Backup', 'Files', 'Older versions'
+DATE = re.compile(r'\d{4}-\d\d-\d\d \d\d\.\d\d\.\d\d$')
+KEEP = 90 * 86400   # older versions stay this long
+DAY = 20 * 3600
+WINDOWS = ('vfat', 'exfat', 'ntfs', 'ntfs3', 'fuseblk')   # no links, no permissions: there every file looks like a program
+store = QSettings('meridian', 'backup')
+
+
+def drives():
+    """the places a backup can go to: what is mounted, can be written to, and is not the drive of the home folder"""
+    try:
+        tree = json.loads(subprocess.run(['lsblk', '-Jpo', 'NAME,UUID,LABEL,FSTYPE,MOUNTPOINT,RM,HOTPLUG,MODEL,SIZE'], capture_output=True, text=True, timeout=20).stdout)['blockdevices']
+    except (OSError, ValueError, KeyError, subprocess.SubprocessError):
+        return []
+    here, out = os.stat(HOME).st_dev, []
+
+    def walk(d, model):
+        model = (d.get('model') or model or '').strip()
+        at = d.get('mountpoint')
+        if d.get('uuid') and at and at.startswith(('/media/', '/run/media/', '/mnt/')) and os.path.ismount(at) and os.stat(at).st_dev != here and not os.statvfs(at).f_flag & os.ST_RDONLY:
+            s = os.statvfs(at)
+            out.append(dict(uuid=d['uuid'], at=at, fs=d.get('fstype') or '', name=d.get('label') or model or 'Drive', dev=d['name'], free=s.f_bavail * s.f_frsize, size=s.f_blocks * s.f_frsize))
+        for c in d.get('children', []):
+            walk(c, model)
+    for d in tree:
+        walk(d, '')
+    return out
+
+
+def chosen():
+    want = store.value('drive', '')
+    return next((d for d in drives() if d['uuid'] == want), None) if want else None
+
+
+def mine():
+    """tells this user on this computer from others that use the same drive"""
+    try:
+        m = open('/etc/machine-id').read().strip()
+    except OSError:
+        m = socket.gethostname()
+    return hashlib.sha256(('meridian-backup %s %d' % (m, os.getuid())).encode()).hexdigest()[:24]
+
+
+def owner(folder):
+    try:
+        return open(os.path.join(folder, 'id')).read().strip()
+    except OSError:
+        return ''
+
+
+def folder_for(drive, make=False):
+    """our own folder on the drive, never the one of another computer"""
+    top, base, n = os.path.join(drive['at'], TOP), '%s on %s' % (os.path.basename(HOME), socket.gethostname()), 1
+    while True:
+        f = os.path.join(top, base if n == 1 else '%s %d' % (base, n))
+        if not os.path.exists(f):
+            break
+        if owner(f) == mine():
+            return f
+        n += 1
+    if not make:
+        return None
+    os.makedirs(f)
+    with open(os.path.join(f, 'id'), 'w') as o:
+        o.write(mine())
+    return f
+
+
+def copies(drive):
+    """all backups on a drive, ours first: after installing again, the old one has to be found too"""
+    top = os.path.join(drive['at'], TOP)
+    try:
+        l = [os.path.join(top, n) for n in sorted(os.listdir(top))]
+    except OSError:
+        return []
+    return sorted((f for f in l if os.path.isdir(os.path.join(f, FILES))), key=lambda f: owner(f) != mine())
+
+
+def size(n):
+    for u in ('bytes', 'KB', 'MB', 'GB', 'TB'):
+        if n < 1000 or u == 'TB':
+            return ('%d %s' if u in ('bytes', 'KB') or n >= 100 else '%.1f %s') % (n, u)
+        n /= 1000
+
+
+def ago(t):
+    d = time.time() - t
+    return 'just now' if d < 90 else '%d minutes ago' % (d / 60) if d < 5400 else '%d hours ago' % round(d / 3600) if d < 129600 else '%d days ago' % round(d / 86400)
+
+
+def run(say=print):
+    """make the backup; True when it is complete"""
+    d = chosen()
+    if not d:
+        say('FAIL The backup drive is not connected.')
+        return False
+    os.makedirs(os.path.join(HOME, '.cache'), exist_ok=True)
+    lock = open(os.path.join(HOME, '.cache', 'meridian-backup.lock'), 'w')
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        say('FAIL A backup is running already.')
+        return False
+    try:
+        f = folder_for(d, True)
+        new, old = os.path.join(f, FILES), os.path.join(f, OLD)
+        os.makedirs(new, exist_ok=True)
+        os.makedirs(old, exist_ok=True)
+        for n in sorted(os.listdir(old)):   # only folders this program named
+            if DATE.match(n) and time.time() - time.mktime(time.strptime(n, '%Y-%m-%d %H.%M.%S')) > KEEP:
+                shutil.rmtree(os.path.join(old, n), ignore_errors=True)
+    except OSError as e:
+        say('FAIL The drive cannot be written to: %s.' % e.strerror)
+        return False
+    windows = d['fs'] in WINDOWS
+    args = ['rsync', '-rt', '--modify-window=2', '--one-file-system', '--delete', '--backup', '--backup-dir=' + os.path.join(old, time.strftime('%Y-%m-%d %H.%M.%S')),
+            '--info=progress2', '--no-inc-recursive', '--outbuf=L', '--exclude=/.*', '--exclude=.Trash-*', '--exclude=lost+found'] + ([] if windows else ['-lp'])
+    p = subprocess.Popen(['nice', '-n', '10', 'ionice', '-c', '3'] + args + [HOME + '/', new + '/'], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, errors='replace', env=dict(os.environ, LC_ALL='C.UTF-8'))
+
+    def stop(*_):
+        p.terminate()
+        p.wait()
+        say('FAIL Stopped. What was copied so far stays; the next backup goes on from there.')
+        os._exit(1)
+    signal.signal(signal.SIGTERM, stop)
+    last, bad = -1, []
+    import threading
+    t = threading.Thread(target=lambda: bad.extend(l for l in p.stderr if l.startswith('rsync:')))
+    t.start()
+    for line in p.stdout:
+        m = re.search(r'(\d+)%', line)
+        if m and int(m[1]) != last:
+            last = int(m[1])
+            say('PART %d' % last)
+    code = p.wait()
+    t.join()
+    say('PART 100')
+    subprocess.run(['sync', '-f', new])
+    if code in (0, 24):   # 24: a file went away while copying
+        store.setValue('last', int(time.time()))
+        store.setValue('missed', 0)
+        store.sync()
+        say('DONE')
+        return True
+    text = ' '.join(bad)
+    if 'No space left' in text:
+        say('FAIL The drive is full.')
+    elif not os.path.ismount(d['at']):
+        say('FAIL The drive was taken out.')
+    elif code == 23 and bad:   # the rest is there
+        names = [re.search(r'"([^"]+)"', b) for b in bad]
+        names = sorted({re.sub(r'^\.(.+)\.\w{6}$', r'\1', os.path.basename(m[1])) for m in names if m})   # rsync names its half-made file .name.Ab12Cd
+        store.setValue('last', int(time.time()))
+        store.setValue('missed', len(names) or len(bad))
+        store.sync()
+        say('FAIL Everything was copied except %s: %s.' % ('one file' if len(names) == 1 else '%d files' % (len(names) or len(bad)), ', '.join(names[:3]) + (' …' if len(names) > 3 else '')))
+    else:
+        say('FAIL The backup did not work (%d).' % code)
+    return False
+
+
+def note(title, text):
+    subprocess.run(['notify-send', '-a', 'Meridian Backup', '-i', 'meridian-backup', title, text])
+
+
+def auto():
+    if not store.value('auto', False, bool) or time.time() - int(store.value('last', 0)) < DAY:
+        return
+    if not chosen():
+        last = int(store.value('last', 0))
+        if last and time.time() - last > 14 * 86400 and time.time() - int(store.value('told', 0)) > 7 * 86400:
+            store.setValue('told', int(time.time()))
+            note('No backup for two weeks', 'Connect your backup drive, and it happens by itself.')
+        return
+    words = []
+    if not run(words.append) and time.time() - int(store.value('told', 0)) > 86400:
+        store.setValue('told', int(time.time()))
+        note('The backup needs a look', words[-1][5:])
+
+
+def free_name(path):
+    """a name next to the file that is not used yet"""
+    if not os.path.lexists(path):
+        return path
+    base, ext = os.path.splitext(path)
+    n = 1
+    while True:
+        p = '%s (backup%s)%s' % (base, '' if n == 1 else ' %d' % n, ext)
+        if not os.path.lexists(p):
+            return p
+        n += 1
+
+
+def text(words, big=1.0, bold=False):
+    w = QLabel(words, wordWrap=True, textFormat=Qt.PlainText)
+    f = QFont(w.font())
+    f.setPointSizeF(f.pointSizeF() * big)
+    if bold:
+        f.setWeight(QFont.DemiBold)
+    w.setFont(f)
+    return w
+
+
+class Window(QWidget):
+    def __init__(self):
+        super().__init__()
+        self.setWindowTitle('Meridian Backup')
+        self.resize(640, 540)
+        self.job, self.back, self.list = None, None, []
+        v = QVBoxLayout(self)
+        v.setContentsMargins(24, 20, 24, 20)
+        v.setSpacing(14)
+        head = QHBoxLayout()
+        pic = QLabel(pixmap=QIcon.fromTheme('meridian-backup').pixmap(QSize(56, 56)))
+        words = QVBoxLayout()
+        words.setSpacing(2)
+        self.title, self.sub = text('', 1.6, True), text('')
+        words.addWidget(self.title)
+        words.addWidget(self.sub)
+        head.addWidget(pic)
+        head.addSpacing(8)
+        head.addLayout(words, 1)
+        v.addLayout(head)
+        tabs = QTabWidget()
+        v.addWidget(tabs, 1)
+        tabs.addTab(self.first(), 'Back up')
+        tabs.addTab(self.second(), 'Get files back')
+        tabs.currentChanged.connect(lambda n: n and self.find())
+        self.timer = QTimer(self, interval=3000, timeout=self.fresh)
+        self.timer.start()
+        self.fresh()
+
+    def first(self):
+        w = QWidget()
+        v = QVBoxLayout(w)
+        v.setContentsMargins(20, 18, 20, 18)
+        v.setSpacing(12)
+        v.addWidget(text('Where to', 1.15, True))
+        self.where = QComboBox(minimumHeight=36)
+        self.where.activated.connect(self.choose)
+        v.addWidget(self.where)
+        self.room = text('')
+        v.addWidget(self.room)
+        self.daily = QCheckBox('Back up by itself every day while the drive is connected')
+        self.daily.setChecked(store.value('auto', False, bool))
+        self.daily.clicked.connect(self.every_day)
+        v.addWidget(self.daily)
+        v.addStretch(1)
+        self.bar = QProgressBar(visible=False)
+        v.addWidget(self.bar)
+        self.say = text('')
+        v.addWidget(self.say)
+        row = QHBoxLayout()
+        row.addWidget(text('Copies everything in your home folder: Documents, Pictures, Music, Desktop and the rest. Hidden files and the settings of programs are not copied. The copy is not locked with a password.'), 1)
+        self.go = QPushButton('Back up now', default=True)
+        self.go.setMinimumSize(140, 40)
+        self.go.clicked.connect(self.start)
+        row.addSpacing(12)
+        row.addWidget(self.go)
+        v.addLayout(row)
+        return w
+
+    def second(self):
+        w = QWidget()
+        v = QVBoxLayout(w)
+        v.setContentsMargins(20, 18, 20, 18)
+        v.setSpacing(10)
+        self.which = QComboBox(minimumHeight=32)
+        self.which.activated.connect(self.find)
+        v.addWidget(self.which)
+        self.what = QLineEdit(placeholderText='Name of a file', clearButtonEnabled=True, minimumHeight=34)
+        self.wait = QTimer(self, interval=300, singleShot=True, timeout=self.find)
+        self.what.textChanged.connect(lambda _: self.wait.start())
+        v.addWidget(self.what)
+        self.found = QListWidget(selectionMode=QAbstractItemView.ExtendedSelection, alternatingRowColors=True)
+        self.found.itemSelectionChanged.connect(lambda: self.one.setEnabled(bool(self.found.selectedItems())))
+        v.addWidget(self.found, 1)
+        self.told = text('')
+        v.addWidget(self.told)
+        row = QHBoxLayout()
+        self.all = QPushButton('Get everything back that is missing', minimumHeight=36)
+        self.all.clicked.connect(self.everything)
+        self.one = QPushButton('Get back', enabled=False, minimumHeight=36)
+        self.one.clicked.connect(self.some)
+        row.addWidget(self.all)
+        row.addStretch(1)
+        row.addWidget(self.one)
+        v.addLayout(row)
+        return w
+
+    def fresh(self):
+        l = drives()
+        want, last, missed = store.value('drive', ''), int(store.value('last', 0)), int(store.value('missed', 0))
+        now = next((d for d in l if d['uuid'] == want), None)
+        if [(d['uuid'], d['at']) for d in l] != [(d['uuid'], d['at']) for d in self.list] or not self.where.count():
+            self.list = l
+            self.where.clear()
+            if not now:
+                self.where.addItem('%s (not connected)' % store.value('name') if want else 'Choose a drive' if l else 'Connect a USB drive', '')
+            for d in l:
+                self.where.addItem('%s, %s' % (d['name'], size(d['size'])), d['uuid'])
+            self.where.setCurrentIndex(max(0, self.where.findData(want)) if now else 0)
+            self.which.clear()
+            for d in l:
+                for f in copies(d):
+                    self.which.addItem('%s, on %s' % (os.path.basename(f), d['name']), f)
+            self.find()
+        self.room.setText('%s free' % size(now['free']) if now else 'A USB stick or an outside hard drive. Nothing that is on it gets deleted.' if not want else 'Connect it to make a backup.')
+        if not self.job:
+            self.title.setText('Your files are backed up' if last and not missed and time.time() - last < 14 * 86400 else 'Almost everything is backed up' if last and missed else 'Your last backup is old' if last else 'No backup yet')
+            self.sub.setText('Last backup: %s' % ago(last) if last else 'Keep a second copy of your files, in case something happens to this computer.')
+        self.go.setEnabled(bool(now) or bool(self.job))
+
+    def choose(self, n):
+        u = self.where.itemData(n)
+        d = next((d for d in self.list if d['uuid'] == u), None)
+        if d and not self.job:
+            if d['uuid'] != store.value('drive', ''):
+                store.setValue('last', 0)
+                store.setValue('missed', 0)
+            store.setValue('drive', d['uuid'])
+            store.setValue('name', d['name'])
+            store.sync()
+        self.where.clear()
+        self.fresh()
+
+    def every_day(self, on):
+        store.setValue('auto', on)
+        store.sync()
+        r = subprocess.run(['systemctl', '--user', 'enable' if on else 'disable', '--now', 'meridian-backup.timer'], capture_output=True, text=True)
+        if on and r.returncode:
+            store.setValue('auto', False)
+            self.daily.setChecked(False)
+            self.say.setText('That could not be switched on.')
+
+    def start(self):
+        if self.job:
+            self.job.terminate()
+            return
+        self.end, self.rest = '', ''
+        self.job = QProcess(self)
+        self.job.readyReadStandardOutput.connect(self.hear)
+        self.job.finished.connect(self.done)
+        self.job.start(sys.executable, [os.path.abspath(__file__), '--run'])
+        self.bar.setRange(0, 0)
+        self.bar.show()
+        self.say.setText('Looking for what changed…')
+        self.title.setText('Backing up')
+        self.sub.setText('You can go on working.')
+        self.go.setText('Stop')
+        self.where.setEnabled(False)
+
+    def hear(self):
+        self.rest += bytes(self.job.readAllStandardOutput()).decode('utf-8', 'replace')
+        *lines, self.rest = self.rest.split('\n')
+        for l in lines:
+            if l.startswith('PART '):
+                self.bar.setRange(0, 100)
+                self.bar.setValue(int(l[5:]))
+                self.say.setText('Copying…')
+            else:
+                self.end = l
+
+    def done(self, *_):
+        self.hear()
+        self.job = None
+        self.bar.hide()
+        self.go.setText('Back up now')
+        self.where.setEnabled(True)
+        store.sync()
+        self.say.setText('Done. Eject the drive before you pull it out.' if self.end == 'DONE' else self.end[5:] or 'The backup did not work.')
+        self.where.clear()
+        self.fresh()
+
+    def find(self):
+        """the files of the backup with these letters in the name, the newest versions first"""
+        f, t, hits = self.which.currentData(), self.what.text().strip().lower(), []
+        self.found.clear()
+        self.all.setEnabled(bool(f) and not self.back)
+        if not f:
+            self.told.setText('Connect the drive with your backup.')
+            return
+        try:
+            olds = sorted((n for n in os.listdir(os.path.join(f, OLD)) if DATE.match(n)), reverse=True)
+        except OSError:
+            olds = []
+        end = time.monotonic() + 2
+        for name in [None] + olds:
+            top = os.path.join(f, FILES) if name is None else os.path.join(f, OLD, name)
+            for d, dirs, names in os.walk(top):
+                dirs.sort()
+                for n in sorted(names):
+                    if t in n.lower():
+                        hits.append((os.path.relpath(os.path.join(d, n), top), name, os.path.join(d, n)))
+                if len(hits) >= 300 or time.monotonic() > end:
+                    break
+            if len(hits) >= 300 or time.monotonic() > end:
+                break
+        for rel, name, path in hits[:300]:
+            try:
+                when = time.strftime('%d %b %Y, %H:%M', time.localtime(os.stat(path).st_mtime))
+            except OSError:
+                continue
+            i = QListWidgetItem('%s\n%s, from %s%s' % (os.path.basename(rel), os.path.dirname(rel) or 'Home', when, '' if name is None else ' (older version)'))
+            i.setData(Qt.UserRole, (rel, path))
+            i.setSizeHint(QSize(0, 46))
+            self.found.addItem(i)
+        self.told.setText('Nothing found.' if not hits else 'The first 300 files. Type a name to find others.' if len(hits) >= 300 else 'Files that are still on this computer are never replaced: the old one is put next to it.')
+
+    def plain(self):
+        f = self.which.currentData() or ''
+        return any(d['fs'] in WINDOWS and f.startswith(d['at'] + '/') for d in self.list)
+
+    def some(self):
+        good, bad = [], 0
+        for i in self.found.selectedItems():
+            rel, path = i.data(Qt.UserRole)
+            to = free_name(os.path.join(HOME, rel))
+            try:
+                os.makedirs(os.path.dirname(to), exist_ok=True)
+                shutil.copy2(path, to)
+                if self.plain():
+                    os.chmod(to, 0o644)
+                good.append(to)
+            except OSError:
+                bad += 1
+        where = os.path.relpath(good[0], HOME) if good else ''
+        self.told.setText(('%d files could not be copied. ' % bad if bad else '') + ('Put back: %s' % where if len(good) == 1 else '%d files are back.' % len(good) if good else ''))
+
+    def everything(self):
+        f = self.which.currentData()
+        if not f or QMessageBox.question(self, 'Get everything back', 'This copies all files from the backup that are missing on this computer, also ones you deleted since. Nothing on this computer is replaced.\n\nGo on?') != QMessageBox.Yes:
+            return
+        self.back = QProcess(self)
+        self.back.finished.connect(self.returned)
+        self.back.start('rsync', ['-rlt', '--ignore-existing'] + (['--chmod=D755,F644'] if self.plain() else []) + [os.path.join(f, FILES) + '/', HOME + '/'])
+        self.all.setEnabled(False)
+        self.told.setText('Copying the files back…')
+
+    def returned(self, code, _=None):
+        self.back = None
+        self.all.setEnabled(True)
+        self.told.setText('Everything is back.' if code == 0 else 'Some files could not be copied back. Is there enough room?')
+
+    def closeEvent(self, e):
+        if (self.job or self.back) and QMessageBox.question(self, 'Meridian Backup', 'Files are still being copied. Stop and close?') != QMessageBox.Yes:
+            e.ignore()
+            return
+        for p in (self.job, self.back):
+            if p:
+                p.finished.disconnect()
+                p.terminate()
+                p.waitForFinished(5000)
+
+
+if __name__ == '__main__':
+    if '--run' in sys.argv:
+        sys.exit(0 if run(lambda s: print(s, flush=True)) else 1)
+    if '--auto' in sys.argv:
+        auto()
+        sys.exit(0)
+    app = QApplication(sys.argv[:1])
+    app.setApplicationName('meridian-backup')
+    app.setDesktopFileName('meridian-backup')
+    app.setWindowIcon(QIcon.fromTheme('meridian-backup'))
+    w = Window()
+    w.show()
+    sys.exit(app.exec_())

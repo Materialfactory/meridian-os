@@ -15,9 +15,21 @@ Popup {
     left: screen.x + (screen.width - box.width) / 2
     top: screen.y + screen.height - root.height - box.height - 24 * u
     onOpened: { box.all = false; search.text = ""; hour.start(); recent.refresh(); paper.find(); search.forceActiveFocus(); }
-    function start(a) { visible = false; apps.go(a); }
+    function start(a) {
+        if (a.sum !== undefined) { search.text = a.sum; return; }   // go on calculating with it
+        visible = false; apps.go(a);
+    }
+    function sum(t) {   // "12 * 3.5", "15% of 80", "(4+5)/2"
+        var s = t.trim().replace(/=$/, "").replace(/(\d),(\d)/g, "$1.$2").replace(/×/g, "*").replace(/÷/g, "/").replace(/%\s*of\s*/gi, "/100*").replace(/%/g, "/100").replace(/\^/g, "**");
+        if (!/^[\d\s.+\-*\/()]+$/.test(s) || !/\d\s*[+\-*\/]/.test(s) || /\/\/|\/\*/.test(s)) return [];   // nothing but a sum is ever calculated
+        var v;
+        try { v = eval(s.replace(/\b0+(?=\d)/g, "")); } catch (e) { return []; }
+        if (typeof v !== "number" || !isFinite(v)) return [];
+        v = String(parseFloat(v.toPrecision(12)));
+        return [{name: "= " + v, more: t.trim(), icon: "kcalc", sum: v}];
+    }
     readonly property var pinned: ["org.kde.dolphin", "org.kde.falkon", "org.kde.konsole", "org.kde.kwrite", "org.kde.kolourpaint", "org.kde.kcalc", "org.kde.gwenview", "org.kde.okular", "org.kde.discover",
-                                   "meridian-mixer", "org.kde.ark", "systemsettings", "org.kde.spectacle", "org.kde.plasma-systemmonitor", "meridian-install", "meridian-about"]
+                                   "meridian-mixer", "meridian-backup", "meridian-install", "org.kde.ark", "systemsettings", "org.kde.spectacle", "org.kde.plasma-systemmonitor", "meridian-about"]
     readonly property var folders: [{name: "Home", icon: "user-home", place: "HOME"}, {name: "Documents", icon: "folder-documents", place: "DOCUMENTS"}, {name: "Downloads", icon: "folder-downloads", place: "DOWNLOAD"},
                                     {name: "Pictures", icon: "folder-pictures", place: "PICTURES"}]
 
@@ -69,6 +81,24 @@ Popup {
         property string hello
         property string day
         readonly property string find: search.text
+        property var more: []   // settings and files, a moment after the programs
+        Timer {
+            id: later
+            interval: 220
+            onTriggered: { finder.connectedSources = []; if (search.text.trim()) finder.connectSource("/usr/libexec/meridian-find " + Qt.btoa(search.text.trim())); }
+        }
+        PlasmaCore.DataSource {
+            id: finder
+            engine: "executable"
+            onNewData: {
+                disconnectSource(sourceName);
+                if (sourceName !== "/usr/libexec/meridian-find " + Qt.btoa(search.text.trim())) return;   // typed on since
+                var l = [];
+                try { l = JSON.parse(data.stdout); } catch (e) { }
+                box.more = l.map(function (f) { return {name: f.name, more: f.more, icon: f.icon === "text-plain" ? "text-x-generic" : f.icon,
+                    cmd: f.kind === "setting" ? "systemsettings " + f.path : "kioclient5 exec '" + f.path.replace(/'/g, "'\\''") + "' >/dev/null 2>&1"}; });   // what it opens lives on, and must not write to us
+            }
+        }
         width: 820 * menu.u
         height: 578 * menu.u
         focus: true
@@ -138,12 +168,12 @@ Popup {
                 anchors { left: lens.right; leftMargin: 12 * menu.u; right: parent.right; rightMargin: 16 * menu.u; verticalCenter: parent.verticalCenter }
                 font { family: "Inter"; pixelSize: 15 * menu.u }
                 color: menu.ink; clip: true; focus: true; selectByMouse: true; selectionColor: menu.accent
-                onTextChanged: hits.currentIndex = 0
+                onTextChanged: { hits.currentIndex = 0; box.more = []; later.restart(); }
                 Keys.onUpPressed: hits.decrementCurrentIndex()
                 Keys.onDownPressed: hits.incrementCurrentIndex()
                 Keys.onEscapePressed: text ? text = "" : menu.visible = false
                 onAccepted: { var a = text ? hits.model[hits.currentIndex] : null; if (a) menu.start(a); }
-                Label { visible: !search.text; anchors.verticalCenter: parent.verticalCenter; text: "Search programs and settings"; color: menu.dim; font.pixelSize: 15 * menu.u }
+                Label { visible: !search.text; anchors.verticalCenter: parent.verticalCenter; text: "Search programs, files and settings, or type a sum"; color: menu.dim; font.pixelSize: 15 * menu.u }
             }
         }
 
@@ -220,7 +250,7 @@ Popup {
             visible: !!box.find
             x: 30 * menu.u; y: 222 * menu.u; width: parent.width - 2 * x; height: 274 * menu.u
             clip: true; boundsBehavior: Flickable.StopAtBounds; spacing: 6 * menu.u
-            model: box.find ? apps.search(box.find) : []
+            model: box.find ? menu.sum(box.find).concat(apps.search(box.find).slice(0, box.more.length ? 4 : 99), box.more) : []
             delegate: Item {
                 width: hits.width; height: 56 * menu.u
                 Glow { hot: a4.containsMouse || parent.ListView.isCurrentItem; down: a4.pressed }

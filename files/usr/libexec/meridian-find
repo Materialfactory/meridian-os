@@ -1,0 +1,41 @@
+#!/usr/bin/python3 -I
+"""For the search of the start menu: settings pages and the user's files whose names hold all the words. The words come as base64, so that no
+shell ever reads them. Prints JSON: [{kind, name, more, icon, path}]. Looks for a second at most; hidden folders are left out."""
+import base64, glob, json, mimetypes, os, re, sys, time
+
+want = base64.b64decode(sys.argv[1]).decode('utf-8', 'replace').lower().split()
+home, out = os.path.expanduser('~'), []
+SKIP = {'kcm_lookandfeel', 'kcm_landingpage', 'kcm_kwinxwayland', 'kcm_qtquicksettings', 'kcm_kded', 'kcm_solid_actions', 'kcm_componentchooser', 'kcm_plasmasearch', 'kcm_krunnersettings', 'kcm_splashscreen', 'kcm_activities', 'kcm_sddm'}
+# words people look for that are not in the names
+MORE = {'kcm_networkmanagement': 'wifi wi-fi internet wlan', 'kcm_kscreen': 'screen monitor resolution scale size', 'kcm_pulseaudio': 'sound volume speaker microphone', 'kcm_users': 'password account user', 'kcm_regionandlang': 'language country',
+        'kcm_clock': 'time date', 'kcm_nightcolor': 'night light warm', 'kcm_powerdevilprofilesconfig': 'battery power sleep', 'kcm_keys': 'shortcuts', 'kcm_keyboard': 'layout language', 'kcm_autostart': 'startup programs', 'kcm_mouse': 'pointer speed'}
+
+if want and max(map(len, want)) > 1:
+    for f in sorted(glob.glob('/usr/share/applications/kcm_*.desktop')):
+        k = os.path.basename(f)[:-8]
+        if k in SKIP:
+            continue
+        d = dict(re.findall(r'(?m)^(Name|Comment|Icon|Exec|Keywords|X-KDE-Keywords)=(.*)$', open(f, encoding='utf-8', errors='replace').read().split('\n[Desktop Action')[0]))
+        hay = ' '.join((d.get('Name', ''), MORE.get(k, ''), d.get('Keywords', ''), d.get('X-KDE-Keywords', ''))).lower()
+        if all(re.search(r'(?:^|[\s,;])' + re.escape(w), hay) for w in want):
+            out.append((not d.get('Name', '').lower().startswith(want[0]), dict(kind='setting', name=d.get('Name', k), more='Settings', icon=d.get('Icon', 'preferences-system'), path=k)))
+    out = [e for _, e in sorted(out, key=lambda e: (e[0], e[1]['name']))][:3]
+    found, end, seen = [], time.monotonic() + 1, 0
+    for d, dirs, names in os.walk(home):
+        dirs[:] = [x for x in dirs if x[0] != '.' and x not in ('node_modules', '__pycache__', 'snap')]
+        for n, folder in [(x, True) for x in dirs] + [(x, False) for x in names if x[0] != '.']:
+            low = n.lower()
+            if all(w in low for w in want):
+                p = os.path.join(d, n)
+                try:
+                    found.append((not low.startswith(want[0]), -os.stat(p).st_mtime, n, p, folder))
+                except OSError:
+                    pass
+        seen += len(names)
+        if time.monotonic() > end or seen > 200000:
+            break
+    for _, _, n, p, folder in sorted(found)[:8]:
+        kind = 'folder' if folder else (mimetypes.guess_type(n)[0] or 'text-plain').replace('/', '-')
+        where = os.path.relpath(os.path.dirname(p), home)
+        out.append(dict(kind='file', name=n, more='Home' if where == '.' else where, icon=kind, path=p))
+print(json.dumps(out))

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Meridian Backup
+GenericName=Backup
+Comment=Keep a second copy of your files, and get them back
+Exec=meridian-backup
+Icon=meridian-backup
+Categories=Qt;System;
+Keywords=backup;copy;restore;usb;recover;save;

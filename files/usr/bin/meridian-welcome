@@ -8,9 +8,11 @@ from PyQt5.QtWidgets import QApplication, QButtonGroup, QGridLayout, QHBoxLayout
 WALL = '/usr/share/wallpapers/Meridian%s/contents/'
 WALLS = [('Summit', 'Summit'), ('FirstLight', 'First Light'), ('NorthernLights', 'Northern Lights'), ('ClearDay', 'Clear Day')]
 DESKS = [('default', 'Meridian'), ('mac', 'macOS style'), ('11', 'Windows 11 style'), ('ubuntu', 'Ubuntu style'), ('7', 'Windows 7 style'), ('v24', 'Meridian 2.4')]
-TIPS = [('The Windows key (Command on a Mac keyboard)', 'opens the start menu. Type right away to search.'),
+TIPS = [('The Windows key (Command on a Mac keyboard)', 'opens the start menu. Type right away to find programs, files and settings, or a sum like 12*7.'),
         ('Windows key + Z', 'opens the window layouts: put windows side by side in halves, thirds or quarters.'),
         ('The two switches next to the clock', 'open the Control Center: Wi-Fi, Bluetooth, sound, night light, do not disturb and dark mode.'),
+        ('The clock of the Meridian desktop', 'opens Today: the calendar, your to-do list and a focus timer.'),
+        ('Meridian Backup', 'keeps a second copy of your files on a USB drive, every day if you like.'),
         ('Meridian Mixer', 'changes everything about the look later on: themes, wallpapers, the logo and the boot screen. It also installs updates.')]
 
 
@@ -155,12 +157,13 @@ class Welcome(QWidget):
         v.addStretch(1)
 
     def tips(self):
-        v = self.page('Good to know', 'Four things that make it quicker.')
+        v = self.page('Good to know', 'Six things that make it easier.')
+        v.setSpacing(6)
         for head, text in TIPS:
             v.addWidget(label(head, 1.1, True))
             t = label(text)
             v.addWidget(t)
-            v.addSpacing(5)
+            v.addSpacing(1)
         v.addStretch(1)
 
     def wall(self):

@@ -26,7 +26,7 @@ Item {
         if (open) panel.item.visible = false;
         else if (Date.now() - closed > 250) panel.item.show();   // the click that closed it must not open it again
     }
-    function run(cmd) { shell.connectSource(cmd + " #" + Date.now()); }
+    function run(cmd) { shell.connectSource(cmd + "; : " + Date.now()); }
     PlasmaCore.DataSource { id: shell; engine: "executable"; onNewData: disconnectSource(sourceName) }
 
     Loader { id: panel; active: false; source: "Panel.qml" }

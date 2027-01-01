@@ -1,0 +1,8 @@
+[Unit]
+Description=Backup of the user's files to the chosen drive
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/meridian-backup --auto
+Nice=10
+IOSchedulingClass=idle

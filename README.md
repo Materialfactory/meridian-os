@@ -14,7 +14,7 @@ It needs a 64-bit Intel or AMD PC. Macs with Apple chips cannot start it. For a 
 
 Meridian Mixer switches between Default, macOS, Windows 11, Windows 10, Ubuntu 24.04, Windows 7, Windows 98 and Windows 3.1 style, each with a matching boot screen. It also brings back earlier versions of Meridian (1.0, 1.2, 1.4, 2.0, 2.1 and 2.4), each with its own desktop and boot screen. A box there adds the extras of the Windows styles, such as the Media Center in the 7 style. Its Boot screen page edits the boot screen, and its Appearance page puts the mountains or the M with a dot on the start button.
 
-The two switches next to the clock open the Control Center: Wi-Fi, Bluetooth, do not disturb, night light, dark mode, power or screenshots, sound, brightness and what is playing. Windows key + Z opens the window layouts, which put windows side by side in halves, thirds or quarters, in every theme. At the first sign-in, Welcome helps to choose the look.
+The two switches next to the clock open the Control Center: Wi-Fi, Bluetooth, do not disturb, night light, dark mode, power or screenshots, sound, brightness and what is playing. Windows key + Z opens the window layouts, which put windows side by side in halves, thirds or quarters, in every theme. The clock opens Today: the calendar, a to-do list and a focus timer. The start menu also finds files and settings, and works out sums. Meridian Backup copies the files of the home folder to another drive, every day if wanted, keeps older versions for 90 days and brings files back without ever replacing one. At the first sign-in, Welcome helps to choose the look.
 
 The Default theme has one floating dock, a start menu with your last opened files, and the wallpapers Summit, First Light, Northern Lights and Clear Day. Who updates from 2.x is asked once whether to use it or to keep the desktop of 2.4.
 
@@ -37,6 +37,9 @@ On your own Ubuntu 24.04 computer:
 | `files/usr/share/plasma/plasmoids/org.meridian.control/` | the Control Center |
 | `files/usr/share/kwin/scripts/meridianlayouts/` | the window layouts |
 | `files/usr/bin/meridian-welcome` | the Welcome program |
+| `files/usr/share/plasma/plasmoids/org.meridian.today/` | the clock, with calendar, to-do list and focus timer |
+| `files/usr/bin/meridian-backup` | Meridian Backup; `files/usr/lib/systemd/user/meridian-backup.timer` starts it every day |
+| `files/usr/libexec/meridian-find` | finds files and settings for the start menu |
 | `tools/make-startup-sounds.py` | makes the startup sound of every theme |
 | `files/usr/lib/meridian/` | draws boot screens and writes them for Plymouth |
 | `tools/` | draws the themes, icons, wallpapers, mouse pointers and ready-made boot screens, and makes the sound of the Media Center |
