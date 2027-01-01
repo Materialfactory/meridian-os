@@ -1,0 +1,644 @@
+#!/usr/bin/python3
+"""Builds an operating system on Linux from a short recipe, as Sierra Code writes it: a start image (ISO) that starts from a USB stick or in a virtual machine and can be installed.
+  meridian-build-os FOLDER          FOLDER/recipe.txt -> FOLDER/NAME.iso, and the parts to start it at once in FOLDER/.build
+  meridian-build-os --look FOLDER   only the wallpaper and the sign, as FOLDER/look.png
+  meridian-build-os --ready FOLDER  says whether the packages it needs are there already
+It needs no administrator rights. The ISO has two layers: the packages of Ubuntu (base.squashfs, kept in ~/.cache, made again only when the apps change) and everything of its own (own.squashfs).
+It tells how far it is in lines: "STEP words", "NOTE words", "BAD words", "DONE file"."""
+import glob, hashlib, json, math, os, random, re, shutil, subprocess, sys
+os.environ['QT_QPA_PLATFORM'] = 'offscreen'
+sys.dont_write_bytecode = True
+from PyQt5.QtCore import QPointF, QRectF, Qt
+from PyQt5.QtGui import QColor, QFont, QFontMetricsF, QGuiApplication, QImage, QLinearGradient, QPainter, QPainterPath, QPen, QRadialGradient
+
+HERE = '/usr/share/meridian/sierra/linux'
+CACHE = os.path.join(os.environ.get('XDG_CACHE_HOME') or os.path.expanduser('~/.cache'), 'meridian-sierra-os')
+MIRROR = os.environ.get('SIERRA_MIRROR', 'http://archive.ubuntu.com/ubuntu')
+BASE = '''linux-image-generic casper initramfs-tools systemd-resolved locales sudo plymouth plymouth-label network-manager wpasupplicant rfkill wireless-regdb bluez usbutils pciutils curl ca-certificates nano less bash-completion
+pipewire pipewire-pulse pipewire-alsa wireplumber rtkit alsa-ucm-conf upower power-profiles-daemon udisks2 ntfs-3g exfatprogs dosfstools polkitd pkexec xdg-user-dirs xdg-utils systemd-zram-generator earlyoom unattended-upgrades
+xserver-xorg xserver-xorg-input-libinput xserver-xorg-video-all libgl1-mesa-dri mesa-vulkan-drivers x11-xserver-utils sddm sddm-theme-breeze plasma-desktop plasma-workspace kwin-x11 kwin-addons systemsettings breeze breeze-gtk-theme
+breeze-icon-theme breeze-cursor-theme qml-module-qt-labs-platform plasma-nm plasma-pa bluedevil powerdevil kscreen kde-config-gtk-style polkit-kde-agent-1 kio-extras kded5 plasma-systemmonitor xdg-desktop-portal-kde libnotify-bin
+plasma-widgets-addons appmenu-gtk3-module ufw dolphin konsole ark kde-spectacle plasma-discover packagekit unzip zstd software-properties-common command-not-found libfuse2t64 fonts-inter fonts-noto-core fonts-noto-color-emoji
+fonts-jetbrains-mono python3-pyqt5 python3-pyqt5.qtwebengine calamares squashfs-tools rsync efibootmgr btrfs-progs gdisk parted cryptsetup cryptsetup-initramfs os-prober qml-module-qtquick2 qml-module-qtquick-window2
+grub-pc-bin grub-efi-amd64-bin grub-efi-amd64-signed shim-signed grub2-common spice-vdagent'''.split()
+# what people say: packages, entry in the dock
+APPS = {'browser': ('falkon', 'org.kde.falkon'), 'falkon': ('falkon', 'org.kde.falkon'), 'files': ('dolphin', 'org.kde.dolphin'), 'terminal': ('konsole', 'org.kde.konsole'), 'editor': ('kate', 'org.kde.kate'), 'kate': ('kate', 'org.kde.kate'),
+        'notes': ('kwrite', 'org.kde.kwrite'), 'calculator': ('kcalc', 'org.kde.kcalc'), 'pictures': ('gwenview', 'org.kde.gwenview'), 'photos': ('gwenview', 'org.kde.gwenview'), 'pdf': ('okular', 'org.kde.okular'),
+        'paint': ('kolourpaint', 'org.kde.kolourpaint'), 'gimp': ('gimp', 'gimp'), 'krita': ('krita', 'org.kde.krita'), 'inkscape': ('inkscape', 'org.inkscape.Inkscape'), 'blender': ('blender', 'blender'),
+        'video': ('vlc', 'vlc'), 'vlc': ('vlc', 'vlc'), 'mpv': ('mpv', 'mpv'), 'music': ('elisa', 'org.kde.elisa'), 'elisa': ('elisa', 'org.kde.elisa'), 'audacity': ('audacity', 'audacity'), 'lmms': ('lmms', 'lmms'),
+        'office': ('libreoffice-writer libreoffice-calc libreoffice-impress libreoffice-plasma', 'libreoffice-writer'), 'writer': ('libreoffice-writer', 'libreoffice-writer'), 'calc': ('libreoffice-calc', 'libreoffice-calc'), 'mail': ('kmail', 'org.kde.kmail2'),
+        'calendar': ('merkuro', 'org.kde.merkuro.calendar'), 'kdenlive': ('kdenlive', 'org.kde.kdenlive'), 'obs': ('obs-studio', 'com.obsproject.Studio'), 'geany': ('geany', 'geany'), 'python': ('python3 idle', 'idle'), 'git': ('git', ''),
+        'chess': ('knights stockfish', 'org.kde.knights'), 'cards': ('kpat', 'org.kde.kpat'), 'mines': ('kmines', 'org.kde.kmines'), 'mahjong': ('kmahjongg', 'org.kde.kmahjongg'), 'sudoku': ('ksudoku', 'org.kde.ksudoku'), 'breakout': ('kbreakout', 'org.kde.kbreakout'),
+        'supertux': ('supertux', 'supertux2'), 'supertuxkart': ('supertuxkart', 'supertuxkart'), 'minetest': ('minetest', 'net.minetest.minetest'), 'tuxpaint': ('tuxpaint', 'tuxpaint'), 'learning': ('gcompris-qt', 'org.kde.gcompris'), 'stars': ('stellarium', 'org.stellarium.Stellarium'),
+        'globe': ('marble', 'org.kde.marble'), 'torrent': ('qbittorrent', 'org.qbittorrent.qBittorrent'), 'monitor': ('', 'org.kde.plasma-systemmonitor'), 'settings': ('', 'systemsettings'), 'store': ('', 'org.kde.discover')}
+SAME = {'firefox': 'browser', 'chrome': 'browser', 'chromium': 'browser', 'web': 'browser', 'libreoffice': 'office', 'games': 'cards mines supertux', 'kwrite': 'notes', 'dolphin': 'files', 'konsole': 'terminal', 'kcalc': 'calculator', 'gwenview': 'pictures',
+        'okular': 'pdf', 'kolourpaint': 'paint', 'images': 'pictures', 'stellarium': 'stars', 'discover': 'store', 'app store': 'store', 'text editor': 'editor', 'idle': 'python', 'solitaire': 'cards', 'minesweeper': 'mines', 'gcompris': 'learning', 'email': 'mail', 'drawing': 'krita', 'video editor': 'kdenlive', 'thunderbird': 'mail'}
+
+
+def tell(kind, words=''):
+    print(kind, words, flush=True)
+
+
+def recipe(folder):
+    r = dict(name='My OS', version='1.0', about='', look='light', color='#3b6cf5', colors='', wallpaper='mountains', logo='letter', dock='bottom', apps='browser, notes, calculator, pictures', dock_apps='', my_apps='')
+    with open(folder + '/recipe.txt', encoding='utf-8') as f:
+        for l in f:
+            m = re.match(r'\s*([A-Za-z _-]+?)\s*[:=]\s*(.*?)\s*$', l)
+            if m:
+                r[m[1].lower().replace(' ', '_').replace('-', '_')] = m[2].strip('"\'')
+    r['name'] = ' '.join(re.sub(r'[^\w .+-]', ' ', r['name']).split())[:32] or 'My OS'
+    r['version'] = re.sub(r'[^\w.]', '', r['version'])[:12] or '1.0'
+    r['about'] = re.sub(r'["\\<>&$`]', '', r['about'])[:90]
+    r['id'] = re.sub(r'[^a-z0-9]+', '-', r['name'].lower()).strip('-') or 'myos'
+    r['dark'] = 'dark' in r['look'].lower()
+    c = lambda t: [QColor(x) for x in re.findall(r'#[0-9a-fA-F]{6}\b', t)]
+    r['accent'] = (c(r['color']) or [QColor('#3b6cf5')])[0]
+    r['three'] = (c(r['colors']) + [r['accent'].darker(330), r['accent'], r['accent'].lighter(165)][len(c(r['colors'])):])[:3]
+    def listed(t):
+        out = []
+        for a in re.split(r'[,;]', t.lower()):
+            a = a.strip(' .')
+            if a and a not in out:
+                out += SAME.get(a, '').split() if a in SAME else [a]
+        return list(dict.fromkeys(out))
+    r['apps'] = [a for a in listed(r['apps'])]
+    r['dock_apps'] = listed(r['dock_apps']) or (['browser', 'files'] + [a for a in r['apps'] if a not in ('browser', 'files')][:5] + ['settings'])
+    if re.search('firefox|chrome|chromium', ' '.join(open(folder + '/recipe.txt', encoding='utf-8')).lower()):
+        tell('NOTE', 'Firefox and Chrome are not in the package lists it is built from, so the browser is Falkon. Firefox can be installed later in the finished OS.')
+    return r
+
+
+# pictures
+
+def paint(w, h, fill=None):
+    i = QImage(w, h, QImage.Format_ARGB32_Premultiplied)
+    i.fill(fill or Qt.transparent)
+    p = QPainter(i)
+    p.setRenderHints(QPainter.Antialiasing | QPainter.SmoothPixmapTransform | QPainter.TextAntialiasing)
+    return i, p
+
+
+def mix(a, b, t):
+    return QColor(*(round(x + (y - x) * t) for x, y in zip(a.getRgb()[:3], b.getRgb()[:3])))
+
+
+def ridge(rnd, w, base, high, rough, sharp=False):
+    """the outline of hills: sums of waves"""
+    waves = [(rnd.uniform(.6, 1.4) * 2 ** n, rnd.uniform(0, 7), rough ** n) for n in range(6)]
+    total = sum(a for _, _, a in waves)
+    if sharp:   # peaks in place of round tops
+        return [(x, base - high * 1.25 * sum(a * (1 - abs(math.sin(f * x / w * 4.2 + s))) for f, s, a in waves) / total) for x in range(0, w + 8, 4)]
+    return [(x, base - high * (.5 + .5 * sum(a * math.sin(f * x / w * 6.3 + s) for f, s, a in waves) / total * 1.6)) for x in range(0, w + 8, 8)]
+
+
+def area(p, points, w, h, brush):
+    path = QPainterPath(QPointF(0, h))
+    for x, y in points:
+        path.lineTo(x, y)
+    path.lineTo(w, h)
+    p.setPen(Qt.NoPen)
+    p.setBrush(brush)
+    p.drawPath(path)
+
+
+def glow(p, x, y, r, c, a):
+    g = QRadialGradient(x, y, r)
+    c = QColor(c)
+    c.setAlpha(a)
+    g.setColorAt(0, c)
+    c.setAlpha(0)
+    g.setColorAt(1, c)
+    p.setPen(Qt.NoPen)
+    p.setBrush(g)
+    p.drawEllipse(QPointF(x, y), r, r)
+
+
+def planet(p, x, y, r, c, ring, sky):
+    def rings(front):
+        p.save()
+        p.translate(x, y)
+        p.rotate(-18)
+        p.setClipRect(QRectF(-r * 3, 0 if front else -r * 3, r * 6, r * 3))
+        p.setBrush(Qt.NoBrush)
+        for k, a in ((1.55, 230), (1.78, 150), (1.98, 90)):
+            q = QColor(ring)
+            q.setAlpha(a)
+            p.setPen(QPen(q, r * .11))
+            p.drawEllipse(QPointF(0, 0), r * k, r * k * .28)
+        p.restore()
+    glow(p, x, y, r * 2.6, c, 90)
+    rings(False)
+    g = QRadialGradient(x - r * .4, y - r * .45, r * 1.7)
+    g.setColorAt(0, c.lighter(150))
+    g.setColorAt(.45, c)
+    g.setColorAt(1, mix(c, sky, .75))
+    p.setPen(Qt.NoPen)
+    p.setBrush(g)
+    p.drawEllipse(QPointF(x, y), r, r)
+    rings(True)
+
+
+def wallpaper(r, w=2560, h=1600):
+    rnd, (a, b, c), kind = random.Random(r['name'] + r['wallpaper']), r['three'], r['wallpaper'].lower()
+    i, p = paint(w, h)
+    g = QLinearGradient(0, 0, w * .25, h)
+    if re.search('space|star|planet|galax|night', kind):
+        sky = mix(a, QColor('#05060f'), .45)
+        g.setColorAt(0, mix(sky, QColor('#000000'), .3)); g.setColorAt(.6, sky); g.setColorAt(1, mix(sky, b, .45))
+        p.fillRect(0, 0, w, h, g)
+        for _ in range(9):
+            glow(p, rnd.uniform(0, w), rnd.uniform(0, h), rnd.uniform(.2, .5) * w, rnd.choice((b, c)), rnd.randint(18, 46))
+        for _ in range(1100):
+            q = QColor('#ffffff')
+            q.setAlpha(rnd.randint(40, 230))
+            p.setBrush(q)
+            s = rnd.random() ** 6 * 3.2 + .7
+            p.drawEllipse(QPointF(rnd.uniform(0, w), rnd.uniform(0, h)), s, s)
+        planet(p, w * .7, h * .4, h * .17, c, mix(c, QColor('white'), .55), sky)
+        planet_small = QRadialGradient(w * .2, h * .68, h * .07)
+        planet_small.setColorAt(0, b.lighter(140)); planet_small.setColorAt(1, mix(b, sky, .7))
+        p.setBrush(planet_small)
+        p.drawEllipse(QPointF(w * .22, h * .7), h * .055, h * .055)
+    elif re.search('wave|sea|ocean|water|abstract', kind):
+        g.setColorAt(0, c); g.setColorAt(1, mix(b, c, .3))
+        p.fillRect(0, 0, w, h, g)
+        for n in range(7):
+            t = n / 6
+            q = QLinearGradient(0, h * (.25 + .1 * n), w, h * (.5 + .1 * n))
+            q.setColorAt(0, mix(mix(c, b, t), a, t * t * .7)); q.setColorAt(1, mix(mix(c, b, min(1, t + .25)), a, t * .8))
+            area(p, ridge(rnd, w, h * (.42 + .105 * n), h * .2, .3), w, h, q)
+    elif re.search('sun|beach|desert|dune', kind):
+        g.setColorAt(0, mix(a, b, .35)); g.setColorAt(.55, b); g.setColorAt(.8, c)
+        p.fillRect(0, 0, w, h, g)
+        glow(p, w * .5, h * .58, h * .7, c, 200)
+        p.setBrush(mix(c, QColor('#ffffff'), .6))
+        p.drawEllipse(QPointF(w * .5, h * .56), h * .12, h * .12)
+        for n in range(4):
+            area(p, ridge(rnd, w, h * (.74 + .09 * n), h * .12, .32), w, h, mix(mix(b, a, .35 + n * .2), a, n * .2))
+    elif re.search('plain|gradient|simple|color', kind):
+        g.setColorAt(0, a); g.setColorAt(.5, b); g.setColorAt(1, c)
+        p.fillRect(0, 0, w, h, g)
+        glow(p, w * .8, h * .15, w * .5, c, 120)
+        glow(p, w * .1, h * .95, w * .5, a, 120)
+    else:   # mountains, hills, forest
+        top, far = (mix(a, QColor('#070b1c'), .3), mix(b, c, .5)) if r['dark'] else (mix(b, QColor('white'), .25), mix(c, QColor('white'), .55))
+        g.setColorAt(0, top); g.setColorAt(.75, far)
+        p.fillRect(0, 0, w, h, g)
+        glow(p, w * .72, h * .3, h * .55, QColor('white') if not r['dark'] else c, 120)
+        for n in range(6):
+            t = n / 5
+            q = QLinearGradient(0, h * (.3 + .1 * n), 0, h * (.75 + .1 * n))
+            x = mix(mix(far, b, .25 + .4 * t), a, t * .8)
+            q.setColorAt(0, x); q.setColorAt(1, mix(x, far, .35 * (1 - t)))
+            area(p, ridge(rnd, w, h * (.56 + .095 * n), h * (.27 - .02 * n), .5, True), w, h, q)
+    p.end()
+    return i
+
+
+def sign(r, s=512):
+    """the logo: a rounded square with a picture or the first letter"""
+    i, p = paint(s, s)
+    k, (a, _, c) = s / 512, r['three']
+    box = QPainterPath()
+    box.addRoundedRect(QRectF(16 * k, 16 * k, 480 * k, 480 * k), 118 * k, 118 * k)
+    g = QLinearGradient(0, 0, s * .6, s)
+    g.setColorAt(0, r['accent'].lighter(128)); g.setColorAt(1, mix(r['accent'], a, .55))
+    p.fillPath(box, g)
+    p.setClipPath(box)
+    glow(p, 120 * k, 60 * k, 380 * k, QColor('white'), 70)
+    what, white = r['logo'].lower(), QColor('#ffffff')
+    p.setPen(Qt.NoPen)
+    p.setBrush(white)
+    o = QPainterPath()
+    if 'planet' in what or 'saturn' in what:
+        planet(p, 256 * k, 256 * k, 104 * k, mix(c, white, .35), white, a)
+    elif 'star' in what:
+        for n in range(10):
+            q, t = (176 if n % 2 == 0 else 78) * k, n * math.pi / 5 - math.pi / 2
+            (o.lineTo if n else o.moveTo)(256 * k + q * math.cos(t), 268 * k + q * math.sin(t))
+        o.closeSubpath()
+    elif 'mountain' in what or 'peak' in what:
+        o.moveTo(70 * k, 384 * k); o.lineTo(214 * k, 150 * k); o.lineTo(290 * k, 272 * k); o.lineTo(330 * k, 212 * k); o.lineTo(442 * k, 384 * k); o.closeSubpath()
+    elif 'wave' in what:
+        for n in range(3):
+            y = (176 + 80 * n) * k
+            p.setPen(QPen(white, 36 * k, Qt.SolidLine, Qt.RoundCap)); p.setBrush(Qt.NoBrush)
+            o = QPainterPath(QPointF(112 * k, y)); o.cubicTo(180 * k, y - 66 * k, 210 * k, y - 66 * k, 256 * k, y); o.cubicTo(302 * k, y + 66 * k, 332 * k, y + 66 * k, 400 * k, y)
+            p.drawPath(o)
+        o = QPainterPath()
+    elif 'leaf' in what:
+        o.moveTo(140 * k, 392 * k); o.cubicTo(90 * k, 180 * k, 230 * k, 110 * k, 400 * k, 116 * k); o.cubicTo(410 * k, 290 * k, 320 * k, 410 * k, 176 * k, 372 * k); o.closeSubpath()
+    elif 'bolt' in what or 'lightning' in what:
+        for n, (x, y) in enumerate(((292, 92), (148, 288), (244, 288), (216, 420), (364, 220), (266, 220))):
+            (o.lineTo if n else o.moveTo)(x * k, y * k)
+        o.closeSubpath()
+    elif 'heart' in what:
+        o.moveTo(256 * k, 404 * k); o.cubicTo(40 * k, 250 * k, 110 * k, 104 * k, 256 * k, 190 * k); o.cubicTo(402 * k, 104 * k, 472 * k, 250 * k, 256 * k, 404 * k)
+    else:
+        f = QFont('Inter'); f.setPixelSize(int(310 * k)); f.setWeight(QFont.Bold)
+        o.addText(0, 0, f, r['name'][0].upper())
+        m = o.boundingRect()
+        o.translate(256 * k - m.center().x(), 256 * k - m.center().y())
+    p.drawPath(o)
+    p.end()
+    return i
+
+
+def words(t, size, color, weight=QFont.DemiBold):
+    f = QFont('Inter'); f.setPixelSize(size); f.setWeight(weight)
+    m = QFontMetricsF(f)
+    i, p = paint(int(m.horizontalAdvance(t)) + 8, int(m.height()) + 4)
+    p.setFont(f); p.setPen(QColor(color))
+    p.drawText(QPointF(4, m.ascent() + 2), t)
+    p.end()
+    return i
+
+
+# the layer of its own
+
+def write(root, path, text, mode=0o644):
+    f = root + '/' + path
+    os.makedirs(os.path.dirname(f), exist_ok=True)
+    with open(f, 'wb') as q:
+        q.write(text if isinstance(text, bytes) else text.encode())
+    os.chmod(f, mode)
+
+
+def scheme(r):
+    """the Breeze colors with the accent of this OS"""
+    with open('/usr/share/color-schemes/Breeze%s.colors' % ('Dark' if r['dark'] else 'Light')) as f:
+        t = f.read()
+    c = r['accent']
+    strong = c if (c.red() * 299 + c.green() * 587 + c.blue() * 114) / 1000 < 150 else c.darker(135)
+    rgb = lambda q: '%d,%d,%d' % q.getRgb()[:3]
+    t = re.sub(r'(?m)^(DecorationFocus|DecorationHover|ForegroundActive|ForegroundLink)=.*', lambda m: m[1] + '=' + rgb(c.lighter(125) if r['dark'] else strong), t)
+    t = re.sub(r'(?s)\[Colors:Selection\]\n.*?\n\n', lambda m: re.sub(r'(?m)^(BackgroundAlternate|BackgroundNormal)=.*', lambda n: n[1] + '=' + rgb(strong), re.sub(r'(?m)^(Foreground(?:Active|Inactive|Normal|Link))=.*', r'\1=255,255,255', m[0])), t)
+    return re.sub(r'(?m)^(Name|ColorScheme)=.*', r'\1=Own', re.sub(r'(?m)^Name\[.*\n', '', t))
+
+
+PLYMOUTH = '''Window.SetBackgroundTopColor(%s); Window.SetBackgroundBottomColor(%s);
+w = Window.GetWidth(); h = Window.GetHeight();
+logo.image = Image("logo.png"); logo.sprite = Sprite(logo.image); logo.sprite.SetPosition(Window.GetX() + w / 2 - logo.image.GetWidth() / 2, Window.GetY() + h / 2 - logo.image.GetHeight() / 2 - 50, 10);
+name.image = Image("name.png"); name.sprite = Sprite(name.image); name.sprite.SetPosition(Window.GetX() + w / 2 - name.image.GetWidth() / 2, Window.GetY() + h / 2 + 76, 10);
+dot = Image("dot.png"); for (i = 0; i < 3; i++) { dots[i] = Sprite(dot); dots[i].SetPosition(Window.GetX() + w / 2 - 34 + i * 28, Window.GetY() + h * 0.84, 10); }
+t = 0;
+fun turn() { t++; logo.sprite.SetOpacity(Math.Min(1, t / 20)); name.sprite.SetOpacity(Math.Min(1, t / 30)); for (i = 0; i < 3; i++) dots[i].SetOpacity(0.35 + 0.65 * Math.Max(0, Math.Sin(t / 9 - i * 0.9))); }
+Plymouth.SetRefreshFunction(turn);
+fun ask(prompt, n) { text = prompt + "  "; for (i = 0; i < n; i++) text += "*"; q.image = Image.Text(text, 1, 1, 1); q.sprite = Sprite(q.image); q.sprite.SetPosition(Window.GetX() + w / 2 - q.image.GetWidth() / 2, Window.GetY() + h * 0.75, 20); }
+Plymouth.SetDisplayPasswordFunction(ask);
+fun normal() { if (q.sprite) q.sprite.SetOpacity(0); }
+Plymouth.SetDisplayNormalFunction(normal);
+'''
+LAYOUT = '''var apps = %s, dock = "%s", dark = %s;
+var launchers = apps.map(function (a) { return a.indexOf("/") < 0 ? "applications:" + a + ".desktop" : a; });
+function start(p) { var k = p.addWidget("org.kde.plasma.kickoff"); k.currentConfigGroup = ["General"]; k.writeConfig("icon", "own-logo"); k.writeConfig("favoritesPortedToKAstats", false); k.writeConfig("favorites", apps.map(function (a) { return a + ".desktop"; }).join(",")); k.currentConfigGroup = ["Shortcuts"]; k.writeConfig("global", "Alt+F1"); }
+function tasks(p, both) { var t = p.addWidget("org.kde.plasma.icontasks"); t.currentConfigGroup = ["General"]; t.writeConfig("launchers", launchers.join(",")); return t; }
+function end(p) { p.addWidget("org.kde.plasma.systemtray"); var c = p.addWidget("org.kde.plasma.digitalclock"); c.currentConfigGroup = ["Appearance"]; c.writeConfig("showDate", p.location == "bottom"); }
+var u = gridUnit;
+if (dock == "dock") {
+  var top = new Panel; top.location = "top"; top.height = Math.round(u * 1.7); start(top); top.addWidget("org.kde.plasma.appmenu"); top.addWidget("org.kde.plasma.panelspacer"); end(top);
+  var d = new Panel; d.location = "bottom"; d.height = Math.round(u * 3.4); d.alignment = "center"; d.lengthMode = "fit"; d.floating = true; tasks(d);
+} else {
+  var p = new Panel; p.location = dock; p.height = Math.round(u * (dock == "left" || dock == "right" ? 3 : 2.6)); start(p); tasks(p); if (dock != "bottom" && dock != "top") p.addWidget("org.kde.plasma.panelspacer"); end(p);
+}
+var all = desktops();
+for (var i = 0; i < all.length; i++) { all[i].wallpaperPlugin = "org.kde.image"; all[i].currentConfigGroup = ["Wallpaper", "org.kde.image", "General"]; all[i].writeConfig("Image", "file:///usr/share/wallpapers/Own"); }
+'''
+SPLASH = '''import QtQuick 2.15
+Rectangle {
+    property int stage
+    gradient: Gradient { GradientStop { position: 0; color: "%s" } GradientStop { position: 1; color: "%s" } }
+    Column { anchors.centerIn: parent; spacing: 28
+        Image { anchors.horizontalCenter: parent.horizontalCenter; source: "images/logo.png"; width: 128; height: 128; smooth: true }
+        Text { anchors.horizontalCenter: parent.horizontalCenter; text: "%s"; color: "white"; font { family: "Inter"; pixelSize: 34; weight: Font.DemiBold } } }
+    Rectangle { anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: parent.height * .14 } width: 220; height: 5; radius: 3; color: "#40ffffff"
+        Rectangle { height: 5; radius: 3; color: "white"; width: parent.width * Math.min(1, stage / 6); Behavior on width { NumberAnimation { duration: 500 } } } }
+}
+'''
+APP = '''#!/usr/bin/python3
+"""an app that was made with Sierra Code: a web page in a window of its own, without internet"""
+import os, sys
+from PyQt5.QtCore import QUrl
+from PyQt5.QtGui import QIcon
+from PyQt5.QtWidgets import QApplication
+from PyQt5.QtWebEngineCore import QWebEngineUrlRequestInterceptor
+from PyQt5.QtWebEngineWidgets import QWebEngineProfile, QWebEnginePage, QWebEngineView
+folder = os.path.realpath(sys.argv[1]) + '/'
+class Closed(QWebEngineUrlRequestInterceptor):
+    def interceptRequest(self, q):
+        u = q.requestUrl()
+        q.block(not (u.scheme() in ('data', 'blob', 'about') or u.scheme() == 'file' and os.path.realpath(u.toLocalFile()).startswith(folder)))
+a = QApplication(sys.argv[:1]); a.setApplicationDisplayName('')
+v = QWebEngineView(); pr = QWebEngineProfile('app-' + os.path.basename(folder[:-1]), v); c = Closed(pr); pr.setUrlRequestInterceptor(c); pg = QWebEnginePage(pr, v); v.setPage(pg)
+v.setWindowTitle(os.path.basename(folder[:-1])); v.setWindowIcon(QIcon.fromTheme('own-logo')); v.load(QUrl.fromLocalFile(folder + 'index.html')); v.resize(800, 640); v.show()
+r = a.exec_(); pg.deleteLater(); del v; sys.exit(r)
+'''
+FINISH = '''#!/bin/bash
+# runs once inside the newly installed system: takes out what only the start from a stick needs, and makes its boot files
+export DEBIAN_FRONTEND=noninteractive
+rm -f /etc/casper.conf /etc/sudoers.d/casper /etc/xdg/autostart/own-ready.desktop /usr/libexec/own-ready /usr/share/applications/own-install.desktop /etc/skel/Desktop/own-install.desktop /home/*/Desktop/own-install.desktop /etc/xdg/kscreenlockerrc
+dpkg --purge casper calamares || echo "live packages could not be removed"
+rm -rf /etc/calamares
+kernel=$(basename "$(ls /boot/vmlinuz-* | sort -V | tail -1)"); kernel=${kernel#vmlinuz-}
+rm -f /boot/initrd.img*; update-initramfs -c -k "$kernel" || exit 1
+ln -sf "initrd.img-$kernel" /boot/initrd.img
+rm -f /usr/libexec/own-finish-install
+exit 0
+'''
+
+
+def own(r, root, notes):
+    """everything that is not a package"""
+    n, v, a = r['name'], r['version'], r['three'][0]
+    full = n if re.search(r'\d$', n) else '%s %s' % (n, v)
+    deep, low = mix(a, QColor('#000000'), .25), mix(r['accent'], a, .6)
+    write(root, 'usr/lib/os-release', 'PRETTY_NAME="%s"\nNAME="%s"\nVERSION_ID="%s"\nVERSION="%s"\nVERSION_CODENAME=noble\nID=%s\nID_LIKE="ubuntu debian"\nUBUNTU_CODENAME=noble\nLOGO=own-logo\n' % (full, n, v, v, re.sub('[^a-z0-9]', '', r['id'])))
+    write(root, 'etc/lsb-release', 'DISTRIB_ID="%s"\nDISTRIB_RELEASE=%s\nDISTRIB_CODENAME=noble\nDISTRIB_DESCRIPTION="%s"\n' % (n, v, full))
+    write(root, 'etc/issue', full + ' \\n \\l\n\n')
+    write(root, 'etc/hostname', r['id'][:40] + '\n')
+    write(root, 'etc/hosts', '127.0.0.1 localhost\n127.0.1.1 %s\n' % r['id'][:40])
+    casper = 'export USERNAME="guest"\nexport USERFULLNAME="%s"\nexport HOST="%s"\nexport BUILD_SYSTEM="Ubuntu"\nexport FLAVOUR="%s"\n' % (n, r['id'][:40], re.sub(r'\W', '', n))
+    write(root, 'etc/casper.conf', casper)
+    # pictures
+    w, logo = wallpaper(r), sign(r)
+    for d in ('usr/share/wallpapers/Own/contents/images', 'usr/share/icons/hicolor/256x256/apps', 'usr/share/icons/hicolor/48x48/apps', 'usr/share/pixmaps', 'usr/share/plasma/look-and-feel/org.own.desktop/contents/splash/images', 'usr/share/plasma/look-and-feel/org.own.desktop/contents/previews', 'etc/calamares/branding/own'):
+        os.makedirs(root + '/' + d, exist_ok=True)
+    w.convertToFormat(QImage.Format_RGB888).save(root + '/usr/share/wallpapers/Own/contents/images/2560x1600.jpg', quality=92)
+    write(root, 'usr/share/wallpapers/Own/metadata.json', json.dumps({'KPlugin': {'Id': 'Own', 'Name': n, 'License': 'CC0-1.0', 'Authors': [{'Name': n}]}}))
+    small = lambda i, s: i.scaled(s, s, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+    small(logo, 256).save(root + '/usr/share/icons/hicolor/256x256/apps/own-logo.png')
+    small(logo, 48).save(root + '/usr/share/icons/hicolor/48x48/apps/own-logo.png')
+    small(logo, 256).save(root + '/usr/share/pixmaps/own-logo.png')
+    # boot screen
+    boot = {}
+    for name, i in (('logo.png', small(logo, 150)), ('name.png', words(n, 30, '#ffffff'))):
+        i.save(root + '/p.png')
+        boot[name] = open(root + '/p.png', 'rb').read()
+    i, p = paint(14, 14)
+    p.setPen(Qt.NoPen); p.setBrush(QColor('white')); p.drawEllipse(1, 1, 12, 12); p.end()
+    i.save(root + '/p.png')
+    boot['dot.png'] = open(root + '/p.png', 'rb').read()
+    os.unlink(root + '/p.png')
+    f = lambda q: '%.3f, %.3f, %.3f' % q.getRgbF()[:3]
+    boot['own.script'] = (PLYMOUTH % (f(deep), f(low))).encode()
+    for name, d in boot.items():
+        write(root, 'usr/share/plymouth/themes/own/' + name, d)
+    # colors, desktop, login
+    s = scheme(r)
+    write(root, 'usr/share/color-schemes/Own.colors', s)
+    icons = 'breeze-dark' if r['dark'] else 'breeze'
+    write(root, 'etc/xdg/kdeglobals', re.sub(r'(?s)\[General\]\n.*?(?=\n\[|\Z)|\[KDE\]\n.*?(?=\n\[|\Z)', '', s) + '\n[General]\nColorScheme=Own\nAccentColor=%d,%d,%d\nfont=Inter,10,-1,5,50,0,0,0,0,0\nmenuFont=Inter,10,-1,5,50,0,0,0,0,0\ntoolBarFont=Inter,10,-1,5,50,0,0,0,0,0\nsmallestReadableFont=Inter,9,-1,5,50,0,0,0,0,0\nfixed=JetBrains Mono,10,-1,5,50,0,0,0,0,0\n\n[KDE]\nLookAndFeelPackage=org.own.desktop\nwidgetStyle=Breeze\nSingleClick=false\n\n[Icons]\nTheme=%s\n' % (*r['accent'].getRgb()[:3], icons))
+    L = 'usr/share/plasma/look-and-feel/org.own.desktop/'
+    write(root, L + 'metadata.json', json.dumps({'KPlugin': {'Id': 'org.own.desktop', 'Name': n, 'Description': r['about'], 'Version': v, 'License': 'GPL-2.0', 'Authors': [{'Name': n}], 'ServiceTypes': ['Plasma/LookAndFeel']}, 'X-Plasma-APIVersion': '2', 'KPackageStructure': 'Plasma/LookAndFeel'}))
+    write(root, L + 'contents/defaults', '[kdeglobals][KDE]\nwidgetStyle=Breeze\n\n[kdeglobals][General]\nColorScheme=Own\n\n[kdeglobals][Icons]\nTheme=%s\n\n[plasmarc][Theme]\nname=default\n\n[Wallpaper]\nImage=Own\n\n[kcminputrc][Mouse]\ncursorTheme=breeze_cursors\n\n[kwinrc][org.kde.kdecoration2]\nlibrary=org.kde.breeze\ntheme=Breeze\n\n[KSplash]\nTheme=org.own.desktop\n' % icons)
+    small(w, 600).save(root + '/' + L + 'contents/previews/preview.png')
+    small(logo, 256).save(root + '/' + L + 'contents/splash/images/logo.png')
+    write(root, L + 'contents/splash/Splash.qml', SPLASH % (deep.name(), low.name(), n))
+    pins = [APPS[x][1] for x in r['dock_apps'] if x in APPS and APPS[x][1] and (not APPS[x][0] or x in r['apps'] or x in ('files', 'terminal'))]
+    if r['dock_apps'] and 'browser' in r['dock_apps'] and 'browser' not in r['apps']:
+        pins = [x for x in pins if x != 'org.kde.falkon']
+    # apps from Sierra Code
+    mine = [x.strip() for x in r['my_apps'].split(',') if x.strip()]
+    here = {os.path.basename(x): x for x in glob.glob(glob.escape(os.path.expanduser('~/Sierra Apps')) + '/*') if os.path.exists(x + '/index.html')}
+    for x in mine:
+        k = next((y for y in here if y.lower() == x.lower()), None)
+        if not k:
+            notes.append('There is no app called "%s" in your apps, so it was left out.' % x)
+            continue
+        i = 'own-app-' + re.sub(r'[^a-z0-9]+', '-', k.lower()).strip('-')
+        shutil.copytree(here[k], root + '/usr/share/own-apps/' + k, ignore=lambda d, names: [q for q in names if q.startswith('.')], dirs_exist_ok=True)
+        write(root, 'usr/share/applications/%s.desktop' % i, '[Desktop Entry]\nType=Application\nName=%s\nExec=/usr/libexec/own-app "/usr/share/own-apps/%s"\nIcon=own-logo\nCategories=Utility;\n' % (k, k))
+        pins.append(i)
+    if mine:
+        write(root, 'usr/libexec/own-app', APP, 0o755)
+    d = r['dock'].lower()
+    write(root, L + 'contents/layouts/org.kde.plasma.desktop-layout.js', LAYOUT % (json.dumps(list(dict.fromkeys(pins))), 'dock' if re.search('dock|mac|float', d) else next((x for x in ('top', 'left', 'right') if x in d), 'bottom'), str(r['dark']).lower()))
+    write(root, 'usr/share/sddm/themes/breeze/theme.conf.user', '[General]\ntype=image\nbackground=/usr/share/wallpapers/Own/contents/images/2560x1600.jpg\n')
+    write(root, 'etc/sddm.conf.d/own.conf', '[Theme]\nCurrent=breeze\nCursorTheme=breeze_cursors\n')
+    write(root, 'etc/xdg/kscreenlockerrc', '[Daemon]\nAutolock=false\nLockOnResume=false\n')
+    write(root, 'etc/xdg/kcm-about-distrorc', '[General]\nLogoPath=/usr/share/pixmaps/own-logo.png\nName=%s\nVersion=%s\nVariant=%s\n' % (n, v, r['about']))
+    # installing it
+    for x in glob.glob(HERE + '/modules/*.conf'):
+        write(root, 'etc/calamares/modules/' + os.path.basename(x), open(x).read().replace('@ID@', r['id'][:30]))
+    write(root, 'etc/calamares/settings.conf', '---\nmodules-search: [ local ]\ninstances:\n- id: finish\n  module: shellprocess\n  config: shellprocess_finish.conf\n- id: kernel\n  module: shellprocess\n  config: shellprocess_kernel.conf\nsequence:\n- show: [ welcome, locale, keyboard, partition, users, summary ]\n'
+          '- exec: [ partition, mount, unpackfs, "shellprocess@kernel", machineid, fstab, locale, keyboard, localecfg, luksbootkeyfile, users, displaymanager, networkcfg, hwclock, "shellprocess@finish", grubcfg, bootloader, umount ]\n- show: [ finished ]\n'
+          'branding: own\nprompt-install: true\ndont-chroot: false\noem-setup: false\ndisable-cancel: false\ndisable-cancel-during-exec: true\n')
+    small(logo, 200).save(root + '/etc/calamares/branding/own/logo.png')
+    w.scaled(900, 562, Qt.KeepAspectRatio, Qt.SmoothTransformation).save(root + '/etc/calamares/branding/own/welcome.png')
+    write(root, 'etc/calamares/branding/own/show.qml', 'import QtQuick 2.15\nRectangle { color: "%s"\n  function onActivate() {}\n  function onLeave() {}\n  Image { anchors.fill: parent; source: "welcome.png"; fillMode: Image.PreserveAspectCrop }\n  Text { anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 28 } color: "white"; font.pixelSize: 22; text: "Copying %s to your computer" } }\n' % (deep.name(), n))
+    write(root, 'etc/calamares/branding/own/branding.desc', '---\ncomponentName: own\nwelcomeStyleCalamares: false\nwelcomeExpandingLogo: true\nwindowExpanding: normal\nwindowSize: 900px,600px\nwindowPlacement: center\nsidebar: widget\nnavigation: widget\nstrings:\n'
+          + ''.join('    %s: "%s"\n' % x for x in (('productName', n), ('shortProductName', n), ('version', v), ('shortVersion', v), ('versionedName', full), ('shortVersionedName', full), ('bootloaderEntryName', n)))
+          + 'images:\n    productLogo: "logo.png"\n    productIcon: "logo.png"\n    productWelcome: "welcome.png"\nstyle:\n    SidebarBackground: "%s"\n    SidebarText: "#ffffff"\n    SidebarTextCurrent: "#ffffff"\n    SidebarBackgroundCurrent: "%s"\nslideshow: "show.qml"\nslideshowAPI: 2\n' % (deep.name(), r['accent'].name()))
+    entry = '[Desktop Entry]\nType=Application\nName=Install %s\nExec=kde-inhibit --power --screenSaver sudo -E calamares\nIcon=system-software-install\nCategories=System;\n' % n
+    write(root, 'usr/share/applications/own-install.desktop', entry, 0o755)
+    write(root, 'etc/skel/Desktop/own-install.desktop', entry, 0o755)
+    write(root, 'usr/share/applications/calamares.desktop', '[Desktop Entry]\nType=Application\nName=Calamares\nExec=true\nNoDisplay=true\n')
+    write(root, 'usr/libexec/own-finish-install', FINISH, 0o755)
+    # Sierra Code is told when the desktop is there; only when it started the system itself
+    write(root, 'usr/libexec/own-ready', '#!/bin/sh\ngrep -q sierra.check /proc/cmdline || exit 0\nsleep 12\necho SIERRA-READY | sudo tee /dev/ttyS0 >/dev/null\n', 0o755)
+    write(root, 'etc/xdg/autostart/own-ready.desktop', '[Desktop Entry]\nType=Application\nName=Ready\nExec=/usr/libexec/own-ready\nNoDisplay=true\n')
+    return boot, casper, w, full
+
+
+def cpio(files):
+    """a second start image that lies over the first one"""
+    out, done = b'', set()
+    def add(name, mode, data):
+        nonlocal out
+        h = '070701' + ''.join('%08X' % x for x in (len(done) + 1, mode, 0, 0, 1, 0, len(data), 0, 0, 0, 0, len(name) + 1, 0))
+        out += h.encode() + name.encode() + b'\0'
+        out += b'\0' * (-len(out) % 4) + data
+        out += b'\0' * (-len(out) % 4)
+        done.add(name)
+    for f, d in files.items():
+        parts = f.split('/')
+        for i in range(1, len(parts)):
+            if '/'.join(parts[:i]) not in done:
+                add('/'.join(parts[:i]), 0o40755, b'')
+        add(f, 0o100644, d)
+    add('TRAILER!!!', 0, b'')
+    return out + b'\0' * (-len(out) % 512)
+
+
+# the packages
+
+HOOK = r'''set -e
+R=$1
+cr() { chroot "$R" env -i HOME=/root PATH=/usr/sbin:/usr/bin:/sbin:/bin LC_ALL=C DEBIAN_FRONTEND=noninteractive "$@"; }
+cr dpkg-divert --quiet --local --no-rename --divert /usr/lib/os-release.ubuntu --add /usr/lib/os-release
+cp -a "$R/usr/lib/os-release" "$R/usr/lib/os-release.ubuntu"
+mkdir -p "$R/etc/netplan" "$R/usr/share/plymouth/themes/own"
+printf 'network:\n  version: 2\n  renderer: NetworkManager\n' > "$R/etc/netplan/01-network-manager.yaml"; chmod 600 "$R/etc/netplan/01-network-manager.yaml"
+printf '[Plymouth Theme]\nName=Own\nDescription=Boot screen\nModuleName=script\n\n[script]\nImageDir=/usr/share/plymouth/themes/own\nScriptFile=/usr/share/plymouth/themes/own/own.script\n' > "$R/usr/share/plymouth/themes/own/own.plymouth"
+: > "$R/usr/share/plymouth/themes/own/own.script"
+cr update-alternatives --install /usr/share/plymouth/themes/default.plymouth default.plymouth /usr/share/plymouth/themes/own/own.plymouth 200
+cr update-alternatives --set default.plymouth /usr/share/plymouth/themes/own/own.plymouth
+printf 'export USERNAME="guest"\nexport BUILD_SYSTEM="Ubuntu"\n' > "$R/etc/casper.conf"
+cr locale-gen en_US.UTF-8; cr update-locale LANG=en_US.UTF-8
+cr systemctl enable --force sddm NetworkManager bluetooth earlyoom power-profiles-daemon systemd-resolved || true
+cr systemctl set-default graphical.target
+cr systemctl disable systemd-networkd-wait-online NetworkManager-wait-online networkd-dispatcher motd-news.timer casper-md5check ubuntu-advantage || true
+cr fc-cache -f || true
+cr update-initramfs -u -k all
+cp "$(ls "$R"/boot/vmlinuz-* | sort -V | tail -1)" "$R/out-vmlinuz"; cp "$(ls "$R"/boot/initrd.img-* | sort -V | tail -1)" "$R/out-initrd"; chmod 644 "$R/out-vmlinuz" "$R/out-initrd"
+rm -f "$R"/boot/vmlinuz* "$R"/boot/initrd*
+: > "$R/etc/machine-id"; rm -f "$R/var/lib/dbus/machine-id"; ln -sf /etc/machine-id "$R/var/lib/dbus/machine-id"
+'''
+
+
+def base(r, notes, only_look=False):
+    """the packages as one compressed layer; only made when it is not there yet"""
+    more, left = [], []
+    for a in r['apps']:
+        if a in APPS:
+            more += APPS[a][0].split()
+        elif re.fullmatch(r'[a-z0-9][a-z0-9+.-]+', a) and subprocess.run(['apt-cache', 'show', a], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0 and a not in ('snapd', 'flatpak'):
+            more.append(a)
+        else:
+            left.append(a)
+    if left:
+        notes.append('These apps are not in the package lists, so they were left out: %s.' % ', '.join(left))
+    packages = BASE + sorted(set(more) - set(BASE))
+    f = CACHE + '/' + hashlib.sha256((' '.join(packages) + HOOK).encode()).hexdigest()[:16]
+    if only_look:
+        return os.path.exists(f + '/done')
+    if os.path.exists(f + '/done'):
+        os.utime(f)
+        return f
+    free = shutil.disk_usage(CACHE).free / 1e9
+    if free < 11:
+        tell('BAD', 'Building an OS needs about 11 GB of free space for a while, and only %.0f GB are free.' % free)
+        sys.exit(1)
+    shutil.rmtree(f, ignore_errors=True)
+    os.makedirs(f)
+    debs = CACHE + '/packages'
+    os.makedirs(debs + '/partial', exist_ok=True)
+    os.makedirs(CACHE + '/tmp', exist_ok=True)
+    write(f, 'hook.sh', HOOK, 0o755)
+    tell('STEP', 'Getting the parts of Linux from the internet')
+    M = ['deb [trusted=no] %s noble%s main restricted universe multiverse' % (MIRROR, x) for x in ('', '-updates', '-security')]
+    M = [x.replace('[trusted=no] ', '') for x in M]
+    mode = 'root' if os.getuid() == 0 else 'unshare'
+    q = "'%s'" % f
+    cmd = ['mmdebstrap', '--mode=' + mode, '--variant=important', '--architectures=amd64', '--components=main,restricted,universe,multiverse', '--format=tar', '--include=' + ','.join(packages), '--aptopt=APT::Install-Recommends "false"', '--aptopt=Acquire::Retries "4"',
+           '--skip=download/empty', '--skip=essential/unlink', '--setup-hook=mkdir -p "$1"/var/cache/apt/archives', "--setup-hook=sync-in '%s' /var/cache/apt/archives" % debs, "--customize-hook=sync-out /var/cache/apt/archives '%s'" % debs,
+           '--customize-hook=' + f + '/hook.sh', "--customize-hook=copy-out /out-vmlinuz /out-initrd /usr/lib/grub /usr/lib/shim %s" % q, '--customize-hook=rm -f "$1"/out-vmlinuz "$1"/out-initrd', 'noble', '-'] + M
+    if os.environ.get('SIERRA_APTOPT'):
+        cmd[1:1] = ['--aptopt=' + x for x in os.environ['SIERRA_APTOPT'].split(';')]
+    env = dict(os.environ, TMPDIR=CACHE + '/tmp')
+    log = open(f + '/log', 'w')
+    a = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL, env=env)
+    z = subprocess.Popen(['tar2sqfs', '--quiet', '--no-skip', '--force', '--compressor', 'zstd', '--comp-extra', 'level=15', '--block-size', '262144', '--num-jobs', str(max(1, (os.cpu_count() or 2) - 1)), f + '/base.squashfs'], stdin=a.stdout, stdout=log, stderr=log)
+    a.stdout.close()
+    last = ''
+    for l in a.stderr:
+        l = l.decode(errors='replace').strip()
+        log.write(l + '\n')
+        log.flush()
+        s = 'Putting the parts together' if 'installing remaining packages' in l else 'Setting up the system' if 'running --customize-hook' in l and 'hook.sh' in l else 'Packing it all into one file' if l.startswith('I: creating tarball') else ''
+        if s and s != last:
+            last = s
+            tell('STEP', s)
+    if a.wait() or z.wait():
+        with open(f + '/log') as x:
+            bad = [y.strip() for y in x if re.match(r'(E:|W: Failed|dpkg: error|Err:)', y)]
+        tell('BAD', 'The parts of Linux could not be put together: ' + ('; '.join(bad[:3]) or 'see ' + f + '/log')[:400])
+        sys.exit(1)
+    open(f + '/done', 'w').close()
+    for x in glob.glob(CACHE + '/*/done'):   # one is enough
+        if os.path.dirname(x) != f:
+            shutil.rmtree(os.path.dirname(x))
+    return f
+
+
+def iso(r, folder, f, root, boot, casper, w, full):
+    tell('STEP', 'Writing the start image')
+    T = folder + '/.build/iso'
+    for d in ('casper', '.disk', 'boot/grub/fonts', 'boot/grub/i386-pc', 'EFI/boot'):
+        os.makedirs(T + '/' + d)
+    os.symlink(f + '/base.squashfs', T + '/casper/filesystem.squashfs')
+    for a, b in (('out-vmlinuz', 'vmlinuz'), ('out-initrd', 'initrd')):
+        shutil.copy(f + '/' + a, T + '/casper/' + b)
+    lay = {'usr/share/plymouth/themes/own/' + n: d for n, d in boot.items()}
+    lay['etc/casper.conf'] = casper.encode()
+    write(T, 'casper/own.img', cpio(lay))
+    subprocess.run(['mksquashfs', root, T + '/casper/own.squashfs', '-noappend', '-quiet', '-no-progress', '-all-root', '-comp', 'zstd'], check=True, stdout=subprocess.DEVNULL)
+    write(T, 'casper/filesystem.size', str(5 * 10 ** 9))
+    write(T, '.disk/info', full + ' - Release amd64\n')
+    G = f + '/grub'
+    shutil.copy('/usr/share/grub/unicode.pf2', T + '/boot/grub/fonts/')
+    i = w.scaled(1280, 800, Qt.KeepAspectRatioByExpanding, Qt.SmoothTransformation)
+    p = QPainter(i)
+    p.fillRect(i.rect(), QColor(8, 10, 22, 120))
+    p.drawImage(QRectF(575, 130, 130, 130), sign(r))
+    p.end()
+    i.convertToFormat(QImage.Format_RGB888).save(T + '/boot/grub/bg.png')
+    line = 'linux /casper/vmlinuz boot=casper noprompt fsck.mode=skip %s ---\n  initrd /casper/initrd /casper/own.img\n'
+    write(T, 'boot/grub/grub.cfg', 'set timeout=8\nset default=0\nloadfont /boot/grub/fonts/unicode.pf2\ninsmod all_video\ninsmod gfxterm\ninsmod png\nset gfxmode=1280x800,1024x768,auto\nterminal_output gfxterm\nbackground_image -m stretch /boot/grub/bg.png\nset menu_color_normal=white/black\nset menu_color_highlight=black/white\n'
+          'menuentry "Start %s" {\n  set gfxpayload=keep\n  %s}\nmenuentry "Start %s (safe graphics)" {\n  %s}\n' % (full, line % 'quiet splash', full, line % 'nomodeset'))
+    for x in glob.glob(G + '/i386-pc/*.mod') + glob.glob(G + '/i386-pc/*.lst'):
+        shutil.copy(x, T + '/boot/grub/i386-pc/')
+    subprocess.run(['grub-mkimage', '-d', G + '/i386-pc', '-O', 'i386-pc-eltorito', '-p', '/boot/grub', '-o', T + '/boot/grub/i386-pc/eltorito.img', 'biosdisk', 'iso9660', 'part_gpt', 'part_msdos', 'normal', 'linux', 'search', 'configfile'], check=True)
+    shim = next(x for x in (f + '/shim/shimx64.efi.signed.latest', f + '/shim/shimx64.efi.signed') if os.path.exists(x))
+    shutil.copy(shim, T + '/EFI/boot/bootx64.efi')
+    shutil.copy(f + '/shim/mmx64.efi', T + '/EFI/boot/')
+    shutil.copy(G + '/x86_64-efi-signed/gcdx64.efi.signed', T + '/EFI/boot/grubx64.efi')
+    e = folder + '/.build/efi.img'
+    with open(e, 'wb') as q:
+        q.truncate(8 << 20)
+    for c in (['mkfs.vfat', '-n', 'OWNEFI', e], ['mmd', '-i', e, '::EFI', '::EFI/BOOT'], ['mcopy', '-i', e, *glob.glob(T + '/EFI/boot/*'), '::EFI/BOOT/']):
+        subprocess.run(c, check=True, stdout=subprocess.DEVNULL, env=dict(os.environ, PATH=os.environ['PATH'] + ':/usr/sbin:/sbin'))
+    for x in glob.glob(folder + '/*.iso'):
+        os.unlink(x)
+    out = '%s/%s %s.iso' % (folder, r['name'], r['version'])
+    subprocess.run(['xorriso', '-as', 'mkisofs', '-quiet', '-f', '-r', '-V', re.sub('[^A-Z0-9]', '_', r['name'].upper())[:30], '-J', '-joliet-long', '-iso-level', '3', '--grub2-mbr', G + '/i386-pc/boot_hybrid.img', '--protective-msdos-label', '-partition_cyl_align', 'off',
+                    '-partition_offset', '16', '--mbr-force-bootable', '-append_partition', '2', '28732ac11ff8d211ba4b00a0c93ec93b', e, '-appended_part_as_gpt', '-c', '/boot.catalog', '-b', '/boot/grub/i386-pc/eltorito.img', '-no-emul-boot', '-boot-load-size', '4', '-boot-info-table', '--grub2-boot-info',
+                    '-eltorito-alt-boot', '-e', '--interval:appended_partition_2:all::', '-no-emul-boot', '-o', out + '.new', T], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    os.replace(out + '.new', out)
+    for x in ('vmlinuz', 'initrd', 'own.img'):
+        os.replace(T + '/casper/' + x, folder + '/.build/' + x)
+    with open(folder + '/.build/start', 'wb') as q:   # both start images in one, for the hidden machine
+        for x in ('initrd', 'own.img'):
+            with open(folder + '/.build/' + x, 'rb') as y:
+                d = y.read()
+            q.write(d + b'\0' * (-len(d) % 512))
+            os.unlink(folder + '/.build/' + x)
+    shutil.rmtree(T)
+    return out
+
+
+if __name__ == '__main__':
+    app = QGuiApplication(sys.argv[:1])
+    look, folder = sys.argv[1] == '--look', os.path.abspath(sys.argv[-1])
+    os.makedirs(CACHE, mode=0o700, exist_ok=True)
+    r, notes = recipe(folder), []
+    if look:
+        i = wallpaper(r).scaled(960, 600, Qt.IgnoreAspectRatio, Qt.SmoothTransformation)
+        p = QPainter(i)
+        p.setRenderHint(QPainter.SmoothPixmapTransform)
+        p.drawImage(QRectF(40, 440, 110, 110), sign(r))
+        t = words(r['name'], 44, '#ffffff')
+        p.drawImage(QPointF(172, 440 + (110 - t.height()) / 2), t)
+        p.end()
+        i.convertToFormat(QImage.Format_RGB888).save(folder + '/look.png')
+        sys.exit(0)
+    if sys.argv[1] == '--ready':
+        sys.exit(0 if base(r, notes, True) else 1)
+    try:
+        f = base(r, notes)
+        tell('STEP', 'Drawing its look')
+        shutil.rmtree(folder + '/.build', ignore_errors=True)
+        root = folder + '/.build/root'
+        os.makedirs(root)
+        boot, casper, w, full = own(r, root, notes)
+        out = iso(r, folder, f, root, boot, casper, w, full)
+        shutil.rmtree(root)
+    except subprocess.CalledProcessError as e:
+        tell('BAD', '%s did not work' % e.cmd[0])
+        sys.exit(1)
+    except OSError as e:
+        tell('BAD', str(e))
+        sys.exit(1)
+    for n in notes:
+        tell('NOTE', n)
+    tell('DONE', out)

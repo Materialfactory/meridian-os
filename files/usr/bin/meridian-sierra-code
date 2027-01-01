@@ -2,6 +2,7 @@
 """Sierra Code: say in plain words which app you want, and Sierra writes it, shows it running and changes it with you. Uses the engine and the model of Sierra (meridian-sierra).
 Every app is a folder in ~/Sierra Apps. An app with a window is one web page (index.html) that runs closed in: no internet, no files of the user. A Python program (main.py) only starts when the user says yes.
 An OS (kernel.c) is built on the small layer in /usr/share/meridian/sierra/os and started in a virtual machine that nobody sees, without network and disks; pictures of its screen come into the chat.
+A large OS (recipe.txt) is Ubuntu underneath and its own on top: /usr/libexec/meridian-build-os makes a start image (ISO) from the recipe, which is then tried in the same hidden way.
   meridian-sierra-code                opens the window
   meridian-sierra-code --app FOLDER   opens a finished app alone in a window; this is what the start menu entries of apps do"""
 import sys
@@ -21,7 +22,7 @@ MENU = os.path.join(os.environ.get('XDG_DATA_HOME') or os.path.expanduser('~/.lo
 KEEP = os.path.join(os.environ.get('XDG_DATA_HOME') or os.path.expanduser('~/.local/share'), ME)   # what the apps remember, such as a high score
 LOOK = '/usr/share/meridian/sierra/sierra.css'
 BASE = '/usr/share/meridian/sierra/os'   # the layer under an OS
-FILES = {'html': 'index.html', 'python': 'main.py', 'os': 'kernel.c'}
+FILES = {'html': 'index.html', 'python': 'main.py', 'os': 'kernel.c', 'linux': 'recipe.txt'}
 IDEAS = (('A snake game', 'Make a snake game with a score and big friendly colors'), ('A to-do list', 'Make a to-do list that remembers what I wrote'),
          ('A tip calculator', 'Make a calculator that splits a restaurant bill with a tip'), ('A tiny OS', 'Make a small operating system with a start screen and a few commands'))
 
@@ -103,6 +104,46 @@ void main(void) {
   }
 }
 ```'''
+LINUX = '''You are Sierra Code, a friendly helper that designs operating systems together with people who may never have written code. You are warm and encouraging and use plain words.
+
+The OS is built on Linux (Ubuntu) with a desktop, its own name, look and apps. A builder makes it from a recipe that you write. It can be started from a USB stick and installed.
+
+How you answer:
+1. One or two short sentences that say what you chose or changed, and why it fits. No headings.
+2. The complete recipe, in ONE ```recipe block.
+3. One short sentence with an idea for what to change next.
+
+The recipe has one setting on every line, all of them, in this order:
+name: the name of the OS. Invent a good one when the user gave none
+version: 1.0
+about: a short line that says what it is like
+look: light or dark
+color: #rrggbb, the color of buttons and of what is chosen
+colors: #rrggbb, #rrggbb, #rrggbb for the wallpaper: a deep dark one, a strong one, a light or warm one. They must look beautiful together
+wallpaper: mountains, space, waves, sunset or plain
+logo: planet, star, mountain, wave, leaf, bolt, heart or letter
+dock: bottom (a bar over the whole width, as in Windows), dock (a bar on top and a floating dock, as on a Mac), left or top
+apps: what is installed, from this list: browser, notes, editor, calculator, pictures, paint, pdf, video, music, office, mail, calendar, gimp, krita, inkscape, blender, kdenlive, obs, audacity, lmms, python, geany, git, chess, cards, mines, mahjong, sudoku, breakout, supertux, supertuxkart, minetest, tuxpaint, learning, stars, globe, torrent. Other names of Ubuntu packages work too
+dock apps: which of these stay in the dock, and also files, terminal, settings, store
+my apps: names of apps the user made with Sierra Code, only when the user asks for them, else empty
+
+Files, a terminal, settings and an app store are always there. Choose few apps that fit the wish; large ones are blender, office, kdenlive, gimp. When the user asks for something the recipe cannot do, such as an own animation or an own kernel, say so honestly in one sentence and do what is possible. Never promise pictures of animals, people or things: the wallpaper is only what the list says, in your colors.
+
+An example:
+```recipe
+name: Tide OS
+version: 1.0
+about: Calm as the sea
+look: light
+color: #1aa6b7
+colors: #0b3c5d, #1aa6b7, #b9f3ec
+wallpaper: waves
+logo: wave
+dock: dock
+apps: browser, notes, calculator, pictures, music, chess
+dock apps: browser, files, notes, music, settings
+my apps:
+```'''
 PRESS = '''
 
 When the user only wants to see the screen again or wants you to press keys, write no code but ONE ```keys block, for example:
@@ -126,6 +167,15 @@ def wants_os(t):
     """an operating system, or an app that is about one?"""
     t = t.lower()
     return bool(re.search(r'\b(os|oses|operating systems?|kernel)\b', t)) and not re.search(r'\b(about|quiz|web ?page|website|in python|looks? like|facts)\b', t)
+
+
+def tiny(t):
+    """True: from nothing; False: on Linux; None: not said"""
+    if re.search(r'\b(tiny|from scratch|from nothing|own kernel|a kernel|bare|very small|mini)\b', t, re.I):
+        return True
+    if re.search(r'\b(linux|ubuntu|iso|real|full|install(ed|er|able)?|desktop like|like (meridian|windows|mac ?os|ubuntu))\b', t, re.I):
+        return False
+    return None
 
 
 def sierra():
@@ -174,6 +224,8 @@ def whole(code, kind):
             compile(code, 'main.py', 'exec')
         except (SyntaxError, ValueError) as e:
             return '%s in line %s' % (getattr(e, 'msg', e), getattr(e, 'lineno', '?'))
+    elif kind == 'linux' and len(re.findall(r'(?m)^(name|look|color|colors|wallpaper|logo|dock|apps):', code)) < 5:
+        return 'the recipe is not complete'
     elif kind == 'os' and not re.search(r'\bmain *\(', code):
         return 'there is no main in it'
     elif kind == 'html' and ('<' not in code or code.count('<script') > code.count('</script') or code.count('<style') > code.count('</style')):
@@ -415,6 +467,87 @@ class Picture(QLabel):
     def mouseReleaseEvent(self, e):
         if os.path.exists(self.file):
             subprocess.Popen(['gwenview', self.file], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+
+
+class Builder(Machine):
+    """makes an OS on Linux from its recipe, and tries it out of sight"""
+    def __init__(self, n, talk, folder, build):
+        super().__init__(n, talk, folder, [])
+        self.build = build
+
+    def stop(self):
+        self.halt = True
+        if self.p and self.p.poll() is None:
+            try:
+                os.killpg(self.p.pid, 15)   # the builder and everything it started
+            except OSError:
+                pass
+
+    def start_up(self, cmd):
+        self.p = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, errors='replace', start_new_session=True)
+        if self.halt:
+            self.stop()
+
+    def run(self):
+        say = lambda kind, t='': None if self.halt else self.talk.words.emit(self.n, kind, t)
+        self.tmp = tempfile.mkdtemp(prefix='sierra-', dir=os.environ.get('XDG_RUNTIME_DIR'))
+        try:
+            out, bad = '', ''
+            if self.build:
+                self.start_up(['nice', '-n', '5', '/usr/libexec/meridian-build-os', self.folder])
+                for l in self.p.stdout:
+                    kind, _, t = l.strip().partition(' ')
+                    if kind == 'DONE':
+                        out = t
+                    elif kind == 'BAD':
+                        bad = t
+                    elif kind in ('STEP', 'NOTE'):
+                        say(kind.lower(), t)
+                if self.p.wait() or not out:
+                    return say('os-fail', bad or 'the builder stopped')
+                say('iso', out)
+            else:
+                self.start_up(['/usr/libexec/meridian-build-os', '--look', self.folder])
+                if self.p.wait():
+                    return say('os-fail', 'the look could not be drawn')
+                os.makedirs(self.folder + '/pictures', exist_ok=True)
+                n = 1 + max([int(x[:-4]) for x in os.listdir(self.folder + '/pictures') if re.fullmatch(r'\d+\.png', x)] or [0])
+                os.replace(self.folder + '/look.png', '%s/pictures/%d.png' % (self.folder, n))
+                say('picture', '%s/pictures/%d.png' % (self.folder, n))
+                return say('os-good')
+            kvm = os.access('/dev/kvm', os.R_OK | os.W_OK)
+            say('step', 'Starting it in the hidden machine' + ('' if kvm else '. This computer has no help for virtual machines switched on, so it takes several minutes'))
+            b = self.folder + '/.build/'
+            self.start_up(['qemu-system-x86_64', '-M', 'q35', '-accel', 'kvm' if kvm else 'tcg,thread=multi', '-cpu', 'host' if kvm else 'max', '-smp', str(max(1, min(4, (os.cpu_count() or 2) - 1))), '-m', '2560', '-device', 'virtio-vga,xres=1280,yres=800', '-display', 'none', '-nic', 'none',
+                           '-no-reboot', '-sandbox', 'on,obsolete=deny,elevateprivileges=deny,spawn=deny,resourcecontrol=deny', '-cdrom', out, '-kernel', b + 'vmlinuz', '-initrd', b + 'start', '-append', 'boot=casper noprompt fsck.mode=skip quiet splash sierra.check', '-serial', 'file:' + self.tmp + '/log',
+                           '-qmp', 'unix:%s/q,server=on,wait=off' % self.tmp])
+            end = time.time() + (300 if kvm else 1500)
+            while 'SIERRA-READY' not in self.noted() and time.time() < end and self.p.poll() is None and not self.halt:
+                time.sleep(1)
+            if self.halt:
+                return
+            there = 'SIERRA-READY' in self.noted()
+            s = socket.socket(socket.AF_UNIX)
+            s.settimeout(60)
+            s.connect(self.tmp + '/q')
+            self.io = s.makefile('rw')
+            self.io.readline()
+            self.cmd('qmp_capabilities')
+            time.sleep(3 if kvm else 20)
+            say('picture', self.picture())
+            if there:
+                self.cmd('send-key', keys=[dict(type='qcode', data=x) for x in ('alt', 'f1')])   # the start menu
+                time.sleep(3 if kvm else 20)
+                say('picture', self.picture())
+            say('os-good' if there else 'os-fail', '' if there else 'it did not reach its desktop in time; this is how far it came')
+        except (OSError, ValueError, subprocess.SubprocessError) as e:
+            say('os-fail', str(e))
+        finally:
+            if self.p and self.p.poll() is None:
+                self.p.kill()
+            if self.p:
+                self.p.wait()
+            shutil.rmtree(self.tmp, ignore_errors=True)
 
 
 # one request to the engine
@@ -705,8 +838,8 @@ class Window(QWidget):
             f = f.rstrip('/')
             k = self.kind_of(f)
             if k:
-                i = QListWidgetItem(QIcon.fromTheme({'html': ME, 'python': 'utilities-terminal', 'os': 'computer'}[k]), os.path.basename(f))
-                seen = sorted(glob.glob(glob.escape(f) + '/pictures/*.png'), key=os.path.getmtime) if k == 'os' else []
+                i = QListWidgetItem(QIcon.fromTheme({'html': ME, 'python': 'utilities-terminal', 'os': 'computer', 'linux': 'computer'}[k]), os.path.basename(f))
+                seen = sorted(glob.glob(glob.escape(f) + '/pictures/*.png'), key=os.path.getmtime) if k in ('os', 'linux') else []
                 if seen:   # how it looks says more than a sign
                     i.setIcon(QIcon(QPixmap(seen[-1]).scaledToHeight(int(64 * self.k), Qt.SmoothTransformation)))
                 i.setData(Qt.UserRole, f)
@@ -803,10 +936,10 @@ class Window(QWidget):
     def state(self):
         """the buttons, as the app is now"""
         on = bool(self.folder) and not self.job and not self.machine
-        self.stage.setVisible(self.kind != 'os')   # the machine has no window; its pictures come into the chat
-        self.title.setText(os.path.basename(self.folder) if self.folder else 'A new app')
+        self.stage.setVisible(self.kind not in ('os', 'linux'))   # the machine has no window; its pictures come into the chat
+        self.title.setText(os.path.basename(self.folder) if self.folder else 'A new OS' if self.kind in ('os', 'linux') else 'A new app')
         self.run_.setEnabled(on)
-        self.run_.setText({'html': 'Run again', 'python': 'Run', 'os': 'Start it again'}[self.kind])
+        self.run_.setText({'html': 'Run again', 'python': 'Run', 'os': 'Start it again', 'linux': 'Build it'}[self.kind])
         self.undo_.setEnabled(on and bool(self.olds()))
         self.menu_.setEnabled(on)
         self.menu_.setVisible(self.kind == 'html')
@@ -821,7 +954,7 @@ class Window(QWidget):
         """writes the file; the one before stays, for Undo"""
         new = not self.folder
         if new:
-            m = re.search(r'<title>(.*?)</title>', code, re.S | re.I) if self.kind == 'html' else re.search(r'"(?:Welcome to )?((?:[A-Z]\w*[ -]?){1,3} ?OS)\b', code) if self.kind == 'os' else None
+            m = re.search(r'<title>(.*?)</title>', code, re.S | re.I) if self.kind == 'html' else re.search(r'"(?:Welcome to )?((?:[A-Z]\w*[ -]?){1,3} ?OS)\b', code) if self.kind == 'os' else re.search(r'(?m)^name: *(.+?) *$', code) if self.kind == 'linux' else None
             name = html.unescape(m[1]) if m else re.sub(r'(?i)^(please |can you |could you )*(make|build|write|create)?( me)? ?(an? |the )?', '', self.chat[0]['text'])
             name = ' '.join(re.sub(r'[^\w \'&+-]', ' ', name).split())[:40].strip(' -') or 'App'
             f, i = name, 2
@@ -857,7 +990,7 @@ class Window(QWidget):
                 self.code = q.read()
             os.replace(o[-1], self.path())
             self.state()
-            self.run() if self.kind != 'python' else None
+            self.run(check=True) if self.kind != 'python' else None
             self.say.setText('The app is as it was before the last change.')
 
     # running
@@ -875,6 +1008,20 @@ class Window(QWidget):
         if not self.folder or self.job or self.machine:
             return
         self.errors = []
+        if self.kind == 'linux':
+            if not check:
+                if S.memory('MemAvailable') < 5:
+                    self.engine.stop()   # the machine needs the memory; Sierra wakes up again with the next wish
+                new = subprocess.run(['/usr/libexec/meridian-build-os', '--ready', self.folder], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode
+                if new and not self.sure('Build this OS now?\n\nIts parts come from the internet: about 1.5 GB the first time. It needs 11 GB of free space while it works, and it takes from 20 minutes to an hour. Later changes of the look take only a few minutes. You can go on using the computer.', 'Build it'):
+                    return
+            self.n += 1
+            self.checks, self.notes, self.made = False, [], ''
+            self.machine = Builder(self.n, self.talk, self.folder, not check)
+            self.say.setText('Building your OS' if not check else 'Drawing its look')
+            self.button.setText('Stop')
+            self.state()
+            return self.machine.start()
         if self.kind == 'os':
             m = re.search(r'^\s*// *keys: *(.*)', self.code)
             self.n += 1
@@ -936,11 +1083,22 @@ class Window(QWidget):
         text = self.first.toPlainText().strip()
         if not text or self.job or self.machine or not S.here():
             return
+        kind = 'html'
+        if wants_os(text):
+            small = tiny(text)
+            if small is None:
+                q = QMessageBox(QMessageBox.Question, 'Sierra Code', 'Which kind of OS shall it be?\n\nA real one for every day: built on Linux like Meridian, with a desktop, apps, your own name and look, as an ISO you can start and install.\n\nA tiny one from nothing: Sierra writes all of it, it starts in a second, and it has a few screens and commands.', parent=self)
+                a = q.addButton('A real one', QMessageBox.AcceptRole)
+                b = q.addButton('A tiny one', QMessageBox.AcceptRole)
+                q.setDefaultButton(a)
+                q.exec_()
+                small = q.clickedButton() is b
+            kind = 'os' if small else 'linux'
         self.first.clear()
         self.clean()
         self.folder = None
         self.think2.setChecked(self.think1.isChecked())
-        self.kind = 'os' if wants_os(text) else 'html'
+        self.kind = kind
         self.user(text)
 
     def change(self):
@@ -961,11 +1119,11 @@ class Window(QWidget):
 
     def ask(self, text, note='', rewrite=False):
         """text goes to the model; note is what the user reads above the answer"""
-        msgs = [dict(role='system', content=(OS + (PRESS if self.code else '') if self.kind == 'os' else PROMPT) + (CHANGE if self.code and not rewrite else ''))]
-        name = {'os': 'c'}.get(self.kind, self.kind)
+        msgs = [dict(role='system', content=(OS + (PRESS if self.code else '') if self.kind == 'os' else LINUX if self.kind == 'linux' else PROMPT) + (CHANGE if self.code and not rewrite and self.kind != 'linux' else ''))]
+        name = {'os': 'c', 'linux': 'recipe'}.get(self.kind, self.kind)
         if self.code:
             before = [m['text'] for m in self.chat[:-1] if m['role'] == 'user' and asked_keys(m['text']) is None][-4:]
-            text = 'This is the file of my app:\n```%s\n%s\n```\n%s\n%s%s' % (name, self.code, 'These wishes are already in it: %s\n' % '; '.join(x[:300] for x in before) if before else '', 'My wish now: ' + text, '\nWrite the whole new file.' if rewrite else '\nAnswer with an ```edit block.')
+            text = 'This is the %s:\n```%s\n%s\n```\n%s\n%s%s' % ('recipe of my OS' if self.kind == 'linux' else 'file of my app', name, self.code, 'These wishes are already in it: %s\n' % '; '.join(x[:300] for x in before) if before else '', 'My wish now: ' + text, '\nWrite the whole new file.' if rewrite else '\nWrite the whole recipe with this changed, and leave everything else as it is.' if self.kind == 'linux' else '\nAnswer with an ```edit block.')
             if len(text) > (self.engine.room // 2 - 400) * 2.8:
                 self.live = None
                 return self.say.setText('This app has become too long for Sierra to change. Press Undo, or start a new one.')
@@ -1012,7 +1170,7 @@ class Window(QWidget):
         said, code, kind, full = split(self.out)
         self.live.show_(self.note or said)   # what it says about a repair is too technical
         if code:
-            self.say.setText(('Changing' if kind == 'edit' else 'Writing') + (' the OS' if self.kind == 'os' else ' the app') + ', %d lines so far' % (code.count('\n') + 1))
+            self.say.setText(('Changing' if kind == 'edit' else 'Writing') + {'os': ' the OS', 'linux': ' the recipe'}.get(self.kind, ' the app') + ', %d lines so far' % (code.count('\n') + 1))
         elif not self.note:
             self.say.setText('')
 
@@ -1027,7 +1185,7 @@ class Window(QWidget):
             words = 'The app got too long, so it is not finished. Ask for something smaller, or for one part at a time.'
         elif code:
             new = edit(self.code, code) if kind == 'edit' else code.rstrip() + '\n'
-            k = self.kind if kind == 'edit' else kind
+            k = self.kind if kind == 'edit' or self.kind == 'linux' else kind
             bad = 'a place to change was not found' if new is None else whole(new, k) if k in FILES else 'it is not an app'
             if bad:
                 print(bad, file=sys.stderr)
@@ -1083,10 +1241,23 @@ class Window(QWidget):
             self.chat.append(dict(role='picture', text=os.path.basename(t)))
             self.show_picture(t)
             return
+        if kind == 'step':
+            return self.say.setText(t)
+        if kind == 'note':
+            return self.notes.append(t)
+        if kind == 'iso':
+            self.made = t
+            return
         self.off()
+        if self.kind == 'linux' and self.made:
+            t_ = 'Your OS is ready: "%s" (%.1f GB) is in its folder. Put it on a USB stick or in a virtual machine to start it, and install it from its desktop.%s' % (os.path.basename(self.made), os.path.getsize(self.made) / 1e9, ''.join('\n\n' + x for x in self.notes))
+            self.chat.append(dict(role='assistant', text=t_))
+            self.rows.insertWidget(self.rows.count() - 1, self.bubble('assistant', t_))
         self.save()
         if kind == 'os-good':
-            self.say.setText('')
+            self.say.setText('' if self.kind != 'linux' or self.made else 'This is its wallpaper and logo. Say what to change, or press Build it.')
+        elif self.kind == 'linux':
+            self.say.setText('That did not work: %s' % t)
         elif kind == 'os-bad' and self.checks and self.repairs < 2:
             self.repairs += 1
             self.ask('I tried the OS and %s. Find the cause and repair it.' % t, 'I found a mistake in it, and I am repairing it.')
