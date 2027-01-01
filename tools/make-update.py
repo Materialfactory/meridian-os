@@ -8,7 +8,7 @@ REPO = os.path.dirname(os.path.abspath(__file__)) + '/..'
 root, out, version = sys.argv[1].rstrip('/'), sys.argv[2], sys.argv[3]
 assert re.fullmatch(r'\d+(\.\d+)*', version), 'the version must be a number such as 2.2'
 # made by 2-brand.sh, not copied from files/
-MADE = ('usr/share/icons/Meridian*', 'usr/share/plasma/look-and-feel/org.meridian.*', 'usr/lib/x86_64-linux-gnu/qt5/plugins/styles/libmeridianstyle.so',
+MADE = ('usr/lib/meridian-sierra', 'usr/share/icons/Meridian*', 'usr/share/plasma/look-and-feel/org.meridian.*', 'usr/lib/x86_64-linux-gnu/qt5/plugins/styles/libmeridianstyle.so',
         'usr/share/plasma/plasmoids/org.kde.plasma.appmenu/contents/ui/main.qml', 'etc/xdg/kdeglobals', 'etc/lsb-release', 'usr/lib/os-release', 'etc/issue',
         'etc/systemd/system/sddm.service', 'etc/systemd/system/systemd-timesyncd.service', 'etc/systemd/system/systemd-resolved.service')
 # only on the USB stick, see meridian-finish-install

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Sierra
+GenericName=AI assistant
+Comment=Ask questions and get help with writing. Runs only on this computer, without an account
+Exec=meridian-sierra
+Icon=meridian-sierra
+Categories=Qt;Utility;
+Keywords=ai;assistant;chat;question;write;

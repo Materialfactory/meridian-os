@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 [ "$(id -u)" = 0 ] || { echo "Run this with sudo."; exit 1; }
-apt-get install -y --no-install-recommends debootstrap squashfs-tools xorriso mtools dosfstools grub-common imagemagick xvfb g++ pkg-config qtbase5-dev
+apt-get install -y --no-install-recommends debootstrap squashfs-tools xorriso mtools dosfstools grub-common imagemagick xvfb g++ pkg-config qtbase5-dev git cmake ninja-build
 ./1-base.sh
 ./2-brand.sh
 ./2b-warm.sh

@@ -1,0 +1,1134 @@
+#!/usr/bin/python3
+"""Sierra: an AI assistant that runs on this computer alone. It only does something while its window is open. The engine is llama.cpp (/usr/lib/meridian-sierra); the model,
+Qwen3.5 in a size that fits the computer, is downloaded once when the user asks for it, from Docker's public library and without an account.
+  meridian-sierra            opens the window
+  meridian-sierra --remove   deletes the model and the chats and takes Sierra out of the start menu; starting it again from a terminal brings it back"""
+import ast, ctypes, datetime, glob, hashlib, http.client, json, math, operator, os, re, secrets, shutil, signal, socket, subprocess, sys, threading, time, urllib.error, urllib.request
+from PyQt5.QtCore import QEvent, QObject, QSize, Qt, QTimer, QUrl, pyqtSignal
+from PyQt5.QtGui import QColor, QDesktopServices, QFont, QIcon, QKeySequence, QPalette, QTextCursor, QTextDocument, QTextFormat
+from PyQt5.QtNetwork import QLocalServer, QLocalSocket
+from PyQt5.QtWidgets import (QApplication, QButtonGroup, QFileDialog, QFrame, QGridLayout, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMenu, QMessageBox, QPlainTextEdit, QProgressBar,
+                             QPushButton, QRadioButton, QScrollArea, QShortcut, QSizePolicy, QStackedWidget, QTextBrowser, QToolButton, QVBoxLayout, QWidget)
+
+ENGINE = '/usr/lib/meridian-sierra/llama-server'
+HOME = os.path.join(os.environ.get('XDG_DATA_HOME') or os.path.expanduser('~/.local/share'), 'meridian-sierra')
+CHATS, MODELS = HOME + '/chats', HOME + '/models'
+HIDE = os.path.join(os.path.dirname(HOME), 'applications/meridian-sierra.desktop')
+GB = 1000 ** 3
+# name, what it is like, file, size, checksum (also its address), memory the computer should have, memory it takes
+SIZES = (
+    ('Small', 'Fast, also on older computers. Good for short questions; makes the most mistakes.', 'sierra-small.gguf', 532517120, 'bd258782e35f7f458f8aced1adc053e6e92e89bc735ba3be89d38a06121dc517', 3.4, 1.2),
+    ('Medium', 'For everyday questions and short texts.', 'sierra-medium.gguf', 1280835840, 'aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223', 5.5, 2.2),
+    ('Large', 'Thinks better and writes better. Needs a fairly new computer.', 'sierra-large.gguf', 2740937888, '00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4', 7.4, 3.9),
+    ('Extra large', 'The best answers. Needs a fast computer with a lot of memory.', 'sierra-extra-large.gguf', 5680522464, '03b74727a860a56338e042c4420bb3f04b2fec5734175f4cb9fa853daf52b7e8', 15, 7.2))
+REPO = 'ai/qwen3.5'
+LIVE = os.path.isdir('/run/casper') or 'boot=casper' in open('/proc/cmdline').read()   # from the USB stick everything is kept in memory
+
+
+def memory(key='MemTotal'):
+    with open('/proc/meminfo') as f:
+        return int(re.search(key + r':\s+(\d+)', f.read()).group(1)) * 1024 / GB
+
+
+def fits(s):
+    return memory() - (s[3] / GB if LIVE else 0) >= s[5]
+
+
+def here():
+    """the model that is on this computer"""
+    for s in reversed(SIZES):
+        try:
+            if os.path.getsize(MODELS + '/' + s[2]) == s[3]:
+                return s
+        except OSError:
+            pass
+
+
+def nice(n):
+    return '%.1f GB' % (n / GB) if n >= GB else '%d MB' % (n / 1e6)
+
+
+# what Sierra can use besides its own words
+
+OPS = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul, ast.Div: operator.truediv, ast.FloorDiv: operator.floordiv, ast.Mod: operator.mod, ast.USub: operator.neg, ast.UAdd: operator.pos}
+NAMES = {'sqrt': math.sqrt, 'sin': math.sin, 'cos': math.cos, 'tan': math.tan, 'log': math.log, 'log10': math.log10, 'exp': math.exp, 'abs': abs, 'round': round, 'floor': math.floor, 'ceil': math.ceil, 'min': min, 'max': max}
+
+
+def calculate(text):
+    def go(n):
+        if isinstance(n, ast.Expression):
+            return go(n.body)
+        if isinstance(n, ast.Constant) and type(n.value) in (int, float):
+            return n.value
+        if isinstance(n, ast.BinOp) and isinstance(n.op, ast.Pow):
+            a, b = go(n.left), go(n.right)
+            if abs(b) > 1000 or (abs(a) > 1 and abs(b) * math.log2(abs(a)) > 4000):
+                raise ValueError('too big')
+            return a ** b
+        if isinstance(n, ast.BinOp) and type(n.op) in OPS:
+            return OPS[type(n.op)](go(n.left), go(n.right))
+        if isinstance(n, ast.UnaryOp) and type(n.op) in OPS:
+            return OPS[type(n.op)](go(n.operand))
+        if isinstance(n, ast.Name) and n.id in ('pi', 'e'):
+            return getattr(math, n.id)
+        if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id in NAMES and not n.keywords:
+            return NAMES[n.func.id](*map(go, n.args))
+        raise ValueError('not a sum')
+    text = text[:300].replace('^', '**').replace('×', '*').replace('÷', '/').replace('−', '-')
+    v = go(ast.parse(text.strip(), mode='eval'))
+    return '%.12g' % v if isinstance(v, float) else str(v)
+
+
+def programs():
+    """name in the start menu -> file; what the user can open there"""
+    known = {'org.kde.kcalc': 'Calculator', 'org.kde.kolourpaint': 'Paint', 'org.kde.kwrite': 'Notes', 'org.kde.spectacle': 'Screenshot', 'org.kde.konsole': 'Terminal', 'org.kde.gwenview': 'Photos', 'org.kde.okular': 'Documents',
+             'org.kde.discover': 'App store', 'org.kde.plasma-systemmonitor': 'System Monitor', 'org.kde.dolphin': 'Files', 'org.kde.falkon': 'Browser', 'systemsettings': 'Settings', 'org.kde.ark': 'Archives'}
+    out = {}
+    for d in ('/usr/share/applications', '/usr/local/share/applications', '/var/lib/snapd/desktop/applications', os.path.dirname(HIDE)):
+        for f in sorted(glob.glob(d + '/*.desktop')):
+            try:
+                with open(f, encoding='utf-8') as q:
+                    t = q.read().split('\n[', 2)[0]
+            except (OSError, UnicodeDecodeError):
+                continue
+            get = lambda k: (re.search(r'(?m)^%s=(.*)$' % k, t) or [None, ''])[1].strip()
+            only = [x for x in get('OnlyShowIn').split(';') if x]
+            if get('Type') != 'Application' or 'true' in (get('NoDisplay').lower(), get('Hidden').lower()) or (only and 'KDE' not in only) or 'KDE' in get('NotShowIn').split(';'):
+                continue
+            b = os.path.basename(f)[:-8]
+            if b not in ('meridian-sierra', 'kdesystemsettings'):
+                out.setdefault(known.get(b, get('Name')), f)
+    return out
+
+
+def status():
+    out = [datetime.datetime.now().strftime('It is %A, %d %B %Y, %H:%M.')]
+    u = shutil.disk_usage(os.path.expanduser('~'))
+    out.append('Drive: %s free of %s.' % (nice(u.free), nice(u.total)))
+    out.append('Memory: %.1f GB free of %.1f GB.' % (memory('MemAvailable'), memory()))
+    for b in glob.glob('/sys/class/power_supply/BAT*'):
+        try:
+            out.append('Battery: %s %%, %s.' % (open(b + '/capacity').read().strip(), open(b + '/status').read().strip().lower()))
+        except OSError:
+            pass
+    return ' '.join(out)
+
+
+def tool(name, what, **p):
+    return dict(type='function', function=dict(name=name, description=what, parameters=dict(type='object', properties=p, required=list(p))))
+
+
+def prompt():
+    try:
+        with open('/etc/lsb-release') as f:
+            v = re.search(r'DISTRIB_DESCRIPTION="(.*)"', f.read())[1]
+    except (OSError, TypeError):
+        v = 'Meridian OS'
+    return ('You are Sierra, the assistant program of %s, a Linux system based on Ubuntu 24.04 with the KDE Plasma desktop. You are made from the open model Qwen3.5 and run only on the user\'s own computer. '
+            'You have no internet, cannot see the screen or the files of the user, and cannot change settings. Answer in the language of the user, in plain words, and keep it short unless more is asked for. '
+            'When you are not sure, say so instead of guessing. Never use LaTeX. Use the tool calculate for every sum. '
+            'Facts about Meridian OS: programs are found in the start menu at the bottom left of the dock, or with the Meta key. Settings for the look, themes, wallpaper, boot screen and updates of Meridian OS are in Meridian Mixer. '
+            'More programs come from the App store, or from the Terminal with "sudo apt install NAME". Meridian Backup saves files to another drive, Restore Points undo changes of settings, Meridian Share sends files to a phone, '
+            'Meridian Recorder records the screen, Screen Time shows how long programs are used, Meridian Storage shows what fills the drive, and Check-up looks for problems.' % v)
+
+
+class Talk(QObject):
+    loaded = pyqtSignal(object, float, str)   # a download: size, how far, words
+    ready = pyqtSignal(int)
+    words = pyqtSignal(int, str, str)   # which answer, kind, text
+
+
+def fetch(size, talk, stop):
+    """the model; goes on where it was interrupted, and is only used when its checksum is right"""
+    path = MODELS + '/' + size[2]
+    part = path + '.part'
+    try:
+        os.makedirs(MODELS, mode=0o700, exist_ok=True)
+        have, h = 0, hashlib.sha256()
+        if os.path.exists(part):
+            with open(part, 'rb') as f:
+                while b := f.read(1 << 20):
+                    h.update(b)
+                    have += len(b)
+                    if stop.is_set():
+                        return talk.loaded.emit(size, -1, '')
+        if have > size[3]:
+            os.unlink(part)
+            have, h = 0, hashlib.sha256()
+        if shutil.disk_usage(MODELS).free < size[3] - have + GB:
+            return talk.loaded.emit(size, -1, 'There is not enough room on the drive. This needs %s and 1 GB to spare.' % nice(size[3] - have))
+
+        class Away(urllib.request.HTTPRedirectHandler):   # the pass is for the library, not for the server it sends us to
+            def redirect_request(self, *a):
+                r = super().redirect_request(*a)
+                if r:
+                    r.headers.pop('Authorization', None)
+                    if not r.full_url.startswith('https://'):
+                        raise urllib.error.URLError('not a safe address')
+                return r
+        net = urllib.request.build_opener(Away)
+        tries = 0
+        while have < size[3]:
+            try:
+                with net.open('https://auth.docker.io/token?service=registry.docker.io&scope=repository:%s:pull' % REPO, timeout=30) as r:
+                    key = json.load(r)['token']
+                q = urllib.request.Request('https://registry-1.docker.io/v2/%s/blobs/sha256:%s' % (REPO, size[4]), headers={'Authorization': 'Bearer ' + key, 'Range': 'bytes=%d-' % have})
+                with net.open(q, timeout=30) as r, open(part, 'ab') as f:
+                    if have and r.status != 206:
+                        f.truncate(0)
+                        have, h = 0, hashlib.sha256()
+                    told, mark, since = 0, have, time.monotonic()
+                    while have < size[3]:
+                        b = r.read(1 << 18)
+                        if stop.is_set():
+                            return talk.loaded.emit(size, -1, '')
+                        if not b:
+                            break
+                        f.write(b)
+                        h.update(b)
+                        have += len(b)
+                        tries = 0
+                        now = time.monotonic()
+                        if now - told > .3:
+                            told = now
+                            speed = (have - mark) / max(.1, now - since)
+                            left = (size[3] - have) / max(1, speed)
+                            talk.loaded.emit(size, have / size[3], '%s of %s, %s' % (nice(have), nice(size[3]), 'about %d minutes left' % round(left / 60) if left > 90 else 'about a minute left' if left > 45 else 'almost done'))
+            except (OSError, http.client.HTTPException, ValueError, KeyError) as e:
+                print(e, file=sys.stderr)
+                if getattr(e, 'errno', None) == 28:
+                    return talk.loaded.emit(size, -1, 'The drive is full.')
+            if have < size[3]:
+                tries += 1
+                if tries > 5:
+                    return talk.loaded.emit(size, -1, 'The connection was lost. Press the button again to go on where it stopped.' if have else 'The download did not start. Is this computer connected to the internet?')
+                talk.loaded.emit(size, have / size[3], 'Connecting again')
+                if stop.wait(min(20, 2 ** tries)):
+                    return talk.loaded.emit(size, -1, '')
+        if h.hexdigest() != size[4]:
+            os.unlink(part)
+            return talk.loaded.emit(size, -1, 'The file did not arrive in order, so it was deleted. Please try again.')
+        os.replace(part, path)
+        for s in SIZES:   # one is enough
+            for x in ('', '.part'):
+                if s is not size and os.path.exists(MODELS + '/' + s[2] + x):
+                    os.unlink(MODELS + '/' + s[2] + x)
+        talk.loaded.emit(size, 1, '')
+    except OSError as e:
+        print(e, file=sys.stderr)
+        talk.loaded.emit(size, -1, 'That did not work: %s' % (e.strerror or e))
+
+
+class Line(http.client.HTTPConnection):
+    """to the engine, through a file only this user can open"""
+    def __init__(self, path, wait=900):
+        super().__init__('localhost')
+        self.path, self.wait = path, wait
+
+    def connect(self):
+        self.sock = socket.socket(socket.AF_UNIX)
+        self.sock.settimeout(self.wait)
+        self.sock.connect(self.path)
+
+
+class Engine:
+    def __init__(self, talk):
+        self.talk, self.p, self.up, self.turn = talk, None, False, 0
+        self.room = 8192 if memory() > 7 else 4096
+        d = os.environ.get('XDG_RUNTIME_DIR') or HOME
+        self.sock = d + '/meridian-sierra.sock'
+
+    def start(self, size):
+        """in the main thread: the engine ends with the thread that started it"""
+        self.stop()
+        try:
+            os.unlink(self.sock)
+        except OSError:
+            pass
+        self.turn += 1
+        turn, me, libc = self.turn, os.getpid(), ctypes.CDLL(None)
+
+        def mine():
+            libc.prctl(1, signal.SIGTERM)   # never stays behind
+            os.umask(0o077)
+            os.nice(5)
+            if os.getppid() != me:
+                os._exit(1)
+        cores = max(1, min(16, len(os.sched_getaffinity(0)), self.cores()))
+        self.p = subprocess.Popen([ENGINE, '-m', MODELS + '/' + size[2], '--host', self.sock, '-c', str(self.room), '-np', '1', '-t', str(cores), '--no-ui', '--offline', '--no-slots', '--no-mmap', '--cache-ram', '0',
+                                   '--sleep-idle-seconds', '600', '--log-disable'], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, preexec_fn=mine, cwd='/')
+        threading.Thread(target=self.look, args=(self.p, turn), daemon=True).start()
+
+    def cores(self):
+        """real ones; two threads on one do not help"""
+        try:
+            return len({open(f).read() for f in glob.glob('/sys/devices/system/cpu/cpu[0-9]*/topology/thread_siblings_list')}) or 99
+        except OSError:
+            return 99
+
+    def look(self, p, turn):
+        end = time.monotonic() + 600
+        while p.poll() is None and time.monotonic() < end:
+            try:
+                c = Line(self.sock, 10)
+                c.request('GET', '/health')
+                r = c.getresponse()
+                r.read()
+                if r.status == 200:
+                    if turn == self.turn:
+                        self.up = True
+                        self.talk.ready.emit(1)
+                    return
+            except (OSError, http.client.HTTPException):
+                pass
+            time.sleep(.25)
+        if turn == self.turn:
+            self.talk.ready.emit(0)
+
+    def stop(self):
+        self.up = False
+        self.turn += 1
+        if self.p:
+            self.p.terminate()
+            try:
+                self.p.wait(3)
+            except subprocess.TimeoutExpired:
+                self.p.kill()
+                self.p.wait()
+            self.p = None
+
+
+class Answer(threading.Thread):
+    """one answer: the words as they come, and the tools in between"""
+    def __init__(self, n, engine, talk, chat, apps, think):
+        super().__init__(daemon=True)
+        self.n, self.engine, self.talk, self.apps, self.think = n, engine, talk, apps, think
+        self.msgs, self.halt, self.line = chat, threading.Event(), None
+        self.tools = [tool('calculate', 'Works out a sum exactly.', expression=dict(type='string', description='such as (17*24)/3 or sqrt(2)')),
+                      tool('computer_status', 'Tells date, time, free drive space, free memory and battery of this computer.'),
+                      tool('open_program', 'Opens a program. Only when the user asks to open or start one.', name=dict(type='string', enum=sorted(apps)))]
+
+    def stop(self):
+        self.halt.set()
+        try:
+            self.line.sock.shutdown(socket.SHUT_RDWR)
+        except (AttributeError, OSError):
+            pass
+
+    def fit(self, head):
+        """as much of the chat as there is room for; the newest messages stay"""
+        room, out = int((self.engine.room - 1400) * 2.6) - len(head), []
+        for m in reversed(self.msgs):
+            t = m['text']
+            if out and (room - len(t) < 0 or len(out) > 40):
+                break
+            out.insert(0, dict(role=m['role'], content=t[:max(2000, room)]))
+            room -= len(t)
+        while out and out[0]['role'] != 'user':
+            out.pop(0)
+        return [dict(role='system', content=head)] + out
+
+    def run(self):
+        say = lambda kind, t='': self.talk.words.emit(self.n, kind, t)
+        try:
+            send = self.fit(prompt())
+            for turn in range(5):
+                text, calls, why = self.once(send, say, turn < 4)
+                if self.halt.is_set():
+                    return say('end')
+                if not calls:
+                    return say('end', 'length' if why == 'length' else '')
+                send.append(dict(role='assistant', content=text, tool_calls=[dict(id=c['id'], type='function', function=dict(name=c['name'], arguments=c['args'])) for c in calls]))
+                for c in calls:
+                    send.append(dict(role='tool', tool_call_id=c['id'], content=self.use(c, say)))
+            say('end')
+        except (OSError, http.client.HTTPException, ValueError, KeyError) as e:
+            if self.halt.is_set():
+                say('end')
+            else:
+                print(repr(e), file=sys.stderr)
+                say('bad', 'Sierra stopped in the middle. Maybe the computer ran out of memory; closing other programs or a smaller size helps.')
+
+    def once(self, send, say, tools):
+        d = dict(messages=send, stream=True, cache_prompt=True, max_tokens=3000 if self.think else 1200, temperature=.6, top_p=.95, top_k=20, chat_template_kwargs=dict(enable_thinking=self.think))
+        if self.think:
+            d['thinking_budget_tokens'] = 1500
+        if tools:
+            d['tools'] = self.tools
+        self.line = Line(self.engine.sock)
+        self.line.request('POST', '/v1/chat/completions', json.dumps(d), {'Content-Type': 'application/json'})
+        r = self.line.getresponse()
+        if r.status != 200:
+            raise ValueError(r.read()[:400])
+        text, calls, why = '', {}, ''
+        for ln in r:
+            if self.halt.is_set():
+                break
+            if not ln.startswith(b'data: ') or ln.startswith(b'data: [DONE]'):
+                continue
+            j = json.loads(ln[6:])
+            if 'error' in j:
+                raise ValueError(j['error'])
+            if not j.get('choices'):
+                continue
+            c = j['choices'][0]
+            why = c.get('finish_reason') or why
+            m = c.get('delta') or {}
+            if m.get('reasoning_content'):
+                say('think', m['reasoning_content'])
+            if m.get('content'):
+                text += m['content']
+                say('text', m['content'])
+            for t in m.get('tool_calls') or ():
+                k = calls.setdefault(t.get('index', 0), dict(id=t.get('id') or secrets.token_hex(6), name='', args=''))
+                k['name'] += (t.get('function') or {}).get('name') or ''
+                k['args'] += (t.get('function') or {}).get('arguments') or ''
+        self.line.close()
+        return text, list(calls.values()), why
+
+    def use(self, c, say):
+        try:
+            a = json.loads(c['args'] or '{}')
+            if c['name'] == 'calculate':
+                v = calculate(str(a['expression']))
+                say('note', '%s = %s' % (str(a['expression'])[:120], v))
+                return v
+            if c['name'] == 'computer_status':
+                return status()
+            if c['name'] == 'open_program' and a['name'] in self.apps:
+                subprocess.Popen(['kioclient5', 'exec', self.apps[a['name']]], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+                say('note', 'Opened %s' % a['name'])
+                return 'It is open now.'
+            return 'There is no such thing here.'
+        except (ValueError, KeyError, TypeError, SyntaxError, ArithmeticError, RecursionError, OSError) as e:
+            return 'That did not work: %s' % e
+
+
+# the window
+
+def label(words='', big=1.0, bold=False, soft=False, **k):
+    w = QLabel(words, wordWrap=True, textFormat=Qt.PlainText, **k)
+    f = QFont(w.font())
+    f.setPointSizeF(f.pointSizeF() * big)
+    if bold:
+        f.setWeight(QFont.DemiBold)
+    w.setFont(f)
+    if soft:
+        p = w.palette()
+        c = p.color(p.WindowText)
+        c.setAlphaF(.72)
+        p.setColor(p.WindowText, c)
+        w.setPalette(p)
+    return w
+
+
+class Words(QTextBrowser):
+    """the text of one message, as high as it is"""
+    def __init__(self, mine):
+        super().__init__(frameShape=QFrame.NoFrame)
+        self.mine = mine
+        self.setOpenLinks(False)
+        self.anchorClicked.connect(self.go)
+        self.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.setLineWrapMode(QTextBrowser.WidgetWidth)
+        self.setWordWrapMode(4)   # also inside a word that is too long
+        self.setFocusPolicy(Qt.ClickFocus)
+        self.document().setDocumentMargin(0)
+        self.colours()
+
+    def colours(self):
+        p = QApplication.palette()
+        p.setColor(QPalette.Base, QColor(0, 0, 0, 0))
+        if self.mine:
+            p.setColor(QPalette.Text, QColor('#ffffff'))
+            p.setColor(QPalette.Highlight, QColor('#0b2f78'))
+        self.setPalette(p)
+        self.viewport().setAutoFillBackground(False)
+
+    def loadResource(self, *_):   # pictures an answer names are never fetched
+        return None
+
+    def go(self, url):
+        if url.scheme() in ('http', 'https'):
+            QDesktopServices.openUrl(url)
+
+    def put(self, text):
+        if self.mine:
+            self.setPlainText(text)
+        else:
+            self.document().setMarkdown(text, QTextDocument.MarkdownFeatures(QTextDocument.MarkdownDialectGitHub | QTextDocument.MarkdownNoHTML))
+            dark = QApplication.palette().window().color().lightness() < 128
+            b = self.document().begin()
+            while b.isValid():
+                f = b.blockFormat()
+                if f.hasProperty(QTextFormat.BlockCodeLanguage) or f.hasProperty(QTextFormat.BlockCodeFence):
+                    f.setBackground(QColor('#0d1428' if dark else '#e4eaf5'))
+                    f.setLeftMargin(0)
+                elif not b.textList():
+                    f.setBottomMargin(8 if b.next().isValid() else 0)
+                    f.setTopMargin(0)
+                QTextCursor(b).setBlockFormat(f)
+                b = b.next()
+        self.fit()
+
+    def fit(self):
+        self.document().setTextWidth(self.viewport().width())
+        h = int(self.document().size().height()) + 3
+        if h != self.height():
+            self.setFixedHeight(h)
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        self.fit()
+
+    def wheelEvent(self, e):
+        e.ignore()   # the whole chat moves
+
+
+class Message(QWidget):
+    def __init__(self, role, text='', file='', notes=()):
+        super().__init__()
+        self.role, self.text = role, text
+        h = QHBoxLayout(self)
+        h.setContentsMargins(0, 0, 0, 0)
+        h.setSpacing(12)
+        self.box = QFrame(objectName='mine' if role == 'user' else 'its')
+        v = QVBoxLayout(self.box)
+        v.setSpacing(6)
+        self.note = label('', .93, soft=True)
+        self.words = Words(role == 'user')
+        if role == 'user':
+            v.setContentsMargins(15, 11, 15, 11)
+            self.box.setStyleSheet('#mine{background:#2563d6;border-radius:16px}#mine QLabel{color:#dbe7ff}')
+            h.addStretch(1)
+            h.addWidget(self.box, 4)
+            if file:
+                self.note.setText('With the file %s' % file)
+        else:
+            v.setContentsMargins(0, 4, 0, 0)
+            pic = QLabel()
+            pic.setPixmap(QIcon.fromTheme('meridian-sierra').pixmap(34, 34))
+            h.addWidget(pic, 0, Qt.AlignTop)
+            h.addWidget(self.box, 1)
+            self.note.setText('\n'.join(notes))
+        v.addWidget(self.note)
+        self.note.setVisible(bool(self.note.text()))
+        v.addWidget(self.words)
+        if role != 'user':
+            r = QHBoxLayout()
+            self.copy = QToolButton(text='Copy', icon=QIcon.fromTheme('edit-copy'), toolButtonStyle=Qt.ToolButtonTextBesideIcon, autoRaise=True, visible=False)
+            self.copy.clicked.connect(self.take)
+            r.addWidget(self.copy)
+            r.addStretch(1)
+            v.addLayout(r)
+        if text:
+            self.show_(text, True)
+
+    def take(self):
+        QApplication.clipboard().setText(self.text)
+        self.copy.setText('Copied')
+        QTimer.singleShot(1500, lambda: self.copy.setText('Copy'))
+
+    def show_(self, text, done=False):
+        self.text = text
+        self.words.put(text)
+        if done and self.role != 'user':
+            self.copy.setVisible(bool(text))
+
+
+class Input(QPlainTextEdit):
+    send = pyqtSignal()
+    file = pyqtSignal(str)
+
+    def __init__(self):
+        super().__init__(placeholderText='Ask Sierra something', frameShape=QFrame.NoFrame, tabChangesFocus=True)
+        self.setAccessibleName('Your message')
+        self.textChanged.connect(self.fit)
+        self.fit()
+
+    def fit(self):
+        n = max(1, min(7, int(self.document().size().height())))
+        self.setFixedHeight(n * self.fontMetrics().lineSpacing() + 14)
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        self.fit()
+
+    def keyPressEvent(self, e):
+        if e.key() in (Qt.Key_Return, Qt.Key_Enter) and not e.modifiers() & (Qt.ShiftModifier | Qt.ControlModifier):
+            self.send.emit()
+        elif e.key() in (Qt.Key_Return, Qt.Key_Enter):
+            self.insertPlainText('\n')
+        else:
+            super().keyPressEvent(e)
+
+    def canInsertFromMimeData(self, m):
+        return m.hasUrls() or super().canInsertFromMimeData(m)
+
+    def insertFromMimeData(self, m):
+        f = [u.toLocalFile() for u in m.urls() if u.isLocalFile()]
+        self.file.emit(f[0]) if f else self.insertPlainText(m.text())
+
+
+class Setup(QWidget):
+    """what Sierra is, and the one download it needs"""
+    done = pyqtSignal()
+    back = pyqtSignal()
+
+    def __init__(self, talk):
+        super().__init__()
+        self.talk, self.stop, self.busy = talk, None, False
+        talk.loaded.connect(self.moved)
+        out = QVBoxLayout(self)
+        out.setContentsMargins(0, 0, 0, 0)
+        area = QScrollArea(widgetResizable=True, frameShape=QFrame.NoFrame)
+        out.addWidget(area)
+        inner = QWidget()
+        area.setWidget(inner)
+        row = QHBoxLayout(inner)
+        row.setContentsMargins(28, 22, 28, 22)
+        row.addStretch(1)
+        mid = QWidget(maximumWidth=int(640 * scale()))
+        mid.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
+        row.addWidget(mid, 20)
+        row.addStretch(1)
+        v = QVBoxLayout(mid)
+        v.setSpacing(10)
+        top = QHBoxLayout()
+        top.setSpacing(18)
+        pic = QLabel()
+        pic.setPixmap(QIcon.fromTheme('meridian-sierra').pixmap(88, 88))
+        top.addWidget(pic, 0, Qt.AlignTop)
+        t = QVBoxLayout()
+        t.addWidget(label('Sierra', 2, True))
+        t.addWidget(label('An AI assistant that runs only on this computer. No account and no key, and nothing you write is sent anywhere.', 1.05))
+        top.addLayout(t, 1)
+        v.addLayout(top)
+        v.addSpacing(8)
+        v.addWidget(label('Choose a size. It is downloaded once; after that Sierra works without the internet.', 1, True))
+        self.group, self.buttons = QButtonGroup(self), []
+        best = max([i for i, s in enumerate(SIZES[:3]) if fits(s)] or [0])   # extra large only for those who want to wait for it
+        for i, s in enumerate(SIZES):
+            b = QRadioButton('%s, %s%s' % (s[0], nice(s[3]), '  (suits this computer)' if i == best and fits(s) else ''))
+            f = b.font()
+            f.setWeight(QFont.DemiBold)
+            b.setFont(f)
+            b.setEnabled(fits(s))
+            self.group.addButton(b, i)
+            self.buttons.append(b)
+            v.addWidget(b)
+            w = label(s[1] if fits(s) else 'This computer has too little memory for it.', soft=True)
+            w.setContentsMargins(26, 0, 0, 4)
+            v.addWidget(w)
+        self.buttons[best].setChecked(True)
+        if LIVE:
+            v.addWidget(label('Meridian OS is running from the USB stick, so the download is gone after a restart.'))
+        self.bar = QProgressBar(maximum=1000, textVisible=False, visible=False)
+        self.say = label('')
+        v.addWidget(self.bar)
+        v.addWidget(self.say)
+        r = QHBoxLayout()
+        self.go, self.no = QPushButton('Download'), QPushButton('Back')
+        for b in (self.go, self.no):
+            b.setMinimumSize(120, 38)
+            r.addWidget(b)
+        self.go.setDefault(True)
+        r.addStretch(1)
+        v.addLayout(r)
+        v.addSpacing(6)
+        v.addWidget(label('Sierra is smaller than the big AIs on the internet and makes more mistakes. Check what matters. It is made from the open model Qwen3.5 by Alibaba Cloud and the engine llama.cpp; '
+                          'the download comes from Docker Hub, which sees the address of this computer, as with every download.', .93, soft=True))
+        v.addStretch(1)
+        self.go.clicked.connect(self.start)
+        self.no.clicked.connect(self.leave)
+        self.fresh()
+
+    def fresh(self):
+        h = here()
+        if h:
+            self.buttons[SIZES.index(h)].setChecked(True)
+        self.no.setVisible(bool(h) or self.busy)
+        self.no.setText('Stop' if self.busy else 'Back')
+        self.go.setVisible(not self.busy)
+        for b, s in zip(self.buttons, SIZES):
+            b.setEnabled(not self.busy and fits(s))
+        if not any(fits(s) for s in SIZES):
+            self.go.setEnabled(False)
+            self.say.setText('This computer has too little memory for Sierra. It needs 4 GB%s.' % (' when Meridian OS is installed, and more from the USB stick' if LIVE else ''))
+
+    def start(self):
+        s = SIZES[self.group.checkedId()]
+        if s is here():
+            return self.back.emit()
+        self.busy, self.stop = True, threading.Event()
+        self.bar.setValue(0)
+        self.bar.show()
+        self.say.setText('Connecting')
+        self.fresh()
+        threading.Thread(target=fetch, args=(s, self.talk, self.stop), daemon=True).start()
+
+    def leave(self):
+        if self.busy:
+            self.stop.set()
+            self.no.setEnabled(False)
+        else:
+            self.back.emit()
+
+    def moved(self, size, far, words):
+        self.say.setText(words)
+        if 0 <= far < 1:
+            return self.bar.setValue(int(far * 1000))
+        self.busy = False
+        self.bar.hide()
+        self.no.setEnabled(True)
+        self.fresh()
+        if far == 1:
+            self.done.emit()
+
+
+def scale():
+    return max(1, QApplication.font().pointSizeF() / 10)
+
+
+class Window(QWidget):
+    def __init__(self):
+        super().__init__()
+        self.setWindowTitle('Sierra')
+        k, free = scale(), QApplication.primaryScreen().availableGeometry()
+        self.resize(min(int(960 * k), free.width() - 20), min(int(680 * k), free.height() - 44))
+        self.talk = Talk()
+        self.talk.ready.connect(self.ready)
+        self.talk.words.connect(self.came)
+        self.engine, self.answer, self.n, self.file, self.waiting = Engine(self.talk), None, 0, None, False
+        self.chat, self.id, self.live, self.notes, self.thought = [], None, None, [], 0
+        self.apps = programs()
+        os.makedirs(CHATS, mode=0o700, exist_ok=True)
+        os.chmod(HOME, 0o700)
+        h = QHBoxLayout(self)
+        h.setContentsMargins(0, 0, 0, 0)
+        h.setSpacing(0)
+        self.pages = QStackedWidget()
+        h.addWidget(self.pages)
+        self.setup = Setup(self.talk)
+        self.setup.done.connect(self.begin)
+        self.setup.back.connect(lambda: self.pages.setCurrentIndex(1))
+        self.pages.addWidget(self.setup)
+        self.pages.addWidget(self.desk(k))
+        self.draw = QTimer(self, interval=70, singleShot=True, timeout=self.paint)
+        QShortcut(QKeySequence.New, self, self.new)
+        QShortcut(Qt.Key_Escape, self, self.halt)
+        self.fill()
+        self.new()
+        if here():
+            self.begin()
+        else:
+            self.pages.setCurrentIndex(0)
+
+    def desk(self, k):
+        w = QWidget()
+        h = QHBoxLayout(w)
+        h.setContentsMargins(14, 14, 14, 14)
+        h.setSpacing(14)
+        side = QVBoxLayout()
+        side.setSpacing(8)
+        new = QPushButton(QIcon.fromTheme('list-add'), 'New chat')
+        new.setMinimumHeight(38)
+        new.clicked.connect(self.new)
+        side.addWidget(new)
+        self.list = QListWidget(textElideMode=Qt.ElideRight, contextMenuPolicy=Qt.CustomContextMenu)
+        self.list.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.list.setAccessibleName('Earlier chats')
+        self.list.itemClicked.connect(lambda i: self.open(i.data(Qt.UserRole)))
+        self.list.itemActivated.connect(lambda i: self.open(i.data(Qt.UserRole)))
+        self.list.customContextMenuRequested.connect(self.more)
+        side.addWidget(self.list, 1)
+        opt = QToolButton(text='Options', icon=QIcon.fromTheme('configure'), toolButtonStyle=Qt.ToolButtonTextBesideIcon, popupMode=QToolButton.InstantPopup, autoRaise=True)
+        menu = QMenu(opt)
+        menu.addAction('Change the size of Sierra', self.size)
+        menu.addAction('Delete this chat', lambda: self.delete(self.id))
+        menu.addAction('Delete all chats', self.clear)
+        menu.addSeparator()
+        menu.addAction('Remove Sierra from this computer', self.remove)
+        opt.setMenu(menu)
+        side.addWidget(opt)
+        left = QWidget()
+        side.setContentsMargins(0, 0, 0, 0)
+        left.setLayout(side)
+        left.setFixedWidth(int(205 * k))
+        self.left = left
+        h.addWidget(left)
+        v = QVBoxLayout()
+        v.setSpacing(10)
+        h.addLayout(v, 1)
+        self.area = QScrollArea(widgetResizable=True, frameShape=QFrame.NoFrame)
+        self.area.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        bar = self.area.verticalScrollBar()
+        self.low = True   # follow the answer, unless the user has moved up
+        bar.valueChanged.connect(lambda x: setattr(self, 'low', x >= bar.maximum() - 30))
+        bar.rangeChanged.connect(lambda _, m: self.low and bar.setValue(m))
+        inner = QWidget()
+        self.area.setWidget(inner)
+        self.rows = QVBoxLayout(inner)
+        self.rows.setContentsMargins(6, 6, 12, 6)
+        self.rows.setSpacing(20)
+        v.addWidget(self.area, 1)
+        self.say = label('', .95, soft=True)
+        v.addWidget(self.say)
+        frame = QFrame(objectName='in')
+        self.frame = frame
+        b = QVBoxLayout(frame)
+        b.setContentsMargins(14, 8, 8, 8)
+        b.setSpacing(4)
+        self.with_ = QToolButton(icon=QIcon.fromTheme('window-close'), toolButtonStyle=Qt.ToolButtonTextBesideIcon, autoRaise=True, visible=False, toolTip='Take the file away')
+        self.with_.clicked.connect(lambda: self.attach(None))
+        b.addWidget(self.with_)
+        self.input = Input()
+        self.input.send.connect(self.send)
+        self.input.file.connect(self.attach)
+        b.addWidget(self.input)
+        r = QHBoxLayout()
+        add = QToolButton(text='Add a text file', icon=QIcon.fromTheme('mail-attachment'), toolButtonStyle=Qt.ToolButtonTextBesideIcon, autoRaise=True)
+        add.clicked.connect(self.ask)
+        self.think = QToolButton(text='Think longer', icon=QIcon.fromTheme('clock'), toolButtonStyle=Qt.ToolButtonTextBesideIcon, autoRaise=True, checkable=True, toolTip='Better for hard questions, and a lot slower')
+        self.button = QPushButton('Send')
+        self.button.setMinimumSize(92, 36)
+        self.button.clicked.connect(lambda: self.halt() if self.answer else self.send())
+        r.addWidget(add)
+        r.addWidget(self.think)
+        r.addStretch(1)
+        r.addWidget(self.button)
+        b.addLayout(r)
+        v.addWidget(frame)
+        self.colours()
+        return w
+
+    def colours(self):
+        dark = self.palette().window().color().lightness() < 128
+        self.frame.setStyleSheet('#in{background:%s;border:1px solid %s;border-radius:16px}QPlainTextEdit{background:transparent}' % (('#1b2440', '#3c4a73') if dark else ('#ffffff', '#c3cede')))
+
+    def changeEvent(self, e):
+        super().changeEvent(e)
+        if e.type() == QEvent.PaletteChange and hasattr(self, 'rows'):
+            self.colours()
+            for m in self.messages():
+                m.words.colours()
+                m.words.put(m.text)
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        self.left.setVisible(self.width() > 620 * scale())
+
+    def messages(self):
+        return [w for w in (self.rows.itemAt(i).widget() for i in range(self.rows.count())) if isinstance(w, Message)]
+
+    # the model and the engine
+
+    def begin(self):
+        s = here()
+        self.pages.setCurrentIndex(1)
+        self.input.setFocus()
+        self.engine.stop()
+        if memory('MemAvailable') < s[6]:
+            self.say.setText('There is too little free memory for Sierra right now. Close some programs, then ask again.')
+            return
+        self.say.setText('Sierra is waking up')
+        self.engine.start(s)
+
+    def ready(self, ok):
+        self.say.setText('' if ok else 'Sierra could not start. Close some programs and ask again, or choose a smaller size in Options.')
+        if not ok:
+            self.engine.stop()
+            if self.waiting:
+                self.waiting = False
+                self.came(self.n, 'bad', '')
+        elif self.waiting:
+            self.waiting = False
+            self.answer.start()
+
+    def size(self):
+        self.halt()
+        self.setup.fresh()
+        self.setup.say.setText('')
+        self.pages.setCurrentIndex(0)
+
+    # chats
+
+    def file_of(self, i):
+        return '%s/%s.json' % (CHATS, i)
+
+    def fill(self):
+        self.list.clear()
+        for f in sorted(glob.glob(CHATS + '/*.json'), key=os.path.getmtime, reverse=True):
+            try:
+                with open(f, encoding='utf-8') as q:
+                    d = json.load(q)
+                i = QListWidgetItem(d['title'])
+                i.setToolTip(d['title'])
+                i.setData(Qt.UserRole, os.path.basename(f)[:-5])
+                i.setSizeHint(QSize(10, self.list.fontMetrics().height() + 16))
+                self.list.addItem(i)
+                if i.data(Qt.UserRole) == self.id:
+                    self.list.setCurrentItem(i)
+            except (OSError, ValueError, KeyError, TypeError):
+                pass
+
+    def save(self):
+        if not self.chat:
+            return
+        title = ' '.join((self.chat[0].get('shown') or self.chat[0].get('file') or 'Chat').split())[:60]
+        self.id = self.id or '%d-%s' % (time.time(), secrets.token_hex(3))
+        try:
+            p = self.file_of(self.id)
+            with open(os.open(p + '.new', os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), 'w', encoding='utf-8') as f:
+                json.dump(dict(title=title, chat=self.chat), f, ensure_ascii=False)
+            os.replace(p + '.new', p)
+        except OSError as e:
+            self.say.setText('This chat could not be saved: %s' % e.strerror)
+        self.fill()
+
+    def empty(self):
+        while self.rows.count():
+            w = self.rows.takeAt(0).widget()
+            if w:
+                w.hide()
+                w.deleteLater()
+
+    def new(self):
+        self.halt()
+        self.chat, self.id = [], None
+        self.list.clearSelection()
+        self.list.setCurrentItem(None)
+        self.empty()
+        self.attach(None)
+        w = QWidget()
+        v = QVBoxLayout(w)
+        v.setSpacing(10)
+        pic = QLabel(alignment=Qt.AlignCenter)
+        pic.setPixmap(QIcon.fromTheme('meridian-sierra').pixmap(84, 84))
+        v.addStretch(1)
+        v.addWidget(pic)
+        v.addWidget(label('What can I help with?', 1.6, True, alignment=Qt.AlignCenter))
+        v.addWidget(label('Everything stays on this computer. Sierra can be wrong, so check what matters.', soft=True, alignment=Qt.AlignCenter))
+        v.addSpacing(8)
+        g = QGridLayout()
+        g.setSpacing(10)
+        for i, t in enumerate(('How do I install a program?', 'Write a thank-you note to a neighbour', 'Explain how a battery works', 'How much room is left on my drive?')):
+            b = QPushButton(t)
+            b.setMinimumHeight(42)
+            b.clicked.connect(lambda _, t=t: (self.input.setPlainText(t), self.send()))
+            g.addWidget(b, i // 2, i % 2)
+        v.addLayout(g)
+        v.addStretch(2)
+        self.rows.addWidget(w, 1)
+        self.input.setFocus()
+
+    def open(self, i):
+        if i == self.id:
+            return
+        self.halt()
+        try:
+            with open(self.file_of(i), encoding='utf-8') as f:
+                chat = json.load(f)['chat']
+            new = [Message(m['role'], m.get('shown', m['text']), m.get('file', ''), m.get('notes', ())) for m in chat]
+        except (OSError, ValueError, KeyError, TypeError):
+            self.say.setText('This chat cannot be read any more.')
+            return
+        self.chat, self.id = chat, i
+        self.empty()
+        self.low = True
+        for m in new:
+            self.rows.addWidget(m)
+        self.rows.addStretch(1)
+        self.fill()
+        self.input.setFocus()
+
+    def more(self, at):
+        i = self.list.itemAt(at)
+        if i:
+            m = QMenu(self)
+            m.addAction('Delete this chat', lambda: self.delete(i.data(Qt.UserRole)))
+            m.exec_(self.list.viewport().mapToGlobal(at))
+
+    def delete(self, i):
+        if i:
+            if i == self.id:
+                self.new()
+            try:
+                os.unlink(self.file_of(i))
+            except OSError:
+                pass
+            self.fill()
+        else:
+            self.new()
+
+    def sure(self, title, words, yes):
+        q = QMessageBox(QMessageBox.Question, title, words, parent=self)
+        y = q.addButton(yes, QMessageBox.AcceptRole)
+        q.setDefaultButton(q.addButton('Cancel', QMessageBox.RejectRole))
+        q.exec_()
+        return q.clickedButton() is y
+
+    def clear(self):
+        if self.sure('Sierra', 'Delete all chats? They cannot be brought back.', 'Delete all'):
+            self.new()
+            for f in glob.glob(CHATS + '/*.json*'):
+                os.unlink(f)
+            self.fill()
+
+    def remove(self):
+        if self.sure('Sierra', 'Remove Sierra? Its model and all chats are deleted, and it disappears from the start menu.\n\nIf you want it back one day, type meridian-sierra in the Terminal.', 'Remove'):
+            self.halt()
+            self.engine.stop()
+            remove()
+            self.close()
+
+    # a question and its answer
+
+    def ask(self):
+        f = QFileDialog.getOpenFileName(self, 'A text file for Sierra', os.path.expanduser('~'), 'Text (*.txt *.md *.csv *.log *.json *.html *.xml *.py *.js *.sh *.c *.cpp *.h *.css *.ini *.conf *.yaml *.yml);;All files (*)')[0]
+        if f:
+            self.attach(f)
+
+    def attach(self, path):
+        self.file = None
+        if path:
+            try:
+                if not os.path.isfile(path):
+                    raise ValueError
+                most = int(self.engine.room * 1.5)
+                with open(path, 'rb') as f:
+                    b = f.read(most * 4 + 1)
+                if b'\0' in b:
+                    raise ValueError
+                t = b.decode('utf-8', 'replace')
+                if t.count('\ufffd') > len(t) / 50 + 2:
+                    raise ValueError
+                self.file = (os.path.basename(path), t[:most], len(t) > most or os.path.getsize(path) > len(b))
+                self.say.setText('Only the first part of this file fits.' if self.file[2] else '')
+            except (OSError, ValueError):
+                self.say.setText('Sierra can only read text files.')
+        self.with_.setVisible(bool(self.file))
+        self.with_.setText(self.file[0] if self.file else '')
+
+    def send(self):
+        text = self.input.toPlainText().strip()
+        if self.answer or not (text or self.file) or not here():
+            return
+        if not self.chat:
+            self.empty()
+            self.rows.addStretch(1)
+        m = dict(role='user', text=text, shown=text)
+        if self.file:
+            m.update(file=self.file[0], text='%s\n\nThe file "%s"%s:\n\n%s' % (text or 'What is in this file?', self.file[0], ' (only the first part)' if self.file[2] else '', self.file[1]))
+        self.chat.append(m)
+        self.input.clear()
+        self.attach(None)
+        self.low = True
+        self.rows.insertWidget(self.rows.count() - 1, Message('user', m['shown'] or 'What is in this file?', m.get('file', '')))
+        self.live = Message('assistant')
+        self.rows.insertWidget(self.rows.count() - 1, self.live)
+        self.save()
+        self.n += 1
+        self.notes, self.text, self.thought = [], '', 0
+        self.answer = Answer(self.n, self.engine, self.talk, list(self.chat), self.apps, self.think.isChecked())
+        self.button.setText('Stop')
+        self.say.setText('Sierra is thinking')
+        if self.engine.up and self.engine.p and self.engine.p.poll() is None:
+            self.answer.start()
+        else:
+            self.waiting = True
+            if not (self.engine.p and self.engine.p.poll() is None):
+                self.begin()
+                if not self.engine.p:
+                    words = self.say.text()
+                    self.waiting = False
+                    self.came(self.n, 'bad', words)
+
+    def came(self, n, kind, text):
+        if n != self.n or not self.answer:
+            return
+        if kind == 'text':
+            self.text += text
+            if not self.draw.isActive():
+                self.draw.start()
+        elif kind == 'think':
+            self.thought += 1
+            self.say.setText('Sierra is thinking it through' + '.' * (self.thought // 8 % 4))
+        elif kind == 'note':
+            self.notes.append(text)
+            self.live.note.setText('\n'.join(self.notes))
+            self.live.note.show()
+        else:
+            self.finish(text if kind == 'bad' else 'The answer was cut because it got long. Write "go on" for the rest.' if text == 'length' else '')
+
+    def paint(self):
+        if self.live:
+            self.say.setText('')
+            self.live.show_(self.text.strip())
+
+    def finish(self, words=''):
+        self.draw.stop()
+        self.answer, self.waiting = None, False
+        self.button.setText('Send')
+        t = self.text.strip()
+        if t or self.notes:
+            self.live.show_(t, True)
+            self.chat.append(dict(role='assistant', text=t, notes=self.notes))
+            self.save()
+        elif self.live:
+            self.rows.removeWidget(self.live)
+            self.live.hide()
+            self.live.deleteLater()
+        self.live = None
+        self.say.setText(words)
+
+    def halt(self):
+        if self.answer:
+            a = self.answer
+            a.halt.set()
+            if a.is_alive():
+                a.stop()
+            self.finish()
+
+    def closeEvent(self, _):
+        self.halt()
+        if self.setup.stop:
+            self.setup.stop.set()
+        self.engine.stop()
+
+
+def remove():
+    shutil.rmtree(HOME, ignore_errors=True)
+    os.makedirs(os.path.dirname(HIDE), exist_ok=True)
+    with open(HIDE, 'w') as f:
+        f.write('[Desktop Entry]\nType=Application\nName=Sierra\nHidden=true\nNoDisplay=true\n')
+
+
+if __name__ == '__main__':
+    if '--remove' in sys.argv:
+        remove()
+        sys.exit(print('Sierra is gone from the start menu, with its model and its chats. To get it back, run meridian-sierra'))
+    try:   # taken out earlier, and now wanted again
+        with open(HIDE) as f:
+            if 'Hidden=true' in f.read():
+                os.unlink(HIDE)
+    except OSError:
+        pass
+    app = QApplication(sys.argv[:1])
+    app.setApplicationName('meridian-sierra')
+    app.setApplicationDisplayName('')
+    app.setDesktopFileName('meridian-sierra')
+    app.setWindowIcon(QIcon.fromTheme('meridian-sierra'))
+    name = 'meridian-sierra-%d' % os.getuid()   # one window is enough; the engine is big
+    s = QLocalSocket()
+    s.connectToServer(name)
+    if s.waitForConnected(400):
+        sys.exit(0)
+    QLocalServer.removeServer(name)
+    one = QLocalServer(socketOptions=QLocalServer.UserAccessOption)
+    one.listen(name)
+    w = Window()
+    one.newConnection.connect(lambda: (one.nextPendingConnection().deleteLater(), w.setWindowState(w.windowState() & ~Qt.WindowMinimized), w.raise_(), w.activateWindow()))
+    w.show()
+    sys.exit(app.exec_())
