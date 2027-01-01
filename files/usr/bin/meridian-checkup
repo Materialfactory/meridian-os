@@ -27,7 +27,14 @@ def bus_all(path, face, service):
     return dbus.Interface(dbus.SystemBus().get_object(service, path, introspect=False), 'org.freedesktop.DBus.Properties').GetAll(face, timeout=6)
 
 
+def stick():
+    """started from the USB stick, not installed"""
+    return os.path.isdir('/cdrom/casper') or os.path.isdir('/run/casper')
+
+
 def room():
+    if stick():   # that is the memory, and nothing is kept
+        return None
     worst = None
     for p in {'/', os.path.expanduser('~')}:
         u = shutil.disk_usage(p)
@@ -165,7 +172,7 @@ def copies():
     s = QSettings('meridian', 'backup')
     last = int(s.value('last', 0) or 0)
     days = (time.time() - last) / 86400
-    if os.path.isdir('/cdrom/casper') or os.path.isdir('/run/casper'):   # started from the USB stick
+    if stick():
         return None
     if not last:
         return WARN, 'There is no second copy of your files yet.', ('Make one', 'meridian-backup')
