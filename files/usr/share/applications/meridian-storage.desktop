@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Meridian Storage
+GenericName=Disk space
+Comment=What fills the drive, and a safe clean-up
+Exec=meridian-storage
+Icon=meridian-storage
+Categories=Qt;System;
+Keywords=disk;space;clean;storage;full;big files;trash;

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Meridian Recorder
+GenericName=Screen recorder
+Comment=Film the screen, with sound
+Exec=meridian-recorder
+Icon=meridian-recorder
+Categories=Qt;AudioVideo;
+Keywords=record;screen;video;film;capture;

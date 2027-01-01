@@ -1,0 +1,281 @@
+#!/usr/bin/python3
+"""Meridian Storage: what fills the drive, a safe clean-up, and the biggest files. It deletes only the things ticked on the first page, after a question; files of the user go to the trash."""
+import os, shutil, stat, subprocess, sys
+from PyQt5.QtCore import QRectF, QSize, Qt, QThread, pyqtSignal
+from PyQt5.QtGui import QColor, QFont, QIcon, QPainter, QPainterPath
+from PyQt5.QtWidgets import QAbstractItemView, QApplication, QCheckBox, QGridLayout, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMessageBox, QPushButton, QTabWidget, QVBoxLayout, QWidget
+
+HOME = os.path.expanduser('~')
+CACHE = os.environ.get('XDG_CACHE_HOME') or HOME + '/.cache'
+TRASH = (os.environ.get('XDG_DATA_HOME') or HOME + '/.local/share') + '/Trash'
+# all of this is made again by itself when it is needed, except the trash
+CLEAN = [('trash', 'Trash', 'Files you threw away. They are gone for good then.', [TRASH + '/files', TRASH + '/info', TRASH + '/expunged'], False),
+         ('small', 'Small pictures of files', 'Made again when you open a folder.', [CACHE + '/thumbnails'], True),
+         ('web', 'Copies of websites', 'The browser loads them again. You stay signed in.', [CACHE + '/falkon'], True),
+         ('draw', 'Helpers for graphics and icons', 'Made again when a program starts.', [CACHE + '/mesa_shader_cache', CACHE + '/icon-cache.kcache', CACHE + '/qtshadercache-x86_64-little_endian-lp64'], True)]
+COLORS = ['#3b7bf6', '#22a7a0', '#8e5cf0', '#f08a3c', '#e5578b', '#4aa84e', '#8b97ad']
+
+
+def size(n):
+    for u in ('bytes', 'KB', 'MB', 'GB', 'TB'):
+        if n < 1000 or u == 'TB':
+            return ('%d %s' if u in ('bytes', 'KB') or n >= 100 else '%.1f %s') % (n, u)
+        n /= 1000
+
+
+def text(words, big=1.0, bold=False):
+    w = QLabel(words, wordWrap=True, textFormat=Qt.PlainText)
+    f = QFont(w.font())
+    f.setPointSizeF(f.pointSizeF() * big)
+    if bold:
+        f.setWeight(QFont.DemiBold)
+    w.setFont(f)
+    return w
+
+
+def weigh(path, dev, seen, big=None):
+    """bytes on the drive below a path; files with two names count once, other drives and links do not"""
+    total, todo = 0, [path]
+    while todo:
+        p = todo.pop()
+        try:
+            s = os.lstat(p)
+            if s.st_dev != dev:
+                continue
+            if stat.S_ISDIR(s.st_mode):
+                total += s.st_blocks * 512
+                with os.scandir(p) as l:
+                    todo.extend(e.path for e in l)
+                continue
+        except OSError:
+            continue
+        if s.st_nlink > 1:
+            if s.st_ino in seen:
+                continue
+            seen.add(s.st_ino)
+        total += s.st_blocks * 512
+        if big is not None and stat.S_ISREG(s.st_mode) and s.st_size >= 10e6:
+            big.append((s.st_size, p))
+    return total
+
+
+class Scan(QThread):
+    ready = pyqtSignal(object)
+
+    def run(self):
+        dev, seen, big, parts, hidden = os.stat(HOME).st_dev, set(), [], [], 0
+        clean = {k: sum(weigh(p, dev, set()) for p in paths if os.path.lexists(p)) for k, _, _, paths, _ in CLEAN}
+        try:
+            names = sorted(os.listdir(HOME))
+        except OSError:
+            names = []
+        for n in names:
+            b = weigh(os.path.join(HOME, n), dev, seen, None if n[0] == '.' else big)
+            if n[0] == '.':
+                hidden += b
+            else:
+                parts.append((b, n))
+        parts.sort(reverse=True)
+        rest = sum(b for b, _ in parts[4:])
+        u = shutil.disk_usage(HOME)
+        out = [(n, b) for b, n in parts[:4] if b > 1e6]
+        rest += sum(b for b, _ in parts[:4] if b <= 1e6)
+        mine = sum(b for b, _ in parts) + hidden
+        out += [('Your other files', rest)] if rest > 1e6 else []
+        out += [('Settings and trash', hidden), ('System and programs', max(0, u.used - mine))]
+        self.ready.emit(dict(parts=out, free=u.free, all=u.used + u.free, clean=clean, big=sorted(big, reverse=True)[:100]))
+
+
+class Bar(QWidget):
+    def __init__(self):
+        super().__init__()
+        self.setFixedHeight(26)
+        self.parts, self.all = [], 1
+
+    def paintEvent(self, _):
+        q = QPainter(self)
+        q.setRenderHint(QPainter.Antialiasing)
+        p = QPainterPath()
+        p.addRoundedRect(QRectF(self.rect()), 9, 9)
+        q.setClipPath(p)
+        q.fillRect(self.rect(), self.palette().color(self.palette().Button))
+        x = 0.0
+        for color, n in self.parts:
+            w = self.width() * n / self.all
+            q.fillRect(QRectF(x, 0, max(w - 1.5, .5), self.height()), QColor(color))
+            x += w
+
+
+class Window(QWidget):
+    def __init__(self):
+        super().__init__()
+        self.setWindowTitle('Meridian Storage')
+        self.resize(660, 600)
+        v = QVBoxLayout(self)
+        v.setContentsMargins(24, 20, 24, 20)
+        v.setSpacing(12)
+        self.title, self.sub = text('Looking…', 1.6, True), text('This takes a moment.')
+        v.addWidget(self.title)
+        v.addWidget(self.sub)
+        self.bar = Bar()
+        v.addWidget(self.bar)
+        self.key = QGridLayout()
+        self.key.setHorizontalSpacing(18)
+        self.key.setVerticalSpacing(5)
+        v.addLayout(self.key)
+        tabs = QTabWidget()
+        v.addWidget(tabs, 1)
+        one = QWidget()
+        o = QVBoxLayout(one)
+        o.setContentsMargins(18, 14, 18, 14)
+        o.setSpacing(3)
+        self.ticks = {}
+        for k, name, about, _, on in CLEAN:
+            c = QCheckBox(name, checked=on)
+            c.toggled.connect(self.count)
+            a = text(about)
+            a.setContentsMargins(26, 0, 0, 5)
+            p = a.palette()
+            soft = p.color(p.WindowText)
+            soft.setAlphaF(.7)
+            p.setColor(p.WindowText, soft)
+            a.setPalette(p)
+            self.ticks[k] = (c, name)
+            o.addWidget(c)
+            o.addWidget(a)
+        o.addStretch(1)
+        self.clean = QPushButton('Clean up', enabled=False, minimumHeight=38)
+        self.clean.clicked.connect(self.tidy)
+        o.addWidget(self.clean, 0, Qt.AlignRight)
+        tabs.addTab(one, 'Clean up')
+        two = QWidget()
+        t = QVBoxLayout(two)
+        t.setContentsMargins(18, 14, 18, 14)
+        self.big = QListWidget(selectionMode=QAbstractItemView.ExtendedSelection, alternatingRowColors=True)
+        self.big.itemSelectionChanged.connect(self.picked)
+        self.big.itemActivated.connect(lambda _: self.where())
+        t.addWidget(self.big, 1)
+        row = QHBoxLayout()
+        self.told = text('')
+        self.see, self.throw = QPushButton('Show in folder', enabled=False, minimumHeight=34), QPushButton('Move to trash', enabled=False, minimumHeight=34)
+        self.see.clicked.connect(self.where)
+        self.throw.clicked.connect(self.away)
+        row.addWidget(self.told, 1)
+        row.addWidget(self.see)
+        row.addWidget(self.throw)
+        t.addLayout(row)
+        tabs.addTab(two, 'Biggest files')
+        self.now, self.scan = None, None
+        self.look()
+
+    def look(self):
+        if self.scan and self.scan.isRunning():
+            return
+        self.scan = Scan(self)
+        self.scan.ready.connect(self.fill)
+        self.scan.start()
+
+    def fill(self, d):
+        self.now = d
+        low = d['free'] < .1 * d['all']
+        self.title.setText('%s free' % size(d['free']))
+        self.sub.setText('of %s.%s' % (size(d['all']), ' That is not much. Clean up, or move big files to another drive.' if low else ''))
+        while self.key.count():
+            self.key.takeAt(0).widget().deleteLater()
+        self.bar.parts, self.bar.all = [], max(1, d['all'])
+        for i, (name, n) in enumerate(d['parts']):
+            c = COLORS[-1] if i == len(d['parts']) - 1 else COLORS[i % 6]
+            self.bar.parts.append((c, n))
+            l = QLabel(textFormat=Qt.RichText)
+            l.setText('<span style="color:%s">\u25cf</span>&nbsp; %s&nbsp; <b>%s</b>' % (c, name.replace('&', '&amp;').replace('<', '&lt;'), size(n)))
+            self.key.addWidget(l, i // 3, i % 3)
+        self.bar.update()
+        for k, (c, name) in self.ticks.items():
+            c.setText('%s, %s' % (name, size(d['clean'][k]) if d['clean'][k] > 20000 else 'empty'))
+        self.count()
+        self.big.clear()
+        for n, p in d['big']:
+            i = QListWidgetItem('%s\n%s, in %s' % (os.path.basename(p), size(n), os.path.relpath(os.path.dirname(p), HOME).replace('.', 'Home', 1) if os.path.dirname(p) == HOME else os.path.relpath(os.path.dirname(p), HOME)))
+            i.setData(Qt.UserRole, p)
+            i.setSizeHint(QSize(0, 46))
+            self.big.addItem(i)
+        self.told.setText('' if d['big'] else 'No file is bigger than 10 MB.')
+
+    def chosen(self):
+        return [k for k, (c, _) in self.ticks.items() if c.isChecked() and self.now and self.now['clean'][k] > 20000]
+
+    def count(self, *_):
+        n = sum(self.now['clean'][k] for k in self.chosen()) if self.now else 0
+        self.clean.setEnabled(n > 0)
+        self.clean.setText('Clean up %s' % size(n) if n else 'Nothing to clean up')
+
+    def tidy(self):
+        l = self.chosen()
+        if 'trash' in l:
+            try:
+                n = len(os.listdir(TRASH + '/files'))
+            except OSError:
+                n = 0
+            if QMessageBox.question(self, 'Empty the trash', 'This deletes the %s in the trash for good. Nobody can bring them back.\n\nGo on?' % ('one thing' if n == 1 else '%d things' % n)) != QMessageBox.Yes:
+                return
+
+        def again(f, path, _):   # folders without the right to write in them
+            try:
+                os.chmod(os.path.dirname(path), 0o700)
+                if not os.path.islink(path):
+                    os.chmod(path, 0o700)
+                f(path)
+            except OSError:
+                pass
+        for k, _, _, paths, _ in CLEAN:
+            for p in paths if k in l else ():
+                if os.path.islink(p):   # leads somewhere else
+                    continue
+                if os.path.isdir(p):
+                    for n in os.listdir(p):   # what is in it, not the folder
+                        q = os.path.join(p, n)
+                        if os.path.isdir(q) and not os.path.islink(q):
+                            shutil.rmtree(q, onerror=again)
+                        else:
+                            try:
+                                os.unlink(q)
+                            except OSError:
+                                pass
+                elif os.path.exists(p):
+                    try:
+                        os.unlink(p)
+                    except OSError:
+                        pass
+            if k == 'trash' and k in l and os.path.exists(TRASH + '/directorysizes'):
+                os.unlink(TRASH + '/directorysizes')
+        self.look()
+
+    def picked(self):
+        n = len(self.big.selectedItems())
+        self.see.setEnabled(n == 1)
+        self.throw.setEnabled(n > 0)
+
+    def where(self):
+        i = self.big.currentItem()
+        if i:
+            subprocess.Popen(['dolphin', '--select', i.data(Qt.UserRole)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+
+    def away(self):
+        l = [i.data(Qt.UserRole) for i in self.big.selectedItems()]
+        r = subprocess.run(['gio', 'trash', '--'] + l, capture_output=True, text=True)
+        self.look()
+        if r.returncode:
+            QMessageBox.warning(self, 'Meridian Storage', 'Not everything could be moved to the trash.')
+        else:
+            self.sub.setText('In the trash now. Empty the trash to get the room.')
+
+
+if __name__ == '__main__':
+    app = QApplication(sys.argv[:1])
+    app.setApplicationName('meridian-storage')
+    app.setDesktopFileName('meridian-storage')
+    app.setWindowIcon(QIcon.fromTheme('meridian-storage'))
+    w = Window()
+    w.show()
+    code = app.exec_()
+    os._exit(code)   # a scan may still be going on

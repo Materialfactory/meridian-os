@@ -1,0 +1,156 @@
+#!/usr/bin/python3
+"""The clipboard history, Meta+V: the texts copied last, and pinned ones that stay. The history itself is kept by Plasma's clipboard service (Klipper), which leaves out what password managers copy;
+pins are in ~/.local/share/meridian/pins.json."""
+import json, os, signal, subprocess, sys
+from PyQt5.QtCore import QEvent, QPoint, QSize, Qt
+from PyQt5.QtDBus import QDBusConnection, QDBusInterface
+from PyQt5.QtGui import QCursor, QFont, QFontMetrics, QIcon
+from PyQt5.QtNetwork import QLocalServer, QLocalSocket
+from PyQt5.QtWidgets import QApplication, QFrame, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QPushButton, QToolButton, QVBoxLayout, QWidget
+
+NAME = 'meridian-clipboard-%d' % os.getuid()
+PINS = os.path.join(os.environ.get('XDG_DATA_HOME') or os.path.expanduser('~/.local/share'), 'meridian', 'pins.json')
+
+
+def pins():
+    try:
+        return [p for p in json.load(open(PINS, encoding='utf-8')) if isinstance(p, str)]
+    except (OSError, ValueError, TypeError):
+        return []
+
+
+def keep(l):
+    os.makedirs(os.path.dirname(PINS), exist_ok=True)
+    with open(os.open(PINS + '.new', os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), 'w', encoding='utf-8') as f:
+        json.dump(l, f)
+    os.replace(PINS + '.new', PINS)
+
+
+class Board(QWidget):
+    def __init__(self):
+        super().__init__(None, Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint)
+        self.setWindowTitle('Clipboard')
+        self.setFixedSize(380, 460)
+        self.klipper = QDBusInterface('org.kde.klipper', '/klipper', 'org.kde.klipper.klipper', QDBusConnection.sessionBus())
+        box = QFrame(self, objectName='box')
+        box.setGeometry(self.rect())
+        box.setStyleSheet('#box { border: 1px solid palette(mid); }')
+        v = QVBoxLayout(box)
+        v.setContentsMargins(14, 12, 14, 12)
+        v.setSpacing(9)
+        row = QHBoxLayout()
+        title = QLabel('Clipboard')
+        f = QFont(title.font())
+        f.setPointSizeF(f.pointSizeF() * 1.25)
+        f.setWeight(QFont.DemiBold)
+        title.setFont(f)
+        clear = QPushButton('Clear', toolTip='Forgets everything that is not pinned')
+        clear.clicked.connect(self.clear)
+        row.addWidget(title, 1)
+        row.addWidget(clear)
+        v.addLayout(row)
+        self.find = QLineEdit(placeholderText='Search', clearButtonEnabled=True, minimumHeight=32)
+        self.find.textChanged.connect(self.fill)
+        self.find.installEventFilter(self)
+        v.addWidget(self.find)
+        self.list = QListWidget(spacing=1, horizontalScrollBarPolicy=Qt.ScrollBarAlwaysOff, verticalScrollMode=QListWidget.ScrollPerPixel)
+        self.list.itemClicked.connect(self.take)
+        self.list.setFocusPolicy(Qt.NoFocus)
+        v.addWidget(self.list, 1)
+        self.say = QLabel(wordWrap=True)
+        v.addWidget(self.say)
+
+    def open(self):
+        """next to the mouse pointer"""
+        self.find.clear()
+        self.fill()
+        at = QCursor.pos()
+        free = (QApplication.screenAt(at) or QApplication.primaryScreen()).availableGeometry()
+        self.move(QPoint(max(free.left() + 8, min(at.x() + 8, free.right() - self.width() - 8)), max(free.top() + 8, min(at.y() + 8, free.bottom() - self.height() - 8))))
+        self.show()
+        self.raise_()
+        self.activateWindow()
+        self.find.setFocus()
+
+    def fill(self, *_):
+        want, pinned = self.find.text().strip().lower(), pins()
+        r = self.klipper.call('getClipboardHistoryMenu').arguments()
+        past = [t for t in (r[0] if r and isinstance(r[0], list) else []) if t.strip() and t not in pinned]
+        self.list.clear()
+        for t, pin in [(t, True) for t in pinned] + [(t, False) for t in past[:50]]:
+            if want and want not in t.lower():
+                continue
+            i = QListWidgetItem()
+            i.setData(Qt.UserRole, t)
+            i.setSizeHint(QSize(0, 48))
+            w = QWidget()
+            h = QHBoxLayout(w)
+            h.setContentsMargins(10, 2, 4, 2)
+            l = QLabel(textFormat=Qt.PlainText)
+            l.setAttribute(Qt.WA_TransparentForMouseEvents)
+            lines, fm = [x.strip() for x in t.strip().splitlines() if x.strip()], QFontMetrics(l.font())
+            l.setText('\n'.join(fm.elidedText(x[:300].replace('\t', ' '), Qt.ElideRight, 272) for x in lines[:2]))
+            b = QToolButton(autoRaise=True, checkable=True, checked=pin, icon=QIcon.fromTheme('window-pin' if not pin else 'window-unpin'), toolTip='Let it go' if pin else 'Keep it here')
+            b.setFocusPolicy(Qt.NoFocus)
+            b.clicked.connect(lambda _, t=t, pin=pin: self.pin(t, not pin))
+            h.addWidget(l, 1)
+            h.addWidget(b)
+            self.list.addItem(i)
+            self.list.setItemWidget(i, w)
+        self.list.setCurrentRow(0)
+        self.say.setText('Nothing found.' if want and not self.list.count() else 'Texts you copy appear here.' if not self.list.count() else 'Click one, then paste it with Ctrl + V.')
+
+    def pin(self, t, on):
+        l = [p for p in pins() if p != t]
+        keep([t] + l if on else l)
+        self.fill()
+
+    def clear(self):
+        self.klipper.call('clearClipboardHistory')
+        self.fill()
+
+    def take(self, i):
+        if i:
+            self.klipper.call('setClipboardContents', i.data(Qt.UserRole))
+            self.close()
+
+    def eventFilter(self, o, e):
+        if e.type() == QEvent.KeyPress:
+            k = e.key()
+            if k in (Qt.Key_Up, Qt.Key_Down):
+                self.list.setCurrentRow(max(0, min(self.list.count() - 1, self.list.currentRow() + (1 if k == Qt.Key_Down else -1))))
+                return True
+            if k in (Qt.Key_Return, Qt.Key_Enter):
+                self.take(self.list.currentItem())
+                return True
+            if k == Qt.Key_Escape:
+                self.close()
+                return True
+        return super().eventFilter(o, e)
+
+    def closeEvent(self, _):
+        QApplication.instance().quit()
+
+    def changeEvent(self, e):
+        if e.type() == QEvent.ActivationChange and self.isVisible() and not self.isActiveWindow():
+            self.close()
+        super().changeEvent(e)
+
+
+if __name__ == '__main__':
+    app = QApplication(sys.argv[:1])
+    app.setApplicationName('meridian-clipboard')
+    app.setDesktopFileName('meridian-clipboard')
+    app.setWindowIcon(QIcon.fromTheme('klipper'))
+    s = QLocalSocket()
+    s.connectToServer(NAME)
+    if s.waitForConnected(300):   # open already: the shortcut closes it
+        sys.exit(0)
+    QLocalServer.removeServer(NAME)
+    server = QLocalServer(socketOptions=QLocalServer.UserAccessOption)
+    server.listen(NAME)
+    server.newConnection.connect(app.quit)
+    signal.signal(signal.SIGTERM, signal.SIG_DFL)
+    w = Board()
+    w.open()
+    sys.exit(app.exec_())

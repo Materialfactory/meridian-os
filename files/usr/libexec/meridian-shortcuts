@@ -1,0 +1,16 @@
+#!/usr/bin/python3
+"""Once for every user: gives Meta+V, until now the clipboard menu of Plasma, to the clipboard history of 3.0. A key the user gave to something else is left alone."""
+import dbus
+from PyQt5.QtCore import QSettings
+META_V = 0x10000000 | 0x56
+st = QSettings('meridian', 'mixer')
+if not st.value('keys3', False, bool):
+    try:
+        k = dbus.Interface(dbus.SessionBus().get_object('org.kde.kglobalaccel', '/kglobalaccel'), 'org.kde.KGlobalAccel')
+        old, new = ['plasmashell', 'show-on-mouse-pos', '', ''], ['meridian-clipboard.desktop', '_launch', 'Clipboard history', 'Clipboard history']
+        if [int(x) for x in k.shortcut(old)] == [META_V]:
+            k.setForeignShortcut(old, dbus.Array([], signature='i'))
+            k.setForeignShortcut(new, dbus.Array([META_V], signature='i'))
+        st.setValue('keys3', True)
+    except dbus.DBusException as e:
+        print(e)   # the next time then

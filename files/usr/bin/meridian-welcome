@@ -10,6 +10,7 @@ WALLS = [('Summit', 'Summit'), ('FirstLight', 'First Light'), ('NorthernLights',
 DESKS = [('default', 'Meridian'), ('mac', 'macOS style'), ('11', 'Windows 11 style'), ('ubuntu', 'Ubuntu style'), ('7', 'Windows 7 style'), ('v24', 'Meridian 2.4')]
 TIPS = [('The Windows key (Command on a Mac keyboard)', 'opens the start menu. Type right away to find programs, files and settings, or a sum like 12*7.'),
         ('Windows key + Z', 'opens the window layouts: put windows side by side in halves, thirds or quarters.'),
+        ('Windows key + V', 'shows the texts you copied last. Windows key + Shift + R records the screen.'),
         ('The two switches next to the clock', 'open the Control Center: Wi-Fi, Bluetooth, sound, night light, do not disturb and dark mode.'),
         ('The clock of the Meridian desktop', 'opens Today: the calendar, your to-do list and a focus timer.'),
         ('Meridian Backup', 'keeps a second copy of your files on a USB drive, every day if you like.'),
@@ -157,7 +158,7 @@ class Welcome(QWidget):
         v.addStretch(1)
 
     def tips(self):
-        v = self.page('Good to know', 'Six things that make it easier.')
+        v = self.page('Good to know', 'Seven things that make it easier.')
         v.setSpacing(6)
         for head, text in TIPS:
             v.addWidget(label(head, 1.1, True))

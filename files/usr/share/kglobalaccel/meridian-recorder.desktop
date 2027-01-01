@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Meridian Recorder
+GenericName=Screen recorder
+Comment=Film the screen, with sound
+Exec=meridian-recorder --toggle
+Icon=meridian-recorder
+Categories=Qt;AudioVideo;
+Keywords=record;screen;video;film;capture;
+X-KDE-Shortcuts=Meta+Shift+R

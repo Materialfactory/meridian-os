@@ -1,0 +1,303 @@
+#!/usr/bin/python3
+"""Meridian Recorder: films the screen, or a part of it, with the sound of the computer and the microphone, into an MP4 in the folder Videos.
+  meridian-recorder            the window
+  meridian-recorder --toggle   stop when it is recording, else the window (Meta+Shift+R and the Control Center)
+mpv does the recording: it is there anyway, and can write what it plays into a file."""
+import os, shutil, subprocess, sys, time
+from PyQt5.QtCore import QProcess, QRect, QSettings, QSize, Qt, QTimer
+from PyQt5.QtGui import QColor, QFont, QIcon, QPainter, QPen, QPixmap
+from PyQt5.QtNetwork import QLocalServer, QLocalSocket
+from PyQt5.QtWidgets import QApplication, QButtonGroup, QCheckBox, QHBoxLayout, QLabel, QMenu, QPushButton, QSystemTrayIcon, QToolButton, QVBoxLayout, QWidget
+
+NAME = 'meridian-recorder-%d' % os.getuid()
+ROOM = 400e6   # stop before the drive is full
+store = QSettings('meridian', 'recorder')
+
+
+def text(words, big=1.0, bold=False):
+    w = QLabel(words, wordWrap=True, textFormat=Qt.PlainText)
+    f = QFont(w.font())
+    f.setPointSizeF(f.pointSizeF() * big)
+    if bold:
+        f.setWeight(QFont.DemiBold)
+    w.setFont(f)
+    return w
+
+
+def clock(s):
+    return '%d:%02d' % (s // 60, s % 60) if s < 3600 else '%d:%02d:%02d' % (s // 3600, s // 60 % 60, s % 60)
+
+
+def there(what):
+    """a speaker or a microphone is connected"""
+    try:
+        return subprocess.run(['wpctl', 'inspect', what], capture_output=True, timeout=4).returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def folder():
+    try:
+        d = subprocess.run(['xdg-user-dir', 'VIDEOS'], capture_output=True, text=True, timeout=4).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        d = ''
+    return d if d and os.path.realpath(d) != os.path.realpath(os.path.expanduser('~')) else os.path.expanduser('~/Videos')
+
+
+def dot(size=64):
+    p = QPixmap(size, size)
+    p.fill(Qt.transparent)
+    q = QPainter(p)
+    q.setRenderHint(QPainter.Antialiasing)
+    q.setPen(Qt.NoPen)
+    q.setBrush(QColor('#f0413c'))
+    q.drawEllipse(size // 6, size // 6, size * 2 // 3, size * 2 // 3)
+    q.end()
+    return QIcon(p)
+
+
+class Choose(QWidget):
+    """drag over the part of the screen"""
+    def __init__(self, screen, done):
+        super().__init__(None, Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.X11BypassWindowManagerHint)
+        self.done, self.a, self.r = done, None, QRect()
+        self.pic = screen.grabWindow(0, screen.geometry().x(), screen.geometry().y(), screen.geometry().width(), screen.geometry().height())
+        self.setGeometry(screen.geometry())
+        self.setCursor(Qt.CrossCursor)
+        self.show()
+        self.activateWindow()
+        self.grabKeyboard()
+
+    def end(self, r):
+        self.releaseKeyboard()
+        self.close()
+        self.done(r)
+
+    def mousePressEvent(self, e):
+        if e.button() != Qt.LeftButton:
+            self.end(None)
+            return
+        self.a = e.pos()
+
+    def mouseMoveEvent(self, e):
+        if self.a is not None:
+            self.r = QRect(self.a, e.pos()).normalized() & self.rect()
+            self.update()
+
+    def mouseReleaseEvent(self, _):
+        if self.r.width() >= 64 and self.r.height() >= 64:
+            self.end(self.r)
+        else:
+            self.a, self.r = None, QRect()
+            self.update()
+
+    def keyPressEvent(self, e):
+        if e.key() == Qt.Key_Escape:
+            self.end(None)
+
+    def paintEvent(self, _):
+        q = QPainter(self)
+        q.drawPixmap(self.rect(), self.pic)
+        q.fillRect(self.rect(), QColor(6, 12, 32, 130))
+        f = QFont(self.font())
+        f.setPointSizeF(f.pointSizeF() * 1.5)
+        q.setFont(f)
+        q.setPen(QColor('#ffffff'))
+        if self.r.isNull():
+            q.drawText(self.rect(), Qt.AlignCenter, 'Drag over the part you want to record.\nEsc goes back.')
+            return
+        k = self.pic.devicePixelRatio()
+        q.drawPixmap(self.r, self.pic, QRect(int(self.r.x() * k), int(self.r.y() * k), int(self.r.width() * k), int(self.r.height() * k)))
+        q.setPen(QPen(QColor('#4d8dff'), 2))
+        q.drawRect(self.r)
+
+
+class Recorder(QWidget):
+    def __init__(self):
+        super().__init__()
+        self.setWindowTitle('Meridian Recorder')
+        self.setFixedSize(460, 430)
+        self.job, self.file, self.stopping, self.since = None, '', False, 0
+        v = QVBoxLayout(self)
+        v.setContentsMargins(24, 20, 24, 20)
+        v.setSpacing(12)
+        v.addWidget(text('Record the screen', 1.6, True))
+        row, self.what = QHBoxLayout(), QButtonGroup(self)
+        row.setSpacing(10)
+        for key, name, icon in (('all', 'Whole screen', 'video-display'), ('part', 'A part of it', 'select-rectangular')):
+            b = QToolButton(text=name, checkable=True, checked=store.value('what', 'all') == key, toolButtonStyle=Qt.ToolButtonTextUnderIcon, icon=QIcon.fromTheme(icon), iconSize=QSize(40, 40))
+            b.setFixedSize(200, 92)
+            b.setStyleSheet('QToolButton { border: 2px solid transparent; border-radius: 12px; padding: 8px; background: palette(button); } QToolButton:hover { border-color: palette(mid); } QToolButton:checked { border-color: #3b7bf6; }')
+            b.key = key
+            self.what.addButton(b)
+            row.addWidget(b)
+        v.addLayout(row)
+        self.sound = QCheckBox('Sound of the computer', checked=store.value('sound', True, bool))
+        self.mic = QCheckBox('Microphone', checked=store.value('mic', False, bool))
+        v.addWidget(self.sound)
+        v.addWidget(self.mic)
+        v.addStretch(1)
+        self.say = text('The video goes into your folder Videos.')
+        v.addWidget(self.say)
+        self.after = QHBoxLayout()
+        self.play, self.show_ = QPushButton('Play it'), QPushButton('Open the folder')
+        self.play.clicked.connect(lambda: self.open(self.file))
+        self.show_.clicked.connect(lambda: self.open(os.path.dirname(self.file)))
+        for b in (self.play, self.show_):
+            b.setMinimumHeight(32)
+            b.hide()
+            self.after.addWidget(b)
+        self.after.addStretch(1)
+        v.addLayout(self.after)
+        self.go = QPushButton('Start recording', default=True)
+        self.go.setMinimumHeight(42)
+        self.go.clicked.connect(self.start)
+        v.addWidget(self.go)
+        v.addWidget(text('Windows key + Shift + R stops it, or a click on the red dot next to the clock.'))
+        self.tray = QSystemTrayIcon(dot(), self)
+        menu = QMenu(self)
+        menu.addAction('Stop recording', self.stop)
+        self.tray.setContextMenu(menu)
+        self.tray.activated.connect(lambda why: why != QSystemTrayIcon.Context and self.stop())
+        self.tick = QTimer(self, interval=1000, timeout=self.look)
+        QApplication.instance().commitDataRequest.connect(lambda _: self.finish_now())
+
+    def open(self, path):
+        subprocess.Popen(['xdg-open', path], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+
+    def toggle(self):
+        if self.job:
+            self.stop()
+        else:
+            self.showNormal()
+            self.raise_()
+            self.activateWindow()
+
+    def start(self):
+        if self.job:
+            return
+        key = self.what.checkedButton().key if self.what.checkedButton() else 'all'
+        store.setValue('what', key)
+        store.setValue('sound', self.sound.isChecked())
+        store.setValue('mic', self.mic.isChecked())
+        self.scr = self.screen() if hasattr(self, 'screen') else QApplication.primaryScreen()
+        self.hide()
+        if key == 'part':
+            QTimer.singleShot(400, lambda: setattr(self, 'choose', Choose(self.scr, self.chosen)))   # our own window has to be gone first
+        else:
+            QTimer.singleShot(400, lambda: self.record(QRect(0, 0, self.scr.geometry().width(), self.scr.geometry().height())))
+
+    def chosen(self, r):
+        self.choose.deleteLater()
+        if r is None:
+            self.show()
+        else:
+            QTimer.singleShot(200, lambda: self.record(r))
+
+    def record(self, r):
+        d = folder()
+        try:
+            os.makedirs(d, exist_ok=True)
+            if shutil.disk_usage(d).free < 2 * ROOM:
+                raise OSError('There is not enough room on the drive.')
+        except OSError as e:
+            self.back(e.strerror or str(e))
+            return
+        self.file = os.path.join(d, time.strftime('Screen recording %Y-%m-%d %H.%M.%S.mp4'))
+        g, k = self.scr.geometry(), self.scr.devicePixelRatio()
+        x, y, w, h = int(g.x() * k + r.x() * k), int(g.y() * k + r.y() * k), int(r.width() * k) // 2 * 2, int(r.height() * k) // 2 * 2   # H.264 needs even sizes
+        args = ['--no-config', '--msg-level=all=error', 'av://x11grab:' + os.environ.get('DISPLAY', ':0'), '--demuxer-lavf-o=video_size=%dx%d,grab_x=%d,grab_y=%d,framerate=30' % (w, h, x, y),
+                '--o=' + self.file, '--of=mp4', '--ovc=libx264', '--ovcopts=preset=superfast,crf=23', '--vf=lavfi=[scale=out_color_matrix=bt709:out_range=tv,format=yuv420p]']
+        ears = [n for on, n, real in ((self.sound.isChecked(), '@DEFAULT_MONITOR@', '@DEFAULT_AUDIO_SINK@'), (self.mic.isChecked(), '@DEFAULT_SOURCE@', '@DEFAULT_AUDIO_SOURCE@')) if on and there(real)]
+        args += ['--audio-file=av://pulse:' + n for n in ears] + (['--oac=aac', '--oacopts=b=160k', '--audio-delay=0.13'] if ears else ['--no-audio'])   # the sound arrives a little before the picture
+        if len(ears) == 2:
+            args.append('--lavfi-complex=[aid1][aid2]amix=inputs=2:normalize=0[ao]')
+        self.stopping, self.since = False, time.monotonic()
+        self.job = QProcess(self)
+        self.job.setProcessChannelMode(QProcess.MergedChannels)
+        self.job.finished.connect(self.done)
+        self.job.errorOccurred.connect(lambda e: e == QProcess.FailedToStart and self.done())
+        self.job.start('mpv', args)
+        self.tray.setToolTip('Recording. Click to stop')
+        self.tray.show()
+        self.tick.start()
+
+    def look(self):
+        if not self.job:
+            return
+        self.tray.setToolTip('Recording, %s. Click to stop' % clock(int(time.monotonic() - self.since)))
+        try:
+            if shutil.disk_usage(os.path.dirname(self.file)).free < ROOM:
+                self.stop()
+        except OSError:
+            pass
+
+    def stop(self):
+        if self.job and not self.stopping:
+            self.stopping = True
+            self.job.terminate()   # mpv finishes the file then
+            job = self.job
+            QTimer.singleShot(20000, lambda: self.job is job and job.kill())
+
+    def finish_now(self):
+        """signing out: the file has to be complete"""
+        if self.job:
+            self.job.finished.disconnect()
+            self.job.terminate()
+            self.job.waitForFinished(8000)
+            self.job = None
+
+    def done(self, *_):
+        if not self.job:
+            return
+        said = bytes(self.job.readAll()).decode('utf-8', 'replace').strip()
+        self.job.deleteLater()
+        self.job = None
+        self.tick.stop()
+        self.tray.hide()
+        good = os.path.exists(self.file) and os.path.getsize(self.file) > 2000
+        if not good:
+            print(said, file=sys.stderr)
+        self.back('Saved: ' + os.path.basename(self.file) if good else 'The recording did not work.', good)
+
+    def back(self, words, good=False):
+        self.say.setText(words)
+        self.play.setVisible(good)
+        self.show_.setVisible(good)
+        self.show()
+        self.raise_()
+
+    def closeEvent(self, _):
+        QApplication.instance().quit()
+
+
+def main():
+    app = QApplication(sys.argv[:1])
+    app.setQuitOnLastWindowClosed(False)   # it records without a window
+    app.setApplicationName('meridian-recorder')
+    app.setDesktopFileName('meridian-recorder')
+    app.setWindowIcon(QIcon.fromTheme('meridian-recorder'))
+    s = QLocalSocket()
+    s.connectToServer(NAME)
+    if s.waitForConnected(500):   # it runs already
+        s.write(b'toggle')
+        s.waitForBytesWritten(500)
+        return 0
+    QLocalServer.removeServer(NAME)
+    server = QLocalServer(socketOptions=QLocalServer.UserAccessOption)
+    server.listen(NAME)
+    w = Recorder()
+
+    def call():
+        c = server.nextPendingConnection()
+        c.disconnected.connect(c.deleteLater)
+        w.toggle()
+    server.newConnection.connect(call)
+    w.show()
+    code = app.exec_()
+    w.finish_now()
+    return code
+
+
+if __name__ == '__main__':
+    sys.exit(main())

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Clipboard history
+GenericName=Clipboard
+Comment=The texts you copied last
+Exec=meridian-clipboard
+Icon=klipper
+Categories=Qt;Utility;
+Keywords=copy;paste;clipboard;history;

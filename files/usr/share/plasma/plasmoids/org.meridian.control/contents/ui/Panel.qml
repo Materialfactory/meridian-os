@@ -33,6 +33,7 @@ Popup {
         "fast": "M4.500 17a8.500 8.500 0 1 1 15 0M12 14l4-5",
         "save": "M5 19c0-9 5-13 14-14 0 9-4 14-11 13M5 19l7-7",
         "play": "M8 5.500v13l10.500-6.500Z", "pause": "M8.500 5.500v13M15.500 5.500v13", "before": "M18 6v12l-9-6ZM6 6v12", "after": "M6 6v12l9-6ZM18 6v12",
+        "film": "M4 7h11v10H4ZM15 10.500l5-3v9l-5-3",
         "lock": "M6 11h12v9H6ZM8.500 11V8a3.500 3.500 0 0 1 7 0v3",
         "set": "M4 8h9M17 8h3M4 16h3M11 16h9M15 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4M9 14a2 2 0 1 0 0 4 2 2 0 0 0 0-4",
         "moon": "M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5Z",
@@ -208,6 +209,7 @@ Popup {
                 Row {
                     anchors.right: parent.right; spacing: 8 * menu.u
                     Small { icon: "layout"; tip: "Window layouts"; onUsed: menu.start("sleep 0.2; qdbus org.kde.kglobalaccel /component/kwin org.kde.kglobalaccel.Component.invokeShortcut 'Meridian layouts'") }
+                    Small { icon: "film"; tip: "Record the screen, or stop it"; onUsed: menu.start("meridian-recorder --toggle >/dev/null 2>&1") }
                     Small { icon: "lock"; tip: "Lock"; onUsed: menu.start("loginctl lock-session") }
                     Small { icon: "set"; tip: "Settings"; onUsed: menu.start("systemsettings") }
                 }

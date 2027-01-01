@@ -24,6 +24,7 @@ def old():
 if '--show' not in sys.argv:
     was = old()
     time.sleep(6)   # the desktop first
+    subprocess.run(['/usr/libexec/meridian-shortcuts'])
     if not was:
         os.execvp('meridian-welcome', ['meridian-welcome', '--first'])
 app = QApplication(sys.argv[:1])
