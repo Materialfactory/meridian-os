@@ -8,8 +8,10 @@ from PyQt5.QtGui import QIcon
 from PyQt5.QtWidgets import QApplication, QFormLayout, QLabel, QLayout, QPushButton, QVBoxLayout, QWidget
 
 VERSION = QSysInfo.productVersion()
-NAME = QSysInfo.prettyProductName().replace('Meridian OS', '').strip()   # such as 1 Month Anniversary
-ABOUT = ('Meridian OS ' + VERSION + ' is a streamlined, reliable Linux distribution built on the rock-solid foundation of '
+FULL = QSysInfo.prettyProductName() or 'Meridian OS'   # such as Meridian OS 3.0, Meridian OS 1 Month Anniversary or Meridian Codename 2027
+TITLE = 'Meridian OS' if FULL.startswith('Meridian OS') else FULL
+NAME = FULL[len(TITLE):].strip()
+ABOUT = ((TITLE if TITLE != 'Meridian OS' else 'Meridian OS ' + VERSION) + ' is a streamlined, reliable Linux distribution built on the rock-solid foundation of '
          'Ubuntu 24.04 LTS. Designed for everyday productivity and effortless performance, it pairs long-term '
          'system stability with a clean, intuitive user experience. Whether you are working, creating, or '
          'exploring open-source software, Meridian OS stays out of your way so you can focus on what matters most.')
@@ -46,7 +48,7 @@ class About(QWidget):
         logo = QLabel(alignment=Qt.AlignCenter)
         logo.setPixmap(QIcon.fromTheme('meridian-logo').pixmap(88, 88))
         v.addWidget(logo)
-        name = QLabel('Meridian OS', alignment=Qt.AlignCenter)
+        name = QLabel(TITLE, alignment=Qt.AlignCenter)
         font = name.font()
         font.setPointSizeF(font.pointSizeF() * 2)
         font.setWeight(63)

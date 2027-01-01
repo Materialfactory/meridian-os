@@ -53,14 +53,14 @@ On your own Ubuntu 24.04 computer:
 | `files/usr/bin/meridian-media` | the Media Center of the 7 style |
 | `files/etc/calamares/` | the installer's settings and its Edition page; `files/usr/libexec/meridian-edition` sets the chosen edition up |
 | `2b-warm.sh` | logs in once at build time, so the first login need not prepare everything |
-| `VERSION-NAME` | the name shown after "Meridian OS": the version number, or something like "1 Month Anniversary" |
+| `VERSION-NAME` | the full name of this version: "Meridian OS 3.0", or something like "Meridian Codename 2027" |
 | `VERSION` | the version number; a release must have a higher one than the last, or Mixer does not offer it |
 | `tools/make-update.py`, `update/after` | make the update file of a release, and what runs after it is installed |
 | `files/usr/libexec/meridian-update` | looks for, downloads and installs an update |
 | `files/usr/lib/meridian/workscreen.py`, `files/usr/libexec/meridian-install-screen` | the crane while updating or installing |
 | `files/usr/share/meridian/gears/`, `tools/make-gears.js`, `files/usr/libexec/meridian-gears` | the gears of the first start after it; design in `design/update-animations/` |
 | `design/3.0/` | the logo as drawings: the M with a dot, and the mountains as the second one |
-| `tools/make-mountain-wallpapers.py`, `tools/make-peaks.js`, `tools/make-peaks.py` | draw the wallpapers and the boot screen pictures of 3.0 |
+| `tools/make-mountain-wallpapers.py`, `tools/make-peaks.js`, `tools/make-peaks.py` | draw the wallpapers and the boot screen pictures of 3.0; `tools/make-m.js` the large M of 3.1 |
 | `gen/logo.js` | the logo, the M with a dot; `node gen/art.js logo` draws its pictures |
 | `gen/art.js`, `gen/theme.py` | draw the icons and wallpapers, write the colours and window frames |
 | `files-iso/` | the start menu shown by the USB stick |

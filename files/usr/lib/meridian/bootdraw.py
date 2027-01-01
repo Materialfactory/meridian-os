@@ -541,7 +541,7 @@ def anniversary_times():
 
 
 def anniversary(add, total, speed, names=('peaks', 'm', 'wave', 'circle')):
-    """The logos of Meridian 3, 2, 1.2 and 1.0 slide through, blurred by their speed, until the screen flashes white:
+    """The logos of Meridian 2, 3.0, 1.2 and 1.0 slide through, blurred by their speed, until the screen flashes white:
     one from the left to the right, the next from the top to the bottom, and so on"""
     turns, dawn, white, fade, end = anniversary_times()
     middle = 86.4   # of the screen; the scene is measured from a place a little above it
@@ -625,7 +625,7 @@ def scene(spec):
         intro, frames = round(170 / speed), 10
     total, land = intro + frames, round(intro * .62)
     # ---- picture
-    ours = anim == 'anniversary' and old == 'default' and s['logo'] == 'wave' and not s['text'].strip() and not s['text2'].strip()   # nothing changed: the large mountains
+    ours = anim == 'anniversary' and old == 'default' and s['logo'] in ('wave', 'peaks') and not s['text'].strip() and not s['text2'].strip()   # the large M of 3.1, or the large mountains of 3.0
     logo, lw, lh = None, 0, 0
     if s['logo'] == 'peaks' and anim in ('flash', 'factory', 'splash', 'lights'):   # these are drawn for the M
         s['logo'] = 'wave'
@@ -707,13 +707,14 @@ def scene(spec):
     y = 163 if s['style'] == 'default' else row(272) if s['style'] == '31' else ly + (225 if s['style'] == '98' else 190)
     text = s['text'].strip()[:40]
     if ours:
-        # behind the mountains the outline of the M glows, and lights run along it: they disappear behind the mountains and come out again
+        # a line around the M glows, and lights run along it. In 3.0 it is behind the mountains: the lights disappear there and come out again
+        kind = '-m' if s['logo'] == 'wave' else ''
         glow = [born(t) * (.92 + .08 * math.cos(2 * math.pi * max(0, t - intro) / frames)) for t in range(total)]
         for file, w, h, y, z, o in (('rim', 720, 640, 364, 1, glow), ('summit', 840, 930, 475, 3, later)):
-            with open(ANNIVERSARY + file + '.png', 'rb') as f:
+            with open(ANNIVERSARY + file + kind + '.png', 'rb') as f:
                 add('name' if file == 'summit' else file, f.read(), w, h, 0, y - 453.6, z, 1, o)
         for file, cols, rows, a, b in (('begin', 5, 5, intro - round(25 / speed), intro), ('runs', 10, 5, intro, total)):
-            with open(ANNIVERSARY + file + '.png', 'rb') as f:
+            with open(ANNIVERSARY + file + kind + '.png', 'rb') as f:
                 add(file, f.read(), 640, 600, 0, 378 - 453.6, 2, 1, [1.0 if a <= t < b else 0.0 for t in range(total)], 'film', cells=[cols, rows, a, b])
     elif not text and s['style'] == 'default':
         name = QImage(NAME)
@@ -740,7 +741,7 @@ def scene(spec):
     if anim == 'flash':
         flash(add, ly, white, intro, total)
     if anim == 'anniversary':
-        anniversary(add, total, speed, ('m', 'wave', 'circle') if old != 'default' else ('peaks', 'm', 'wave', 'circle'))
+        anniversary(add, total, speed, ('m', 'wave', 'circle') if old != 'default' else ('peaks', 'm', 'wave', 'circle') if s['logo'] == 'peaks' else ('m', 'peaks', 'wave', 'circle'))
     if anim == 'factory':
         factory(add, ly, logo, lw, lh, white, there, total)
     if burst:   # the two dots fly around, hit each other and burst; the drops become the logo

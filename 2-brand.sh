@@ -1,7 +1,7 @@
 #!/bin/bash
 # Stage 2: put the Meridian look and settings on top of the base
 set -euo pipefail
-cd "$(dirname "$0")"; WORK=${WORK:-/var/tmp/meridian}; R=$WORK/root; V=${MERIDIAN_VERSION:-$(cat VERSION)}; N="Meridian OS $(cat VERSION-NAME)"
+cd "$(dirname "$0")"; WORK=${WORK:-/var/tmp/meridian}; R=$WORK/root; V=${MERIDIAN_VERSION:-$(cat VERSION)}; N=$(cat VERSION-NAME)
 trap 'umount -l "$R/dev/pts" "$R/dev" "$R/proc" "$R/sys" 2>/dev/null || true' EXIT
 mount --bind /dev "$R/dev"; mount --bind /dev/pts "$R/dev/pts"; mount -t proc proc "$R/proc"; mount -t sysfs sys "$R/sys"
 cr() { chroot "$R" env -i HOME=/root PATH=/usr/sbin:/usr/bin:/sbin:/bin LC_ALL=C DEBIAN_FRONTEND=noninteractive "$@"; }
@@ -63,7 +63,7 @@ cr systemctl disable systemd-networkd-wait-online NetworkManager-wait-online net
 [ -u "$R/usr/bin/pkexec" ] || { echo "pkexec is missing"; exit 1; }
 # the boot screen as it comes; Meridian Mixer replaces it
 rm -rf "$R/var/lib/meridian/boot"; cr python3 -I -c 'import json, sys; sys.path.insert(0, "/usr/lib/meridian"); import bootfiles as b; b.write(b.check(json.load(open("/usr/share/meridian/boot-screens/default.json"))), boot=False)'
-touch "$R/var/lib/meridian/version-3"   # update/after: this one started with 3.0
+touch "$R/var/lib/meridian/version-3" "$R/var/lib/meridian/version-3.1"   # update/after: this one started with 3.1
 cr fc-cache -f; cr update-initramfs -u -k all
 # leave no trace of the build machine
 rm -f "$R/usr/sbin/policy-rc.d" "$R"/var/log/*.log "$R"/var/log/apt/* "$R/root/.bash_history"

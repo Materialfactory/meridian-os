@@ -6,15 +6,17 @@ systemctl enable meridian-update-recover meridian-boot-sound meridian-graphics m
 grep -q meridian /etc/pam.d/sddm-greeter || echo 'session optional        pam_env.so envfile=/run/meridian/graphics.env' >> /etc/pam.d/sddm-greeter
 fc-cache -f
 update-grub
-# who has the boot screen of 2.2, 2.3 or 2.4 as it came gets the one of 3.0, once; every other boot screen stays, also that of 2.4 when it was chosen in 3.0
-if [ ! -e /var/lib/meridian/version-3 ]; then
-    for old in 4111ef5abe0e28825eeb87a7b8131fe92e6196e78aec64869cf1f0666f397c39 cc18851af8d751d0e1935d15d2536652ad6074811528ecc2b947c714db225a90; do
+# who has the newest boot screen of 2.2 to 3.0 as it came gets the one of 3.1, once; every other boot screen stays, also that of 2.4 when it was chosen in 3.0
+if [ ! -e /var/lib/meridian/version-3.1 ]; then
+    olds=84990eae73b30c94f91a77c8bf3a1aaca4d7328c9aa2071d58306cecf750847a   # 3.0
+    [ -e /var/lib/meridian/version-3 ] || olds="$olds 4111ef5abe0e28825eeb87a7b8131fe92e6196e78aec64869cf1f0666f397c39 cc18851af8d751d0e1935d15d2536652ad6074811528ecc2b947c714db225a90"
+    for old in $olds; do
         if echo "$old  /var/lib/meridian/boot/name.png" | sha256sum -c --status; then
             /usr/libexec/meridian-boot-screen refresh
             break
         fi
     done
-    touch /var/lib/meridian/version-3
+    touch /var/lib/meridian/version-3 /var/lib/meridian/version-3.1
 fi
 # the boot files; the boot screen that was chosen here is put into them again (/etc/initramfs/post-update.d)
 update-initramfs -u -k all || exit 1

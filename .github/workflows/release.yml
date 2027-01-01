@@ -37,7 +37,7 @@ jobs:
           # an older version can get its release later; the newest one stays "latest", because Meridian Mixer looks there
           NEWEST=$( (gh release list --limit 200 --json tagName --jq '.[].tagName'; echo "v$V") | sort -V | tail -1)
           LATEST=false; if [ "$NEWEST" = "v$V" ]; then LATEST=true; fi
-          new() { gh release create "v$V" --target "$1" --latest=$LATEST --title "Meridian OS $(cat VERSION-NAME)" --notes-file RELEASE-NOTES.md; }
+          new() { gh release create "v$V" --target "$1" --latest=$LATEST --title "$(cat VERSION-NAME)" --notes-file RELEASE-NOTES.md; }
           # RELEASE-COMMIT: the commit that is that version, when only files about releasing came after it
           gh release view "v$V" >/dev/null 2>&1 || { [ -f RELEASE-COMMIT ] && new "$(cat RELEASE-COMMIT)"; } || new "$GITHUB_SHA"
           gh release upload "v$V" --clobber "meridian-os-$V-amd64.iso" "meridian-os-$V-amd64.iso.sha256"
