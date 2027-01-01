@@ -235,6 +235,10 @@ class Window(QWidget):
     def set_key(self, k, on):
         write('kaccessrc', 'Keyboard', k, 'true' if on else 'false')
         subprocess.run(['pkill', '-x', '-u', str(os.getuid()), 'kaccess'])   # it reads its settings when it starts
+        for _ in range(20):   # only one of them runs at a time
+            if subprocess.run(['pgrep', '-x', '-u', str(os.getuid()), 'kaccess'], stdout=subprocess.DEVNULL).returncode:
+                break
+            time.sleep(.05)
         subprocess.Popen(['kaccess'], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
         self.fresh()
 
