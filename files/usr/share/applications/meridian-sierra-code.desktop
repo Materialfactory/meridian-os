@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Sierra Code
+GenericName=Build your own apps
+Comment=Say what you want and Sierra writes the app. Runs only on this computer, without an account
+Exec=meridian-sierra-code
+Icon=meridian-sierra-code
+Categories=Qt;Development;
+Keywords=ai;code;app;program;build;game;python;html;

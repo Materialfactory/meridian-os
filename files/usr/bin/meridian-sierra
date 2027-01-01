@@ -17,7 +17,7 @@ HIDE = os.path.join(os.path.dirname(HOME), 'applications/meridian-sierra.desktop
 GB = 1000 ** 3
 # name, what it is like, file, size, checksum (also its address), memory the computer should have, memory it takes
 SIZES = (
-    ('Small', 'Fast, also on older computers. Good for short questions; makes the most mistakes.', 'sierra-small.gguf', 532517120, 'bd258782e35f7f458f8aced1adc053e6e92e89bc735ba3be89d38a06121dc517', 3.4, 1.2),
+    ('River', 'The smallest and fastest, also for older computers. Good for short questions; makes the most mistakes.', 'sierra-small.gguf', 532517120, 'bd258782e35f7f458f8aced1adc053e6e92e89bc735ba3be89d38a06121dc517', 3.4, 1.2),
     ('Medium', 'For everyday questions and short texts.', 'sierra-medium.gguf', 1280835840, 'aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223', 5.5, 2.2),
     ('Large', 'Thinks better and writes better. Needs a fairly new computer.', 'sierra-large.gguf', 2740937888, '00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4', 7.4, 3.9),
     ('Extra large', 'The best answers. Needs a fast computer with a lot of memory.', 'sierra-extra-large.gguf', 5680522464, '03b74727a860a56338e042c4420bb3f04b2fec5734175f4cb9fa853daf52b7e8', 15, 7.2))
@@ -95,6 +95,75 @@ def sum_in(text):
             except (ValueError, TypeError, SyntaxError, ArithmeticError, RecursionError):
                 pass
     return None
+
+
+WARM = .3     # how freely it picks its words
+DAYS = ('monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday')
+COUNT = {w: i for i, w in enumerate('zero one two three four five six seven eight nine ten eleven twelve'.split())}
+# what it is, how much of the first one of its kind, kind
+UNITS = {'km|kilometers?|kilometres?': (1000, 'm', 'km'), 'mi|miles?': (1609.344, 'm', 'miles'), 'm|meters?|metres?': (1, 'm', 'm'), 'cm|centimeters?|centimetres?': (.01, 'm', 'cm'), 'mm|millimeters?|millimetres?': (.001, 'm', 'mm'),
+         'ft|foot|feet': (.3048, 'm', 'feet'), 'inch|inches': (.0254, 'm', 'inches'), 'yd|yards?': (.9144, 'm', 'yards'), 'kg|kilos?|kilograms?': (1000, 'g', 'kg'), 'g|grams?': (1, 'g', 'g'), 'lbs?|pounds?': (453.59237, 'g', 'pounds'),
+         'oz|ounces?': (28.349523, 'g', 'ounces'), 'l|liters?|litres?': (1, 'l', 'liters'), 'ml|milliliters?|millilitres?': (.001, 'l', 'ml'), 'gal|gallons?': (3.785412, 'l', 'US gallons'), 'cups?': (.2365882, 'l', 'US cups')}
+
+
+def number(x):
+    return '%.10g' % round(x, 4)
+
+
+def facts(text):
+    """exact facts for a question, worked out by rules; the model alone is often wrong with times, percentages, units and dates"""
+    t, out = re.sub(r'(?<=\d),(?=\d{3}(?!\d))', '', text.lower()), []
+    if len(t) > 600:
+        return []
+    c = [(h or k, int(m or 0), p or q) for h, m, p, k, q in re.findall(r'\b(\d{1,2}):(\d\d)(?!\d) ?(am\b|pm\b)?|\b(\d{1,2}) ?(am|pm)\b', t)]
+    half = not any(p for _, _, p in c)
+    c = [(int(h) % 12 + (12 if p == 'pm' else 0) if p else int(h), m) for h, m, p in c]
+    if len(c) == 2 and all(h < 24 and m < 60 for h, m in c):
+        n = (c[1][0] - c[0][0]) * 60 + c[1][1] - c[0][1]
+        n %= 720 if half and n < 0 and c[0][0] < 13 and c[1][0] < 13 else 1440   # from 9:40 to 2:15
+        out.append('from %d:%02d to %d:%02d is %d hours and %d minutes' % (*c[0], *c[1], n // 60, n % 60))
+    for a in re.findall(r'\ball but (\d+|%s)\b' % '|'.join(COUNT), t):
+        out.append('"all but %s" means that exactly %s are left over' % (a, a))
+    m = re.search(r'(\d+(?:\.\d+)?) ?(?:%|percent) (?:of|from) \D{0,12}(\d+(?:\.\d+)?)', t)
+    if m:
+        out.append('%s%% of %s is %s' % (m[1], m[2], number(float(m[1]) * float(m[2]) / 100)))
+    elif len(re.findall(r'\d+(?:\.\d+)? ?(?:%|percent)', t)) == 1:
+        pc = float(re.search(r'(\d+(?:\.\d+)?) ?(?:%|percent)', t)[1])
+        rest = re.findall(r'\d+(?:\.\d+)?', re.sub(r'\d+(?:\.\d+)? ?(?:%|percent)', '', t))
+        if len(rest) == 1:
+            x = float(rest[0])
+            out.append('%s%% of %s is %s; %s less that is %s; %s plus that is %s' % (number(pc), rest[0], number(x * pc / 100), rest[0], number(x - x * pc / 100), rest[0], number(x + x * pc / 100)))
+    any_ = '|'.join(UNITS)
+    m = re.search(r'(-?\d+(?:\.\d+)?) ?(%s)\b.*?\b(?:in|to|into)\b (?:how many )?(%s)\b' % (any_, any_), t)
+    q = None if m else re.search(r'how many (%s) (?:is|are|in|make)\D{0,12}?(-?\d+(?:\.\d+)?) ?(%s)\b' % (any_, any_), t)
+    if m or q:
+        n, a, b = (m[1], m[2], m[3]) if m else (q[2], q[3], q[1])
+        a, b = (next(v for k, v in UNITS.items() if re.fullmatch(k, x)) for x in (a, b))
+        if a[1] == b[1] and a is not b:
+            out.append('%s %s = %s %s' % (n, a[2], number(float(n) * a[0] / b[0]), b[2]))
+    m = re.search(r'(-?\d+(?:\.\d+)?) ?(?:°|degrees?)? ?(c|f|celsius|fahrenheit)\b.*?\b(?:in|to)\b ?(?:degrees? )?(c|f|celsius|fahrenheit)\b', t)
+    if m and m[2][0] != m[3][0]:
+        x = float(m[1])
+        out.append('%s degrees Celsius = %s degrees Fahrenheit' % ((m[1], number(x * 9 / 5 + 32)) if m[2][0] == 'c' else (number((x - 32) * 5 / 9), m[1])))
+    now = datetime.date.today()
+    if re.search(r'\b(today|tomorrow|yesterday|what (?:day|date|year)|which day|how many days|how long until|this (?:week|month|year)|%s)\b' % '|'.join(DAYS), t):
+        out.append('today is %s' % now.strftime('%A, %-d %B %Y'))
+    m = re.search(r'\b(\d+|%s) days? (after|before|from) (%s|today|tomorrow|yesterday|now)\b' % ('|'.join(COUNT), '|'.join(DAYS)), t)
+    if m:
+        n = COUNT[m[1]] if m[1] in COUNT else int(m[1])
+        d = DAYS.index(m[3]) if m[3] in DAYS else now.weekday() + {'tomorrow': 1, 'yesterday': -1}.get(m[3], 0)
+        out.append('%s days %s %s is a %s' % (m[1], m[2], m[3], DAYS[(d + (-n if m[2] == 'before' else n)) % 7].capitalize()))
+    m = re.search(r'\b(?:until|till|to) (?:(christmas|new year|halloween)|(%s) (\d{1,2})|(\d{1,2})(?:st|nd|rd|th)?(?: of)? (%s))' % (('january|february|march|april|may|june|july|august|september|october|november|december',) * 2), t)
+    if m and 'how' in t:
+        months = 'january february march april may june july august september october november december'.split()
+        mo, da = {'christmas': (12, 25), 'new year': (1, 1), 'halloween': (10, 31)}[m[1]] if m[1] else (months.index(m[2] or m[5]) + 1, int(m[3] or m[4]))
+        try:
+            d = datetime.date(now.year, mo, da)
+            d = d if d >= now else datetime.date(now.year + 1, mo, da)
+            out.append('from today until %s it is %d days' % (d.strftime('%-d %B %Y'), (d - now).days))
+        except ValueError:
+            pass
+    return out
 
 
 def programs():
@@ -237,7 +306,7 @@ def fetch(size, talk, stop):
             os.unlink(part)
             return talk.loaded.emit(size, -1, 'The file did not arrive in order, so it was deleted. Please try again.')
         os.replace(part, path)
-        for s in SIZES:   # one is enough
+        for s in SIZES:   # the one before goes, now that the new one is here; it can be downloaded again
             for x in ('', '.part'):
                 if s is not size and os.path.exists(MODELS + '/' + s[2] + x):
                     os.unlink(MODELS + '/' + s[2] + x)
@@ -361,6 +430,9 @@ class Answer(threading.Thread):
             send = self.fit(prompt())
             asked = self.msgs[-1]['text']
             known, prog = sum_in(asked), self.named(asked)
+            sure = [] if known or prog else facts(asked)
+            if sure:
+                send[-1]['content'] += '\n\n(Exact facts for this, use them: %s.)' % '; '.join(sure)
             if prog:
                 self.use(dict(name='open_program', args=json.dumps(dict(name=prog))), say)
                 say('text', '%s is open.' % prog)
@@ -393,7 +465,7 @@ class Answer(threading.Thread):
                 say('end')
             else:
                 print(repr(e), file=sys.stderr)
-                say('bad', 'Sierra stopped in the middle. Maybe the computer ran out of memory; closing other programs or a smaller size helps.')
+                say('bad', 'Sierra stopped in the middle. Maybe the computer ran out of memory; closing other programs or a smaller model helps.')
 
     def named(self, text):
         """the program in "open the calculator please"; small sizes sometimes only say that they opened it"""
@@ -401,7 +473,7 @@ class Answer(threading.Thread):
         return m and next((a for a in self.apps if a.lower() == m[1]), None)
 
     def once(self, send, say, tools):
-        d = dict(messages=send, stream=True, cache_prompt=True, max_tokens=3900 if self.think else 2400, temperature=.6, top_p=.95, top_k=20, chat_template_kwargs=dict(enable_thinking=self.think))
+        d = dict(messages=send, stream=True, cache_prompt=True, max_tokens=3900 if self.think else 2400, temperature=WARM, top_p=.95, top_k=20, chat_template_kwargs=dict(enable_thinking=self.think))
         if self.think:
             d['thinking_budget_tokens'] = 1500
         if tools:
@@ -663,11 +735,11 @@ class Setup(QWidget):
         top.addLayout(t, 1)
         v.addLayout(top)
         v.addSpacing(8)
-        v.addWidget(label('Choose a size. It is downloaded once; after that Sierra works without the internet.', 1, True))
+        v.addWidget(label('Choose a model. It is downloaded once; after that Sierra works without the internet. A new model takes the place of the one before, which you can download again at any time.', 1, True))
         self.group, self.buttons = QButtonGroup(self), []
         best = max([i for i, s in enumerate(SIZES[:3]) if fits(s)] or [0])   # extra large only for those who want to wait for it
         for i, s in enumerate(SIZES):
-            b = QRadioButton('%s, %s%s' % (s[0], nice(s[3]), '  (suits this computer)' if i == best and fits(s) else ''))
+            b = QRadioButton()
             f = b.font()
             f.setWeight(QFont.DemiBold)
             b.setFont(f)
@@ -679,6 +751,8 @@ class Setup(QWidget):
             w.setContentsMargins(26, 0, 0, 4)
             v.addWidget(w)
         self.buttons[best].setChecked(True)
+        self.best = SIZES[best] if fits(SIZES[best]) else None
+        self.group.buttonClicked.connect(lambda _: self.label())
         if LIVE:
             v.addWidget(label('Meridian OS is running from the USB stick, so the download is gone after a restart.'))
         self.bar = QProgressBar(maximum=1000, textVisible=False, visible=False)
@@ -705,6 +779,9 @@ class Setup(QWidget):
         h = here()
         if h:
             self.buttons[SIZES.index(h)].setChecked(True)
+        for b, s in zip(self.buttons, SIZES):
+            b.setText('%s, %s' % (s[0], nice(s[3])) + ('  (on this computer)' if s is h else '  (suits this computer)' if s is self.best else ''))
+        self.label()
         self.no.setVisible(bool(h) or self.busy)
         self.no.setText('Stop' if self.busy else 'Back')
         self.go.setVisible(not self.busy)
@@ -713,6 +790,9 @@ class Setup(QWidget):
         if not any(fits(s) for s in SIZES):
             self.go.setEnabled(False)
             self.say.setText('This computer has too little memory for Sierra. It needs 4 GB%s.' % (' when Meridian OS is installed, and more from the USB stick' if LIVE else ''))
+
+    def label(self):
+        self.go.setText('Keep it' if SIZES[self.group.checkedId()] is here() else 'Download')
 
     def start(self):
         s = SIZES[self.group.checkedId()]
@@ -744,6 +824,33 @@ class Setup(QWidget):
             self.done.emit()
 
 
+class Picker(QToolButton):
+    """which model answers, right where you write"""
+    wanted = pyqtSignal(object)   # one that has to be downloaded first
+
+    def __init__(self):
+        super().__init__(icon=QIcon.fromTheme('meridian-sierra'), toolButtonStyle=Qt.ToolButtonTextBesideIcon, popupMode=QToolButton.InstantPopup, autoRaise=True, toolTip='The model that answers')
+        self.setMenu(QMenu(self))
+        self.menu().aboutToShow.connect(self.fill)
+        self.menu().addAction('')   # an empty menu never opens
+        self.fresh()
+
+    def fresh(self):
+        h = here()
+        self.setText(h[0] if h else 'No model')
+
+    def fill(self):
+        m = self.menu()
+        m.clear()
+        for s in SIZES:
+            if s is here():
+                a = m.addAction(s[0])
+                a.setCheckable(True)
+                a.setChecked(True)
+            elif fits(s):
+                m.addAction('%s, download %s' % (s[0], nice(s[3])), lambda s=s: self.wanted.emit(s))
+
+
 def scale():
     return max(1, QApplication.font().pointSizeF() / 10)
 
@@ -769,7 +876,7 @@ class Window(QWidget):
         self.pages = QStackedWidget()
         h.addWidget(self.pages)
         self.setup = Setup(self.talk)
-        self.setup.done.connect(self.begin)
+        self.setup.done.connect(lambda: (self.picker.fresh(), self.begin()))
         self.setup.back.connect(lambda: self.pages.setCurrentIndex(1))
         self.pages.addWidget(self.setup)
         self.pages.addWidget(self.desk(k))
@@ -803,7 +910,7 @@ class Window(QWidget):
         side.addWidget(self.list, 1)
         opt = QToolButton(text='Options', icon=QIcon.fromTheme('configure'), toolButtonStyle=Qt.ToolButtonTextBesideIcon, popupMode=QToolButton.InstantPopup, autoRaise=True)
         menu = QMenu(opt)
-        menu.addAction('Change the size of Sierra', self.size)
+        menu.addAction('The models of Sierra', self.size)
         menu.addAction('Delete this chat', lambda: self.delete(self.id))
         menu.addAction('Delete all chats', self.clear)
         menu.addSeparator()
@@ -852,8 +959,11 @@ class Window(QWidget):
         self.button = QPushButton('Send')
         self.button.setMinimumSize(92, 36)
         self.button.clicked.connect(lambda: self.halt() if self.answer else self.send())
+        self.picker = Picker()
+        self.picker.wanted.connect(self.get)
         r.addWidget(add)
         r.addWidget(self.think)
+        r.addWidget(self.picker)
         r.addStretch(1)
         r.addWidget(self.button)
         b.addLayout(r)
@@ -894,7 +1004,7 @@ class Window(QWidget):
         self.engine.start(s)
 
     def ready(self, ok):
-        self.say.setText('' if ok else 'Sierra could not start. Close some programs and ask again, or choose a smaller size in Options.')
+        self.say.setText('' if ok else 'Sierra could not start. Close some programs and ask again, or choose a smaller model.')
         if not ok:
             self.engine.stop()
             if self.waiting:
@@ -915,6 +1025,11 @@ class Window(QWidget):
             c.getresponse().read()
         except (OSError, http.client.HTTPException):
             pass
+
+    def get(self, s):
+        self.size()
+        self.setup.group.button(SIZES.index(s)).setChecked(True)
+        self.setup.label()
 
     def size(self):
         self.halt()
@@ -1047,7 +1162,7 @@ class Window(QWidget):
             self.fill()
 
     def remove(self):
-        if self.sure('Sierra', 'Remove Sierra? Its model and all chats are deleted, and it disappears from the start menu.\n\nIf you want it back one day, type meridian-sierra in the Terminal.', 'Remove'):
+        if self.sure('Sierra', 'Remove Sierra and Sierra Code? The model and all chats are deleted, and both disappear from the start menu. Apps that you made stay in the folder Sierra Apps.\n\nIf you want it back one day, type meridian-sierra in the Terminal.', 'Remove'):
             self.halt()
             self.engine.stop()
             remove()
@@ -1169,10 +1284,12 @@ class Window(QWidget):
 
 
 def remove():
+    """Sierra and Sierra Code; the apps that were made stay, they belong to the user"""
     shutil.rmtree(HOME, ignore_errors=True)
     os.makedirs(os.path.dirname(HIDE), exist_ok=True)
-    with open(HIDE, 'w') as f:
-        f.write('[Desktop Entry]\nType=Application\nName=Sierra\nHidden=true\nNoDisplay=true\n')
+    for f, n in ((HIDE, 'Sierra'), (HIDE[:-8] + '-code.desktop', 'Sierra Code')):
+        with open(f, 'w') as q:
+            q.write('[Desktop Entry]\nType=Application\nName=%s\nHidden=true\nNoDisplay=true\n' % n)
 
 
 if __name__ == '__main__':
@@ -1180,9 +1297,10 @@ if __name__ == '__main__':
         remove()
         sys.exit(print('Sierra is gone from the start menu, with its model and its chats. To get it back, run meridian-sierra'))
     try:   # taken out earlier, and now wanted again
-        with open(HIDE) as f:
-            if 'Hidden=true' in f.read():
-                os.unlink(HIDE)
+        for x in (HIDE, HIDE[:-8] + '-code.desktop'):
+            with open(x) as f:
+                if 'Hidden=true' in f.read():
+                    os.unlink(x)
     except OSError:
         pass
     app = QApplication(sys.argv[:1])

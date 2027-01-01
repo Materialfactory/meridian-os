@@ -1,0 +1,902 @@
+#!/usr/bin/python3
+"""Sierra Code: say in plain words which app you want, and Sierra writes it, shows it running and changes it with you. Uses the engine and the model of Sierra (meridian-sierra).
+Every app is a folder in ~/Sierra Apps. An app with a window is one web page (index.html) that runs closed in: no internet, no files of the user. A Python program (main.py) only starts when the user says yes.
+  meridian-sierra-code                opens the window
+  meridian-sierra-code --app FOLDER   opens a finished app alone in a window; this is what the start menu entries of apps do"""
+import sys
+sys.dont_write_bytecode = True
+import glob, hashlib, html, http.client, importlib.machinery, importlib.util, json, os, re, shutil, subprocess, threading, time
+from PyQt5.QtCore import QEvent, QObject, QSize, Qt, QTimer, QUrl, pyqtSignal
+from PyQt5.QtGui import QColor, QFont, QFontDatabase, QIcon, QKeySequence, QSyntaxHighlighter, QTextCharFormat, QTextCursor
+from PyQt5.QtNetwork import QLocalServer, QLocalSocket
+from PyQt5.QtWidgets import (QApplication, QFrame, QGridLayout, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMenu, QMessageBox, QPlainTextEdit, QPushButton, QScrollArea, QShortcut, QSizePolicy, QSplitter,
+                             QStackedWidget, QTabWidget, QToolButton, QVBoxLayout, QWidget)
+from PyQt5.QtWebEngineCore import QWebEngineUrlRequestInterceptor
+from PyQt5.QtWebEngineWidgets import QWebEnginePage, QWebEngineProfile, QWebEngineSettings, QWebEngineView
+
+ME = 'meridian-sierra-code'
+APPS = os.path.expanduser('~/Sierra Apps')
+MENU = os.path.join(os.environ.get('XDG_DATA_HOME') or os.path.expanduser('~/.local/share'), 'applications')
+KEEP = os.path.join(os.environ.get('XDG_DATA_HOME') or os.path.expanduser('~/.local/share'), ME)   # what the apps remember, such as a high score
+IDEAS = (('A snake game', 'Make a snake game with a score and big friendly colors'), ('A to-do list', 'Make a to-do list that remembers what I wrote'),
+         ('A tip calculator', 'Make a calculator that splits a restaurant bill with a tip'), ('A drawing board', 'Make a drawing board with colors and brush sizes'))
+
+PROMPT = '''You are Sierra Code, a friendly helper that builds small apps for people who may never have written code. You are warm and encouraging and use plain words.
+
+How you answer:
+1. One or two short sentences that say what you are making or changing. No headings.
+2. The code, in ONE code block.
+3. One or two short sentences: how to use it, and one idea for what to add next.
+
+Rules for the code:
+- An app is ONE complete file index.html, in a ```html block, with its own <style> and <script>. Give it a short <title>. Only when the user asks for Python or for a program for the terminal, write ONE complete file in a ```python block that uses only the standard library.
+- No internet: no links to libraries, fonts, pictures or sounds from elsewhere. Draw with CSS, canvas, SVG or emoji.
+- It must work right away and completely. No placeholders, no "rest of the code here", nothing left to do.
+- Make it pretty: a calm background, rounded corners, big readable text, clear buttons; it fits a window of any size.
+- Games work with the keyboard and the mouse, have a start button, a score and a way to play again. In a loop, clear the canvas before drawing.
+- To remember things use localStorage.
+- Keep it as short as it can be while it works well.'''
+CHANGE = '''
+
+The app exists already; the user sends its file. When the change is small, do not write the whole file again. Write the changed places instead, in ONE ```edit block, each like this:
+<<<<<<< OLD
+lines copied exactly from the file
+=======
+the new lines
+>>>>>>> NEW
+Copy enough lines that the place is clear. When most of the file changes, write the whole new file.'''
+
+
+def sierra():
+    l = importlib.machinery.SourceFileLoader('sierra', '/usr/bin/meridian-sierra')
+    m = importlib.util.module_from_spec(importlib.util.spec_from_loader('sierra', l))
+    l.exec_module(m)
+    return m
+
+
+def split(text):
+    """what Sierra says, the code, its kind, and whether the code is complete"""
+    m = re.search(r'```[ \t]*(\w*)[ \t]*\n', text)
+    if not m:
+        return text.strip(), '', '', False
+    end = re.search(r'\n```[ \t]*(?:\n|$)', text[m.end() - 1:])
+    code = text[m.end():m.end() - 1 + end.start()] if end else text[m.end():]
+    kind = m[1].lower()
+    kind = 'edit' if '<<<<<<<' in code[:400] else 'python' if kind in ('python', 'py', 'python3') else 'html' if kind in ('html', 'htm') or re.match(r'\s*<(!doctype|html)', code, re.I) else kind
+    rest = text[m.end() - 1 + end.end():] if end else ''
+    return (text[:m.start()].strip() + '\n\n' + re.sub(r'```.*?(```|$)', '', rest, flags=re.S).strip()).strip(), code, kind, bool(end)
+
+
+def edit(old, code):
+    """the file with the changed places put in, or None when a place is not there"""
+    found = re.findall(r'<{5,}[^\n]*\n(.*?)\n?={5,}[^\n]*\n(.*?)\n?>{5,}', code, re.S)
+    for a, b in found:
+        if old.count(a) == 1 and a.strip():
+            old = old.replace(a, b)
+            continue
+        # the spaces at the start of lines are often a bit different
+        want, lines = [x.strip() for x in a.strip().split('\n')], old.split('\n')
+        at = [i for i in range(len(lines) - len(want) + 1) if [x.strip() for x in lines[i:i + len(want)]] == want]
+        if len(at) != 1 or not a.strip():
+            return None
+        lines[at[0]:at[0] + len(want)] = b.split('\n')
+        old = '\n'.join(lines)
+    return old if found else None
+
+
+def whole(code, kind):
+    """None, or what is wrong with a new file before it even runs"""
+    if kind == 'python':
+        try:
+            compile(code, 'main.py', 'exec')
+        except (SyntaxError, ValueError) as e:
+            return '%s in line %s' % (getattr(e, 'msg', e), getattr(e, 'lineno', '?'))
+    elif kind == 'html' and ('<' not in code or code.count('<script') > code.count('</script') or code.count('<style') > code.count('</style')):
+        return 'the file is not complete'
+    return None
+
+
+# an app that runs
+
+class Closed(QWebEngineUrlRequestInterceptor):
+    """an app sees its own folder and nothing else"""
+    def __init__(self, folder, parent):
+        super().__init__(parent)
+        self.folder = os.path.realpath(folder) + '/'
+
+    def interceptRequest(self, q):
+        u = q.requestUrl()
+        if u.scheme() in ('data', 'blob', 'about') or u.scheme() == 'file' and os.path.realpath(u.toLocalFile()).startswith(self.folder):
+            return
+        q.block(True)
+
+
+class Page(QWebEnginePage):
+    wrong = pyqtSignal(str)
+
+    def __init__(self, profile, parent):
+        super().__init__(profile, parent)
+        s = self.settings()
+        for a, on in ((QWebEngineSettings.LocalContentCanAccessRemoteUrls, False), (QWebEngineSettings.LocalContentCanAccessFileUrls, False), (QWebEngineSettings.JavascriptCanOpenWindows, False),
+                      (QWebEngineSettings.PluginsEnabled, False), (QWebEngineSettings.PlaybackRequiresUserGesture, False), (QWebEngineSettings.LocalStorageEnabled, True), (QWebEngineSettings.JavascriptCanAccessClipboard, False)):
+            s.setAttribute(a, on)
+        self.featurePermissionRequested.connect(lambda u, f: self.setFeaturePermission(u, f, QWebEnginePage.PermissionDeniedByUser))
+
+    def javaScriptConsoleMessage(self, level, text, line, source):
+        if level == QWebEnginePage.ErrorMessageLevel and 'net::ERR' not in text and 'favicon' not in text:
+            self.wrong.emit('%s (line %d)' % (text[:400], line))
+
+    def acceptNavigationRequest(self, url, kind, main):
+        return url.scheme() in ('file', 'about', 'data', 'blob')
+
+    def createWindow(self, _):
+        return None
+
+
+class App(QWebEngineView):
+    wrong = pyqtSignal(str)
+
+    def __init__(self, folder, parent=None):
+        super().__init__(parent, contextMenuPolicy=Qt.NoContextMenu)
+        self.folder = folder
+        name = hashlib.sha256(os.path.realpath(folder).encode()).hexdigest()[:16]
+        self.profile = QWebEngineProfile(name, self)   # its own memory for every app
+        self.profile.setPersistentStoragePath(KEEP + '/' + name)
+        self.profile.setHttpCacheType(QWebEngineProfile.NoCache)
+        self.profile.setPersistentCookiesPolicy(QWebEngineProfile.NoPersistentCookies)
+        self.guard = Closed(folder, self.profile)
+        self.profile.setUrlRequestInterceptor(self.guard)
+        self.profile.downloadRequested.connect(lambda d: d.cancel())
+        p = Page(self.profile, self)
+        p.wrong.connect(self.wrong)
+        self.setPage(p)
+
+    def run(self):
+        self.load(QUrl.fromLocalFile(self.folder + '/index.html'))
+
+    def end(self):
+        """the page must go before its memory does"""
+        self.page().deleteLater()
+        self.hide()
+        self.deleteLater()
+
+
+# one request to the engine
+
+class Ask(threading.Thread):
+    def __init__(self, n, engine, talk, msgs, think):
+        super().__init__(daemon=True)
+        self.n, self.engine, self.talk, self.msgs, self.think = n, engine, talk, msgs, think
+        self.halt, self.line = threading.Event(), None
+
+    def stop(self):
+        import socket
+        self.halt.set()
+        try:
+            self.line.sock.shutdown(socket.SHUT_RDWR)
+        except (AttributeError, OSError):
+            pass
+
+    def run(self):
+        say = lambda kind, t='': self.talk.words.emit(self.n, kind, t)
+        try:
+            d = dict(messages=self.msgs, stream=True, cache_prompt=True, max_tokens=self.engine.room // 2 - 600, temperature=.3, top_p=.95, top_k=20, chat_template_kwargs=dict(enable_thinking=self.think))
+            if self.think:
+                d['thinking_budget_tokens'] = 1200
+            self.line = S.Line(self.engine.sock)
+            self.line.request('POST', '/v1/chat/completions', json.dumps(d), {'Content-Type': 'application/json'})
+            r = self.line.getresponse()
+            if r.status != 200:
+                raise ValueError(r.read()[:400])
+            why = ''
+            for ln in r:
+                if self.halt.is_set():
+                    break
+                if not ln.startswith(b'data: ') or ln.startswith(b'data: [DONE]'):
+                    continue
+                j = json.loads(ln[6:])
+                if 'error' in j:
+                    raise ValueError(j['error'])
+                if j.get('choices'):
+                    c = j['choices'][0]
+                    why = c.get('finish_reason') or why
+                    m = c.get('delta') or {}
+                    if m.get('reasoning_content'):
+                        say('think')
+                    if m.get('content'):
+                        say('text', m['content'])
+            self.line.close()
+            say('end', why)
+        except (OSError, http.client.HTTPException, ValueError, KeyError) as e:
+            if self.halt.is_set():
+                say('end')
+            else:
+                print(repr(e), file=sys.stderr)
+                say('bad', 'Sierra stopped in the middle. Maybe the computer ran out of memory; closing other programs or a smaller model helps.')
+
+
+# the window
+
+class Colours(QSyntaxHighlighter):
+    def __init__(self, doc):
+        super().__init__(doc)
+        self.fresh()
+
+    def fresh(self):
+        dark = QApplication.palette().base().color().lightness() < 128
+        self.rules = []
+        for what, c in ((r'\b(?:function|const|let|var|if|else|for|while|return|new|class|import|from|def|in|of|and|or|not|try|except|catch|True|False|None|true|false|null|this|self)\b', ('#c792ff', '#7a3ec8')),
+                        (r'\b\d+(?:\.\d+)?\b', ('#ffb86b', '#b45309')), (r'</?[A-Za-z][\w-]*|/?>', ('#6cb6ff', '#1d5fd1')), (r'"[^"\n]*"|\'[^\'\n]*\'|`[^`\n]*`', ('#7ee0a8', '#0f7a4b')),
+                        (r'^\s*(?://|#(?![0-9a-fA-F]{3,8}\b)).*$|<!--.*?-->|/\*.*?\*/', ('#8b97b5', '#68738c'))):
+            f = QTextCharFormat()
+            f.setForeground(QColor(c[0 if dark else 1]))
+            self.rules.append((re.compile(what), f))
+
+    def highlightBlock(self, text):
+        if len(text) < 2000:
+            for r, f in self.rules:
+                for m in r.finditer(text):
+                    self.setFormat(m.start(), m.end() - m.start(), f)
+
+
+class Window(QWidget):
+    def __init__(self):
+        super().__init__()
+        self.setWindowTitle('Sierra Code')
+        k, free = S.scale(), QApplication.primaryScreen().availableGeometry()
+        self.k = k
+        self.resize(min(int(1180 * k), free.width() - 20), min(int(740 * k), free.height() - 44))
+        self.talk = S.Talk()
+        self.talk.ready.connect(self.ready)
+        self.talk.words.connect(self.came)
+        self.engine = S.Engine(self.talk)
+        self.engine.sock = self.engine.sock[:-5] + '-code.sock'
+        self.job, self.n, self.waiting, self.live, self.view = None, 0, False, None, None
+        self.folder, self.chat, self.kind, self.code, self.errors, self.repairs = None, [], 'html', '', [], 0
+        self.pickers = []
+        h = QHBoxLayout(self)
+        h.setContentsMargins(0, 0, 0, 0)
+        self.pages = QStackedWidget()
+        h.addWidget(self.pages)
+        self.setup = S.Setup(self.talk)
+        self.setup.done.connect(lambda: (self.fresh(), self.begin()))
+        self.setup.back.connect(self.home)
+        self.pages.addWidget(self.setup)
+        self.pages.addWidget(self.start_page())
+        self.pages.addWidget(self.desk())
+        self.draw = QTimer(self, interval=120, singleShot=True, timeout=self.paint)
+        self.look = QTimer(self, interval=1800, singleShot=True, timeout=self.looked)
+        QShortcut(QKeySequence.New, self, self.home)
+        QShortcut(Qt.Key_Escape, self, self.halt)
+        QShortcut(Qt.Key_F5, self, self.run)
+        self.colours()
+        self.home() if S.here() else self.pages.setCurrentIndex(0)
+        if S.here():
+            self.begin()
+
+    def entry(self, hint, go):
+        """the field to write in, with its button"""
+        frame = QFrame(objectName='in')
+        frame.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Maximum)
+        b = QVBoxLayout(frame)
+        b.setContentsMargins(14, 8, 8, 8)
+        b.setSpacing(4)
+        i = S.Input()
+        i.setPlaceholderText(hint)
+        i.send.connect(go)
+        b.addWidget(i)
+        r = QHBoxLayout()
+        think = QToolButton(text='Think longer', icon=QIcon.fromTheme('clock'), toolButtonStyle=Qt.ToolButtonTextBesideIcon, autoRaise=True, checkable=True, toolTip='Better for difficult apps, and a lot slower')
+        p = QPushButton()
+        p.setMinimumSize(92, 36)
+        k = S.Picker()
+        k.wanted.connect(self.get)
+        self.pickers.append(k)
+        r.addWidget(think)
+        r.addWidget(k)
+        r.addStretch(1)
+        r.addWidget(p)
+        b.addLayout(r)
+        return frame, i, think, p
+
+    def start_page(self):
+        area = QScrollArea(widgetResizable=True, frameShape=QFrame.NoFrame)
+        w = QWidget()
+        area.setWidget(w)
+        h = QHBoxLayout(w)
+        h.setContentsMargins(28, 26, 28, 20)
+        h.addStretch(1)
+        mid = QWidget(maximumWidth=int(720 * self.k))
+        h.addWidget(mid, 20)
+        h.addStretch(1)
+        v = QVBoxLayout(mid)
+        v.setSpacing(12)
+        pic = QLabel(alignment=Qt.AlignCenter)
+        pic.setPixmap(QIcon.fromTheme(ME).pixmap(76, 76))
+        v.addWidget(pic)
+        v.addWidget(S.label('What shall we build?', 1.9, True, alignment=Qt.AlignCenter))
+        v.addWidget(S.label('Say it in your own words. Sierra writes the app, shows it to you, and changes it until you like it.', 1, soft=True, alignment=Qt.AlignCenter))
+        v.addSpacing(4)
+        self.frame1, self.first, self.think1, go = self.entry('For example: a game where I catch falling stars', self.make)
+        go.setText('Build it')
+        go.clicked.connect(self.make)
+        v.addWidget(self.frame1)
+        g = QGridLayout()
+        g.setSpacing(8)
+        for i, (name, words) in enumerate(IDEAS):
+            b = QPushButton(name)
+            b.setMinimumHeight(38)
+            b.clicked.connect(lambda _, t=words: (self.first.setPlainText(t), self.first.setFocus(), self.first.moveCursor(QTextCursor.End)))
+            g.addWidget(b, 0, i)
+        v.addLayout(g)
+        self.say1 = S.label('', .95, soft=True)
+        v.addWidget(self.say1)
+        self.mine = S.label('Your apps', 1.1, True)
+        v.addWidget(self.mine)
+        self.list = QListWidget(contextMenuPolicy=Qt.CustomContextMenu, iconSize=QSize(28, 28))
+        self.list.setMinimumHeight(int(150 * self.k))
+        self.list.setAccessibleName('Your apps')
+        self.list.itemClicked.connect(lambda i: self.open(i.data(Qt.UserRole)))
+        self.list.itemActivated.connect(lambda i: self.open(i.data(Qt.UserRole)))
+        self.list.customContextMenuRequested.connect(self.more)
+        v.addWidget(self.list, 10)
+        v.addStretch(1)
+        return area
+
+    def desk(self):
+        w = QWidget()
+        out = QVBoxLayout(w)
+        out.setContentsMargins(14, 12, 14, 14)
+        out.setSpacing(10)
+        r = QHBoxLayout()
+        back = QToolButton(text='Your apps', icon=QIcon.fromTheme('go-previous'), toolButtonStyle=Qt.ToolButtonTextBesideIcon, autoRaise=True)
+        back.clicked.connect(self.home)
+        self.title = S.label('', 1.15, True)
+        r.addWidget(back)
+        r.addSpacing(6)
+        r.addWidget(self.title, 1)
+        self.undo_, self.run_, self.menu_ = QPushButton(QIcon.fromTheme('edit-undo'), 'Undo'), QPushButton(QIcon.fromTheme('media-playback-start'), 'Run again'), QPushButton(QIcon.fromTheme('list-add'), 'Add to start menu')
+        self.undo_.setToolTip('Go back to how the app was before the last change')
+        for b, f in ((self.undo_, self.undo), (self.run_, self.run), (self.menu_, self.menu)):
+            b.setMinimumHeight(36)
+            b.clicked.connect(lambda _, f=f: f())
+            r.addWidget(b)
+        dots = QToolButton(icon=QIcon.fromTheme('overflow-menu', QIcon.fromTheme('application-menu')), popupMode=QToolButton.InstantPopup, autoRaise=True, toolTip='More')
+        dots.setAccessibleName('More')
+        m = QMenu(dots)
+        m.addAction('Open its folder', lambda: self.folder and subprocess.Popen(['kioclient5', 'exec', self.folder], start_new_session=True))
+        m.addAction('Delete this app', lambda: self.delete(self.folder))
+        dots.setMenu(m)
+        r.addWidget(dots)
+        out.addLayout(r)
+        sp = QSplitter(Qt.Horizontal, childrenCollapsible=False, handleWidth=12)
+        out.addWidget(sp, 1)
+        left = QWidget(minimumWidth=int(280 * self.k))
+        v = QVBoxLayout(left)
+        v.setContentsMargins(0, 0, 0, 0)
+        v.setSpacing(8)
+        self.area = QScrollArea(widgetResizable=True, frameShape=QFrame.NoFrame)
+        self.area.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        bar = self.area.verticalScrollBar()
+        bar.rangeChanged.connect(lambda _, x: bar.setValue(x))
+        inner = QWidget()
+        self.area.setWidget(inner)
+        self.rows = QVBoxLayout(inner)
+        self.rows.setContentsMargins(4, 4, 10, 4)
+        self.rows.setSpacing(18)
+        self.rows.addStretch(1)
+        v.addWidget(self.area, 1)
+        self.say = S.label('', .95, soft=True)
+        v.addWidget(self.say)
+        self.frame2, self.input, self.think2, self.button = self.entry('What shall I change?', self.change)
+        self.button.setText('Send')
+        self.button.clicked.connect(lambda: self.halt() if self.job else self.change())
+        v.addWidget(self.frame2)
+        sp.addWidget(left)
+        self.tabs = QTabWidget()
+        self.stage = QWidget()
+        sv = QVBoxLayout(self.stage)
+        sv.setContentsMargins(0, 0, 0, 0)
+        self.empty = S.label('', 1.05, soft=True, alignment=Qt.AlignCenter)
+        sv.addWidget(self.empty)
+        self.text = QPlainTextEdit(frameShape=QFrame.NoFrame, lineWrapMode=QPlainTextEdit.NoWrap, tabChangesFocus=True)
+        f = QFontDatabase.systemFont(QFontDatabase.FixedFont)
+        self.text.setFont(f)
+        self.text.setAccessibleName('The code')
+        self.paper = Colours(self.text.document())
+        self.tabs.addTab(self.stage, 'App')
+        self.tabs.addTab(self.text, 'Code')
+        sp.addWidget(self.tabs)
+        sp.setSizes([int(400 * self.k), int(740 * self.k)])
+        sp.setStretchFactor(1, 1)
+        return w
+
+    def colours(self):
+        dark = self.palette().window().color().lightness() < 128
+        for f in (self.frame1, self.frame2):
+            f.setStyleSheet('#in{background:%s;border:1px solid %s;border-radius:16px}QPlainTextEdit{background:transparent}' % (('#1b2440', '#3c4a73') if dark else ('#ffffff', '#c3cede')))
+
+    def changeEvent(self, e):
+        super().changeEvent(e)
+        if e.type() == QEvent.PaletteChange and hasattr(self, 'paper'):
+            self.colours()
+            self.paper.fresh()
+            self.paper.rehighlight()
+            for m in self.messages():
+                m.words.colours()
+                m.words.put(m.text)
+
+    def messages(self):
+        return [w for w in (self.rows.itemAt(i).widget() for i in range(self.rows.count())) if isinstance(w, S.Message)]
+
+    def fresh(self):
+        for k in self.pickers:
+            k.fresh()
+
+    def get(self, s):
+        self.halt()
+        self.setup.fresh()
+        self.setup.group.button(S.SIZES.index(s)).setChecked(True)
+        self.setup.label()
+        self.setup.say.setText('For Sierra Code, Large or Extra large works best.')
+        self.pages.setCurrentIndex(0)
+
+    def told(self, words):
+        self.say.setText(words)
+        self.say1.setText(words)
+
+    # the engine
+
+    def begin(self):
+        s = S.here()
+        if self.pages.currentIndex() == 0:
+            self.home()
+        self.engine.stop()
+        if S.memory('MemAvailable') < s[6]:
+            return self.told('There is too little free memory right now. Close some programs, also the chat with Sierra, then try again.')
+        self.told('Sierra is waking up')
+        self.engine.start(s)
+
+    def ready(self, ok):
+        self.told('' if ok else 'Sierra could not start. Close some programs and try again, or choose a smaller model.')
+        if not ok:
+            self.engine.stop()
+            if self.waiting:
+                self.came(self.n, 'bad', self.say.text())
+        elif self.waiting:
+            self.waiting = False
+            self.say.setText('Sierra is thinking')
+            self.job.start()
+
+    # the apps
+
+    def home(self):
+        self.halt()
+        self.close_app()
+        self.folder = None
+        self.list.clear()
+        for f in sorted(glob.glob(glob.escape(APPS) + '/*/'), key=os.path.getmtime, reverse=True):
+            f = f.rstrip('/')
+            if os.path.exists(f + '/index.html') or os.path.exists(f + '/main.py'):
+                i = QListWidgetItem(QIcon.fromTheme(ME if os.path.exists(f + '/index.html') else 'utilities-terminal'), os.path.basename(f))
+                i.setData(Qt.UserRole, f)
+                i.setSizeHint(QSize(10, max(40, self.list.fontMetrics().height() + 20)))
+                self.list.addItem(i)
+        for w in (self.list, self.mine):
+            w.setVisible(self.list.count() > 0)
+        self.pages.setCurrentIndex(1)
+        self.first.setFocus()
+
+    def more(self, at):
+        i = self.list.itemAt(at)
+        if i:
+            m = QMenu(self)
+            m.addAction('Open', lambda: self.open(i.data(Qt.UserRole)))
+            m.addAction('Delete', lambda: self.delete(i.data(Qt.UserRole)))
+            m.exec_(self.list.mapToGlobal(at))
+
+    def sure(self, words, yes):
+        q = QMessageBox(QMessageBox.Question, 'Sierra Code', words, parent=self)
+        y = q.addButton(yes, QMessageBox.AcceptRole)
+        q.setDefaultButton(q.addButton('Cancel', QMessageBox.RejectRole))
+        q.exec_()
+        return q.clickedButton() is y
+
+    def delete(self, f):
+        if f and os.path.dirname(f) == APPS and self.sure('Delete "%s"? It goes to the trash, with everything in its folder.' % os.path.basename(f), 'Delete'):
+            self.home()
+            self.out_of_menu(f)
+            if subprocess.run(['kioclient5', 'move', f, 'trash:/'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode:
+                self.told('That did not work. The folder is still there.')
+            self.home()
+
+    def clean(self):
+        self.close_app()
+        for m in self.messages():
+            self.rows.removeWidget(m)
+            m.hide()
+            m.deleteLater()
+        self.chat, self.errors, self.repairs, self.code, self.kind = [], [], 0, '', 'html'
+        self.text.clear()
+        self.say.setText('')
+        self.pages.setCurrentIndex(2)
+
+    def open(self, f):
+        self.clean()
+        self.folder = f
+        try:
+            with open(f + '/.sierra.json', encoding='utf-8') as q:
+                self.chat = [m for m in json.load(q)['chat'] if m['role'] in ('user', 'assistant') and isinstance(m['text'], str)]
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+        self.kind = 'html' if os.path.exists(f + '/index.html') else 'python'
+        try:
+            with open(self.path(), encoding='utf-8', errors='replace') as q:
+                self.code = q.read()
+        except OSError as e:
+            return self.told('This app cannot be read: %s' % e.strerror)
+        for m in self.chat:
+            self.rows.insertWidget(self.rows.count() - 1, self.bubble(m['role'], m['text']))
+        self.show_code()
+        self.state()
+        self.run() if self.kind == 'html' else None
+        self.input.setFocus()
+
+    def bubble(self, role, text=''):
+        m = S.Message(role, text)
+        if role != 'user':
+            m.copy.setVisible(False)
+            m.findChild(QLabel).setPixmap(QIcon.fromTheme(ME).pixmap(34, 34))
+        return m
+
+    def path(self):
+        return self.folder + ('/index.html' if self.kind == 'html' else '/main.py')
+
+    def state(self):
+        """the buttons, as the app is now"""
+        on = bool(self.folder) and not self.job
+        self.title.setText(os.path.basename(self.folder) if self.folder else 'A new app')
+        self.run_.setEnabled(on)
+        self.run_.setText('Run again' if self.kind == 'html' else 'Run')
+        self.undo_.setEnabled(on and bool(self.olds()))
+        self.menu_.setEnabled(on and self.kind == 'html')
+        self.menu_.setText('Take out of start menu' if self.folder and os.path.exists(self.entry_of(self.folder)) else 'Add to start menu')
+        self.text.setReadOnly(not on)
+        if self.kind == 'python':
+            self.empty.setText('This is a program for the Terminal.\nPress Run to start it.')
+
+    def olds(self):
+        return sorted(glob.glob(glob.escape(self.folder) + '/.before/*'), key=lambda f: int(re.sub(r'\D', '', os.path.basename(f).split('.')[0]) or 0)) if self.folder else []
+
+    def show_code(self):
+        if self.text.toPlainText() != self.code:
+            self.text.setPlainText(self.code)
+        self.text.document().setModified(False)
+
+    def keep(self, code):
+        """writes the file; the one before stays, for Undo"""
+        new = not self.folder
+        if new:
+            m = re.search(r'<title>(.*?)</title>', code, re.S | re.I) if self.kind == 'html' else None
+            name = html.unescape(m[1]) if m else re.sub(r'(?i)^(please |can you |could you )*(make|build|write|create)?( me)? ?(an? |the )?', '', self.chat[0]['text'])
+            name = ' '.join(re.sub(r'[^\w \'&+-]', ' ', name).split())[:40].strip(' -') or 'App'
+            f, i = name, 2
+            while os.path.exists(APPS + '/' + f):
+                f, i = '%s %d' % (name, i), i + 1
+            os.makedirs(APPS + '/' + f)
+            self.folder = APPS + '/' + f
+        elif os.path.exists(self.path()):
+            os.makedirs(self.folder + '/.before', exist_ok=True)
+            o = self.olds()
+            shutil.copy2(self.path(), '%s/.before/%d%s' % (self.folder, int(re.sub(r'\D', '', os.path.basename(o[-1]).split('.')[0])) + 1 if o else 1, os.path.splitext(self.path())[1]))
+            for f in o[:-29]:
+                os.unlink(f)
+        with open(self.path() + '.new', 'w', encoding='utf-8') as q:
+            q.write(code)
+        os.replace(self.path() + '.new', self.path())
+        self.code = code
+        self.show_code()
+
+    def save(self):
+        if self.folder:
+            try:
+                with open(self.folder + '/.sierra.json', 'w', encoding='utf-8') as q:
+                    json.dump(dict(chat=self.chat), q)
+            except OSError as e:
+                self.say.setText('The conversation could not be saved: %s' % e.strerror)
+
+    def undo(self):
+        o = self.olds()
+        if o and not self.job:
+            with open(o[-1], encoding='utf-8') as q:
+                self.code = q.read()
+            os.replace(o[-1], self.path())
+            self.show_code()
+            self.state()
+            self.run() if self.kind == 'html' else None
+            self.say.setText('The app is as it was before the last change.')
+
+    # running
+
+    def close_app(self):
+        self.look.stop()
+        if self.view:
+            self.stage.layout().removeWidget(self.view)
+            self.view.end()
+            self.view = None
+        self.empty.show()
+        self.empty.setText('')
+
+    def run(self, check=False):
+        if not self.folder or self.job:
+            return
+        if self.text.document().isModified():   # changed by hand
+            self.keep(self.text.toPlainText())
+            self.state()
+        self.errors = []
+        if self.kind == 'python':
+            if self.sure('Start this program in the Terminal?\n\nUnlike an app with a window, a Python program can do everything you can do on this computer, also with your files. Start it when you know what it does.', 'Start'):
+                subprocess.Popen(['konsole', '--hold', '--workdir', self.folder, '-e', 'python3', 'main.py'], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+            return
+        self.close_app()
+        self.empty.hide()
+        self.view = App(self.folder, self.stage)
+        self.view.wrong.connect(self.errors.append)
+        self.stage.layout().addWidget(self.view)
+        self.view.run()
+        self.tabs.setCurrentIndex(0)
+        if check:
+            self.look.start()
+
+    def looked(self):
+        """a moment after an app started for the first time: did it complain?"""
+        if self.errors and not self.job:
+            if self.repairs < 2:
+                self.repairs += 1
+                self.ask('When the app runs, this error appears: %s. Find the cause and repair it.' % self.errors[0], 'I found a mistake in it, and I am repairing it.')
+            else:
+                self.say.setText('There is still a mistake in the app. Tell Sierra what does not work, or press Undo.')
+
+    # the start menu
+
+    def entry_of(self, f):
+        return '%s/sierra-app-%s.desktop' % (MENU, hashlib.sha256(os.path.realpath(f).encode()).hexdigest()[:16])
+
+    def out_of_menu(self, f):
+        if os.path.exists(self.entry_of(f)):
+            os.unlink(self.entry_of(f))
+
+    def menu(self):
+        f = self.entry_of(self.folder)
+        if os.path.exists(f):
+            os.unlink(f)
+            self.say.setText('It is gone from the start menu. The app itself is still here.')
+        else:
+            name = os.path.basename(self.folder)
+            quoted = '"%s"' % re.sub(r'(["`$\\])', r'\\\1', self.folder).replace('\\', '\\\\').replace('%', '%%')
+            os.makedirs(MENU, exist_ok=True)
+            with open(f, 'w', encoding='utf-8') as q:
+                q.write('[Desktop Entry]\nType=Application\nName=%s\nComment=Made with Sierra Code\nExec=%s --app %s\nIcon=%s\nCategories=Utility;\n' % (name, ME, quoted, ME))
+            self.say.setText('"%s" is in the start menu now.' % name)
+        self.state()
+
+    # a request
+
+    def make(self):
+        text = self.first.toPlainText().strip()
+        if not text or self.job or not S.here():
+            return
+        self.first.clear()
+        self.clean()
+        self.folder = None
+        self.think2.setChecked(self.think1.isChecked())
+        self.user(text)
+
+    def change(self):
+        text = self.input.toPlainText().strip()
+        if text and not self.job and S.here():
+            self.input.clear()
+            self.user(text)
+
+    def user(self, text):
+        self.repairs = 0
+        if self.folder and self.text.document().isModified():
+            self.keep(self.text.toPlainText())
+        self.chat.append(dict(role='user', text=text))
+        self.rows.insertWidget(self.rows.count() - 1, self.bubble('user', text))
+        self.ask(text)
+
+    def ask(self, text, note='', rewrite=False):
+        """text goes to the model; note is what the user reads above the answer"""
+        msgs = [dict(role='system', content=PROMPT + (CHANGE if self.code and not rewrite else ''))]
+        name = 'html' if self.kind == 'html' else 'python'
+        if self.code:
+            before = [m['text'] for m in self.chat[:-1] if m['role'] == 'user'][-4:]
+            text = 'This is the file of my app:\n```%s\n%s\n```\n%s\n%s%s' % (name, self.code, 'Earlier I asked for: %s\n' % '; '.join(x[:300] for x in before) if before else '', text, '\nWrite the whole new file.' if rewrite else '')
+            if len(text) > (self.engine.room // 2 - 400) * 2.8:
+                self.live = None
+                return self.say.setText('This app has become too long for Sierra to change. You can still change it by hand under Code.')
+        msgs.append(dict(role='user', content=text))
+        self.asked, self.out, self.note, self.rewrite, self.thought = text, '', note, rewrite, 0
+        self.live = self.bubble('assistant', note)
+        self.rows.insertWidget(self.rows.count() - 1, self.live)
+        self.n += 1
+        self.job = Ask(self.n, self.engine, self.talk, msgs, self.think2.isChecked())
+        self.button.setText('Stop')
+        self.say.setText('Sierra is thinking')
+        self.state()
+        if not self.code:
+            self.empty.setText('Your app appears here as soon as it is written.')
+        if self.engine.up and self.engine.p and self.engine.p.poll() is None:
+            self.job.start()
+        else:
+            self.waiting = True
+            if not (self.engine.p and self.engine.p.poll() is None):
+                self.begin()
+                if not self.engine.p:
+                    self.came(self.n, 'bad', self.say.text())
+
+    def came(self, n, kind, text):
+        if n != self.n or not self.job:
+            return
+        if kind == 'text':
+            self.out += text
+            if not self.draw.isActive():
+                self.draw.start()
+        elif kind == 'think':
+            self.thought += 1
+            self.say.setText('Sierra is thinking it through' + '.' * (self.thought // 8 % 4))
+        elif kind == 'bad':
+            self.done(text)
+        else:
+            self.arrived(text)
+
+    def paint(self):
+        if not self.live or not self.job:
+            return
+        said, code, kind, full = split(self.out)
+        self.live.show_((self.note + '\n\n' + said).strip())
+        if code:
+            self.say.setText(('Changing the app' if kind == 'edit' else 'Writing the app') + ', %d lines so far' % (code.count('\n') + 1))
+            if kind != 'edit':
+                self.tabs.setCurrentIndex(1)
+                old = self.text.toPlainText()
+                if code.startswith(old) and old:
+                    c = QTextCursor(self.text.document())
+                    c.movePosition(QTextCursor.End)
+                    c.insertText(code[len(old):])
+                else:
+                    self.text.setPlainText(code)
+                b = self.text.verticalScrollBar()
+                b.setValue(b.maximum())
+        else:
+            self.say.setText('')
+
+    def arrived(self, why):
+        said, code, kind, full = split(self.out)
+        words, good = '', False
+        if code and why == 'length':
+            words = 'The app got too long, so it is not finished. Ask for something smaller, or for one part at a time.'
+        elif code:
+            new = edit(self.code, code) if kind == 'edit' else code.rstrip() + '\n'
+            k = self.kind if kind == 'edit' else kind
+            bad = 'a place to change was not found' if new is None else whole(new, k) if k in ('html', 'python') else 'it is not an app'
+            if bad:
+                print(bad, file=sys.stderr)
+                if self.repairs < 2:
+                    self.repairs += 1
+                    self.stop_drawing()
+                    t = self.chat[-1]['text'] if self.chat and self.chat[-1]['role'] == 'user' else 'Repair the app.'
+                    self.drop()
+                    self.show_code()
+                    return self.ask(t, self.note, rewrite=bool(self.code))
+                words = 'That did not work out this time (%s). Try it again in other words%s.' % (bad, '' if S.here() in S.SIZES[2:] else ', or with a larger model')
+            else:
+                try:
+                    if self.folder and k != self.kind:
+                        self.folder = None   # another kind of program is another app
+                    self.kind = k
+                    self.keep(new)
+                    good = True
+                except OSError as e:
+                    words = 'The app could not be saved: %s' % e.strerror
+        self.done(words, said, good)
+
+    def stop_drawing(self):
+        self.draw.stop()
+        self.job, self.waiting = None, False
+        self.button.setText('Send')
+
+    def drop(self):
+        if self.live:
+            self.rows.removeWidget(self.live)
+            self.live.hide()
+            self.live.deleteLater()
+            self.live = None
+
+    def done(self, words='', said='', good=False):
+        self.stop_drawing()
+        said = (self.note + '\n\n' + said).strip() if said or good else ''
+        if said:
+            self.live.show_(said, True)
+            self.live.copy.setVisible(False)
+            self.chat.append(dict(role='assistant', text=said))
+            self.live = None
+        else:
+            self.drop()
+        self.save()
+        self.show_code()
+        self.state()
+        self.say.setText(words)
+        self.input.setFocus()
+        if good and self.kind == 'html':
+            self.run(check=True)
+        elif self.view:
+            self.tabs.setCurrentIndex(0)
+
+    def halt(self):
+        if self.job:
+            a = self.job
+            a.halt.set()
+            if a.is_alive():
+                a.stop()
+            self.done('Stopped. Nothing was changed.')
+
+    def closeEvent(self, _):
+        self.halt()
+        if self.folder and self.text.document().isModified():
+            self.keep(self.text.toPlainText())
+        self.close_app()
+        if self.setup.stop:
+            self.setup.stop.set()
+        self.engine.stop()
+
+
+def alone(folder):
+    """a finished app in a window of its own"""
+    w = App(folder)
+    w.setWindowTitle(os.path.basename(folder))
+    w.titleChanged.connect(lambda t: w.setWindowTitle(t if t and not t.startswith('file:') else os.path.basename(folder)))
+    k = S.scale()
+    w.resize(int(760 * k), int(620 * k))
+    w.run()
+    w.show()
+    return w
+
+
+if __name__ == '__main__':
+    S = sierra()
+    lone = os.path.realpath(sys.argv[2]) if len(sys.argv) > 2 and sys.argv[1] == '--app' else None
+    hide = MENU + '/meridian-sierra-code.desktop'
+    try:   # taken out together with Sierra, and now wanted again
+        with open(hide) as f:
+            if not lone and 'Hidden=true' in f.read():
+                os.unlink(hide)
+    except OSError:
+        pass
+    app = QApplication(sys.argv[:1])
+    app.setApplicationName(ME)
+    app.setApplicationDisplayName('')
+    app.setDesktopFileName(ME)
+    app.setWindowIcon(QIcon.fromTheme(ME))
+    if lone:
+        if not os.path.isfile(lone + '/index.html'):
+            QMessageBox.warning(None, 'Sierra Code', 'This app is not there any more: %s' % lone)
+            sys.exit(1)
+        w = alone(lone)
+        r = app.exec_()
+        w.page().deleteLater()
+        del w
+        sys.exit(r)
+    name = '%s-%d' % (ME, os.getuid())   # one window is enough; the engine is big
+    s = QLocalSocket()
+    s.connectToServer(name)
+    if s.waitForConnected(400):
+        sys.exit(0)
+    QLocalServer.removeServer(name)
+    one = QLocalServer(socketOptions=QLocalServer.UserAccessOption)
+    one.listen(name)
+    w = Window()
+    one.newConnection.connect(lambda: (one.nextPendingConnection().deleteLater(), w.setWindowState(w.windowState() & ~Qt.WindowMinimized), w.raise_(), w.activateWindow()))
+    w.show()
+    sys.exit(app.exec_())
