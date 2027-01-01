@@ -188,13 +188,18 @@ def sierra():
 
 def split(text):
     """what Sierra says, the code, its kind, and whether the code is complete"""
+    if re.search(r'(?m)^<{5,}', text):   # changes: Sierra sometimes puts a piece outside the block, and nobody wants to read those
+        piece = r'(?ms)^<{5,}[^\n]*(?:\n.*?(?:^>{5,}[^\n]*$|\Z)|\Z)'
+        code = '\n'.join(re.findall(piece, text))
+        said = re.sub(r'(?m)^[ \t]*(?:```.*|[<=>]{5,}.*|[<`]+)$', '', re.sub(piece, '', text))
+        return re.sub(r'\n{3,}', '\n\n', said).strip(), code, 'edit', bool(re.search(r'(?m)^>{5,}[^\n]*\s*(?:```|\Z)', text))
     m = re.search(r'```[ \t]*(\w*)[ \t]*\n', text)
     if not m:
         return text.strip(), '', '', False
     end = re.search(r'\n```[ \t]*(?:\n|$)', text[m.end() - 1:])
     code = text[m.end():m.end() - 1 + end.start()] if end else text[m.end():]
     kind = m[1].lower()
-    kind = 'edit' if '<<<<<<<' in code[:400] else 'python' if kind in ('python', 'py', 'python3') else 'os' if kind in ('c', 'cpp', 'c++', 'h') else 'html' if kind in ('html', 'htm') or re.match(r'\s*<(!doctype|html)', code, re.I) else kind
+    kind = 'python' if kind in ('python', 'py', 'python3') else 'os' if kind in ('c', 'cpp', 'c++', 'h') else 'html' if kind in ('html', 'htm') or re.match(r'\s*<(!doctype|html)', code, re.I) else kind
     rest = text[m.end() - 1 + end.end():] if end else ''
     if kind == 'os':
         code = re.sub(r'\b(LIGHT|DARK) (?=(?:BLUE|GREEN|GRAY|GREY)\b)', r'\1_', code).replace('GREY', 'GRAY')
@@ -1253,7 +1258,7 @@ class Window(QWidget):
         said, code, kind, full = split(self.out)
         self.live.show_(self.note or said)   # what it says about a repair is too technical
         if code:
-            self.say.setText(('Changing' if kind == 'edit' else 'Writing') + {'os': ' the OS', 'linux': ' the recipe'}.get(self.kind, ' the app') + ', %d lines so far' % (code.count('\n') + 1))
+            self.say.setText(('Changing' if kind == 'edit' else 'Writing') + {'os': ' the OS', 'linux': ' the recipe'}.get(self.kind, ' the app') + ', %d line%s so far' % (code.count('\n') + 1, 's' if '\n' in code else ''))
         elif not self.note:
             self.say.setText('')
 
