@@ -40,7 +40,7 @@ Rules for the code:
 - No internet: no links to libraries, fonts, pictures or sounds from elsewhere. Draw with CSS, canvas, SVG or emoji.
 - It must work right away and completely. No placeholders, no "rest of the code here", nothing left to do.
 - It fits a window of any size. A canvas is at most 400 wide and 400 high.
-- Games work with the keyboard and the mouse, have a start button and a score. That button first gives everything its first values and then starts the game, so it also works for playing again. In a loop, clear the canvas before drawing.
+- Games work with the keyboard and the mouse, have a start button and a score. That button first gives everything its first values and then starts the game, so it also works for playing again. Arrow keys and space call preventDefault(), or the page scrolls. In a loop, clear the canvas before drawing.
 - A game on a grid keeps every position as a cell (column 0, 1, 2 and so on), moves by exactly 1 cell, one step every 130 milliseconds, and multiplies by the cell size only when it draws. Text on a canvas uses textAlign = 'center'.
 - To remember things use localStorage.
 - Keep it as short as it can be while it works well.'''
