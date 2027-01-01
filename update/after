@@ -5,6 +5,10 @@ systemctl daemon-reload
 systemctl enable meridian-update-recover meridian-boot-sound meridian-graphics meridian-later.timer meridian-gears
 grep -q meridian /etc/pam.d/sddm-greeter || echo 'session optional        pam_env.so envfile=/run/meridian/graphics.env' >> /etc/pam.d/sddm-greeter
 fc-cache -f
+# 3.2: everything that installs on Ubuntu installs here
+rm -f /etc/apt/preferences.d/no-snap
+dpkg --add-architecture i386 || true
+mkdir -p /var/lib/snapd/desktop/applications /var/lib/flatpak/exports/share/applications || true
 update-grub
 # who has the newest boot screen of 2.2 to 3.0 as it came gets the one of 3.1, once; every other boot screen stays, also that of 2.4 when it was chosen in 3.0
 if [ ! -e /var/lib/meridian/version-3.1 ]; then

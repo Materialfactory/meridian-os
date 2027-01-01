@@ -1,0 +1,5 @@
+# Sourced at login. Programs from snap and flatpak show up in the start menu as soon as they are installed, without signing out first.
+for d in /var/lib/flatpak/exports/share /var/lib/snapd/desktop; do
+  case ":${XDG_DATA_DIRS:-/usr/local/share/:/usr/share/}:" in *":$d:"*|*":$d/:"*) ;; *) XDG_DATA_DIRS="${XDG_DATA_DIRS:-/usr/local/share/:/usr/share/}:$d";; esac
+done
+export XDG_DATA_DIRS; unset d

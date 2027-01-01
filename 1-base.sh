@@ -9,7 +9,7 @@ deb $M noble main restricted universe multiverse
 deb $M noble-updates main restricted universe multiverse
 deb http://security.ubuntu.com/ubuntu noble-security main restricted universe multiverse
 L
-printf 'Package: snapd\nPin: release *\nPin-Priority: -10\n' > "$R/etc/apt/preferences.d/no-snap"
+cr dpkg --add-architecture i386   # as on Ubuntu; Steam needs it
 printf '#!/bin/sh\nexit 101\n' > "$R/usr/sbin/policy-rc.d"; chmod +x "$R/usr/sbin/policy-rc.d"
 rm -f "$R/etc/resolv.conf"; cat /etc/resolv.conf > "$R/etc/resolv.conf"
 trap 'umount -l "$R/dev/pts" "$R/dev" "$R/proc" "$R/sys" 2>/dev/null || true' EXIT

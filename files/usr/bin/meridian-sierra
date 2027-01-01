@@ -114,8 +114,14 @@ def status():
     return ' '.join(out)
 
 
-def tool(name, what, **p):
+def tool(name, what, /, **p):
     return dict(type='function', function=dict(name=name, description=what, parameters=dict(type='object', properties=p, required=list(p))))
+
+
+def tools(apps):
+    return [tool('calculate', 'Works out a sum exactly.', expression=dict(type='string', description='such as (17*24)/3 or sqrt(2)')),
+            tool('computer_status', 'Tells date, time, free drive space, free memory and battery of this computer.'),
+            tool('open_program', 'Opens a program. Only when the user asks to open or start one.', name=dict(type='string', enum=sorted(apps)))]
 
 
 def prompt():
@@ -254,8 +260,9 @@ class Engine:
             os.nice(5)
             if os.getppid() != me:
                 os._exit(1)
-        cores = max(1, min(16, len(os.sched_getaffinity(0)), self.cores()))
-        self.p = subprocess.Popen([ENGINE, '-m', MODELS + '/' + size[2], '--host', self.sock, '-c', str(self.room), '-np', '1', '-t', str(cores), '--no-ui', '--offline', '--no-slots', '--no-mmap', '--cache-ram', '0',
+        cores = min(16, len(os.sched_getaffinity(0)), self.cores())
+        cores -= cores > 2   # one for the desktop; when they share, both get much slower
+        self.p = subprocess.Popen([ENGINE, '-m', MODELS + '/' + size[2], '--host', self.sock, '-c', str(self.room), '-np', '1', '-t', str(cores), '--no-ui', '--offline', '--no-slots', '--load-mode', 'none', '--cache-ram', '0',
                                    '--sleep-idle-seconds', '600', '--log-disable'], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, preexec_fn=mine, cwd='/')
         threading.Thread(target=self.look, args=(self.p, turn), daemon=True).start()
 
@@ -304,9 +311,7 @@ class Answer(threading.Thread):
         super().__init__(daemon=True)
         self.n, self.engine, self.talk, self.apps, self.think = n, engine, talk, apps, think
         self.msgs, self.halt, self.line = chat, threading.Event(), None
-        self.tools = [tool('calculate', 'Works out a sum exactly.', expression=dict(type='string', description='such as (17*24)/3 or sqrt(2)')),
-                      tool('computer_status', 'Tells date, time, free drive space, free memory and battery of this computer.'),
-                      tool('open_program', 'Opens a program. Only when the user asks to open or start one.', name=dict(type='string', enum=sorted(apps)))]
+        self.tools = tools(apps)
 
     def stop(self):
         self.halt.set()
@@ -524,6 +529,11 @@ class Message(QWidget):
             v.addLayout(r)
         if text:
             self.show_(text, True)
+        if role == 'user':   # no wider than its words
+            d = self.words.document()
+            d.setTextWidth(-1)
+            self.box.setMaximumWidth(max(int(d.idealWidth()), self.note.sizeHint().width() if file else 0) + 36)
+            self.words.fit()
 
     def take(self):
         QApplication.clipboard().setText(self.text)
@@ -703,6 +713,7 @@ class Window(QWidget):
         self.engine, self.answer, self.n, self.file, self.waiting = Engine(self.talk), None, 0, None, False
         self.chat, self.id, self.live, self.notes, self.thought = [], None, None, [], 0
         self.apps = programs()
+        self.head, self.tools = prompt(), tools(self.apps)
         os.makedirs(CHATS, mode=0o700, exist_ok=True)
         os.chmod(HOME, 0o700)
         h = QHBoxLayout(self)
@@ -845,6 +856,18 @@ class Window(QWidget):
         elif self.waiting:
             self.waiting = False
             self.answer.start()
+        else:
+            threading.Thread(target=self.warm, daemon=True).start()
+
+    def warm(self):
+        """reads what comes before every chat now, so that the first answer begins sooner"""
+        try:
+            c = Line(self.engine.sock)
+            c.request('POST', '/v1/chat/completions', json.dumps(dict(messages=[dict(role='system', content=self.head), dict(role='user', content='Hello')], tools=self.tools, max_tokens=1, chat_template_kwargs=dict(enable_thinking=False))),
+                      {'Content-Type': 'application/json'})
+            c.getresponse().read()
+        except (OSError, http.client.HTTPException):
+            pass
 
     def size(self):
         self.halt()

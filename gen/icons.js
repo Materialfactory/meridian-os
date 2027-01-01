@@ -10,12 +10,17 @@ const HUES={blue:['#22b8ff','#3563f0','#a5dcff','#5fd0ff','#5b84ff','#2f5f9e'],t
  slate:['#5d6fa3','#2a2f5c','#b4c1e6','#b9c8f4','#7d8cc8','#465389'],yellow:['#ffd83a','#ff8f1f','#ffeaa3','#ffe770','#ffae3d','#86653a'],pink:['#ff6fa8','#a33be0','#ffc4e2','#ff9ccb','#c06bff','#7c3d7c'],
  space:['#6a5cff','#1b1f6b','#c9c4ff','#9a8cff','#4a50d8','#3c3f8c']};
 const W='#ffffff';
-const P=(D,c=f,more='')=>`<path d="${D}" fill="${c}" ${more}/>`;
-const R=(x,y,w,h,r,c=f,more='')=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${c}" ${more}/>`;
-const K=(x,y,r,c=f,more='')=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${c}" ${more}/>`;
-const Z=(D,c,w,more='')=>`<path d="${D}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" ${more}/>`;
+// depth: every part throws a soft shadow on what is behind it, catches light from above and gets darker towards the bottom
+let up;   // the shadow falls upwards, for what stands on the edge of the tile
+const shade=(k,g)=>[[2.400,.05],[1.700,.07],[1,.09],[.450,.12]].map(([y,o])=>`<g transform="translate(0 ${up?-y:y})">${g(d?'#02040f':'#101c4a',+(o*k*(d?1.9:1.15)).toFixed(3))}</g>`).join('');
+const part=(c,g)=>{const white=c===W||/^#(ffe07a|5dffb8|ffffff)$/.test(c);return shade(white?.45:1,(x,o)=>g(x,`fill-opacity="${o}"`))+g(c,'')+(white?'':g('url(#lit)',''))};
+const P=(D,c=f,more='')=>part(c,(x,o)=>`<path d="${D}" fill="${x}" ${o} ${more}/>`);
+const R=(x,y,w,h,r,c=f,more='')=>part(c,(q,o)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${q}" ${o} ${more.replace(/fill-opacity="[^"]*"/,m=>o?'':m)}/>`);
+const K=(x,y,r,c=f,more='')=>part(c,(q,o)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${q}" ${o} ${more.replace(/fill-opacity="[^"]*"/,m=>o?'':m)}/>`);
+const Z=(D,c,w,more='')=>{const g=(x,o,k=w,m=more)=>`<path d="${D}" fill="none" stroke="${x}" stroke-width="${k}" stroke-linecap="round" stroke-linejoin="round" ${o} ${m}/>`;
+ return shade(c===W?.45:1,(x,o)=>g(x,`stroke-opacity="${o}"`,w,''))+g(c,'')+(w>2.300&&w<6&&c!==W?`<g transform="translate(0 -${(w*.2).toFixed(2)})">${g('#ffffff','stroke-opacity=".26"',+(w*.3).toFixed(2),'')}</g>`:'')};
 const T=(t,...x)=>`<g transform="${t}">${x.join('')}</g>`;
-const edge=D=>T('translate(0 .9)',P(D,d?'#060b1c':'#0f1f50','fill-opacity=".14"'))+P(D);   // the front layer, a little above the one behind it
+const edge=D=>P(D);
 const star=(x,y,r,c)=>P(`M${x} ${y-r}Q${x} ${y} ${x+r} ${y}Q${x} ${y} ${x} ${y+r}Q${x} ${y} ${x-r} ${y}Q${x} ${y} ${x} ${y-r}z`,c||(d?'#ffe39a':'#ffb52e'));   // four points
 const ringed=(x,y,r,t,c,ring,w,far=1.66)=>{const h=i=>Z(`M${x-r*far} ${y}A${r*far} ${r*.46} 0 0 ${i} ${x+r*far} ${y}`,ring,w);return T(`rotate(${t} ${x} ${y})`,h(1),K(x,y,r,c),h(0))};   // a planet in its ring
 const gear=(x,y,r,t,N)=>{let D='';for(let i=0;i<N;i++){const a=2*Math.PI*i/N-Math.PI/2,h=Math.PI/N,p=(q,b)=>`${(x+q*Math.cos(a+b)).toFixed(2)} ${(y+q*Math.sin(a+b)).toFixed(2)}`;D+=`${i?'L':'M'}${p(r,-h*.64)}L${p(r+t,-h*.4)}A${r+t} ${r+t} 0 0 1 ${p(r+t,h*.4)}L${p(r,h*.64)}A${r} ${r} 0 0 1 ${p(r,h*1.36)}`}return D+'z'};
@@ -27,7 +32,7 @@ const apps={   // names: [colour, drawing]
  'kate,org.kde.kate,kwrite,org.kde.kwrite,accessories-text-editor':['blue',()=>R(11,9.500,22,29,4,s)+Z('M16 16.500h12M16 21.500h7',d?'#8fb9f5':'#2f74dc',2.300)+T('rotate(42 30.500 27)',P('M27.800 15.500a2.700 2.700 0 0 1 5.400 0v17.500l-2.700 5-2.700-5z',V(13,38,'#ffb62e','#ff5a6a')),P('M27.800 18.500h5.400',W,'stroke="#fff" stroke-width="1.200"'))],
  'kolourpaint,org.kde.kolourpaint':['purple',()=>P('M35.900 11.100a3.100 3.100 0 0 0-4.400.1L20.200 23.600l4.400 4.300 11.500-12.300a3.100 3.100 0 0 0-.2-4.500z',G(36,11,22,27,'#ffbf3a','#ff6a5a'))+P('M18.300 25.300c-4.800 0-5.600 3.500-6.100 5.900-.4 1.900-1.500 3.100-3 3.800 6 2.500 13.700.9 13.700-5.500 0-2.400-2-4.200-4.600-4.200z')],
  'accessories-calculator,kcalc,org.kde.kcalc':['slate',()=>R(12,8.500,24,31,5)+R(15.500,12.500,17,7,1.800,W)+[0,1,2].flatMap(x=>[0,1].map(y=>R(15.5+x*6.1,23.300+y*6.300,4.800,4.800,1.500,x==2&&y==1?'#ff9a2e':W,x==2&&y==1?'':'fill-opacity=".55"'))).join('')],
- 'utilities-system-monitor,org.kde.plasma-systemmonitor':['slate',()=>Z(arc(24,26,12.5,-.33,-.13),'#22c98f',5)+Z(arc(24,26,12.5,-.1,.1).replace('M','M'),'#ffc02e',5,'stroke-linecap="butt"').replace('stroke-linecap="round" ','')+Z(arc(24,26,12.5,.13,.33),'#f5476f',5)+Z('M24 26l4-6.500',f,2.800)+K(24,26,3.200)],
+ 'utilities-system-monitor,org.kde.plasma-systemmonitor':['slate',()=>Z(arc(24,26,12.5,-.33,-.13),'#22c98f',5)+Z(arc(24,26,12.5,-.1,.1),'#ffc02e',5)+Z(arc(24,26,12.5,.13,.33),'#f5476f',5)+Z('M24 26l4-6.500',f,2.800)+K(24,26,3.200)],
  'preferences-system,systemsettings':['slate',()=>P(gear(24,24,11.5,3.4,8)+'M24 18.200a5.800 5.800 0 1 0 0 11.600 5.800 5.800 0 0 0 0-11.600z',f,'fill-rule="evenodd"')+K(24,24,4.400,V(19,29,'#ffc83a','#ff6a45'))],
  'plasmadiscover,org.kde.discover,system-software-install':['blue',()=>T('rotate(42 24 24)',P('M20.300 33.500h7.400q.6 4-3.700 8.300-4.300-4.300-3.700-8.300z',V(33,42,'#ffcf3a','#ff5a36')),P('M18 23.500l-5.200 5.700v7.300l6.200-3.300zM30 23.500l5.200 5.700v7.300L29 33.200z',d?'#ff7fa6':'#f0467f'),P('M24 5.500c5 3.600 7.500 9 7.500 15.300 0 5-1.200 9.300-3 12.700h-9c-1.800-3.400-3-7.700-3-12.700 0-6.300 2.500-11.700 7.500-15.300z'),K(24,19,3.700,W),K(24,19,2,d?'#3b53c8':'#2b4fd6'))+star(12,15,3)+star(37,36.500,2.400,d?'#ff9ccb':'#f0609a')],
  'meridian-mixer':['teal',()=>Z('M14.500 12v24M24 12v24M33.500 12v24',d?'#4a5a8c':'#c9d4ec',3.400)+[[14.5,28.5,'#2ad4a4','#0aa0b8'],[24,18,'#ffbf3a','#ff7433'],[33.5,25,'#c07bff','#5a4cf0']].map(([x,y,a,b])=>Z(`M${x} ${y}V36`,b,3.400)+R(x-4.2,y-3.2,8.4,6.4,2.300,V(y-3,y+3,a,b))).join('')],
@@ -54,11 +59,14 @@ const apps={   // names: [colour, drawing]
  'meridian-about':['blue',()=>T('translate(24 24) scale(.64) translate(-24 -25.500)',Z('M8.400 41.200Q1.700 24 8.400 6.800L24 27.300 39.600 6.800Q46.300 24 39.600 41.200',d?W:'#4272d2',6.800),K(24,40.200,4.400,'#89afee'))],
  // a row of mountains down to the edge of the tile, the sun by day and the moon by night
  'meridian-sierra':['purple',()=>ringed(18.500,14.500,4.700,-20,d?V(9,20,'#ffe08a','#ff8a5c'):V(9,20,'#ffc93d','#ff7a4d'),d?'#ffb3d6':'#f0609a',1.500)+[[30.5,10,2.400],[38.5,17,2],[9.5,23.5,1.700]].map(([x,y,r],i)=>star(x,y,r,d?'#ffffff':['#8f6bff','#22b3f5','#ffb52e'][i])).join('')
-  +P('M3 31.500L11.500 21.600q1.500-1.700 3 0l6 7L28.400 17.500q1.500-1.900 3 0L45 34.500 34 45H14L3 34z',d?G(3,20,45,40,'#7c4fd8','#d8559e'):G(3,20,45,40,'#b48cff','#ff9cc2'))
+  +(up=true,'')+P('M3 31.500L11.500 21.600q1.500-1.700 3 0l6 7L28.400 17.500q1.500-1.900 3 0L45 34.500 34 45H14L3 34z',d?G(3,20,45,40,'#7c4fd8','#d8559e'):G(3,20,45,40,'#b48cff','#ff9cc2'))
   +P('M3 37.500l5.500-6.500q1.400-1.500 2.800 0l5.200 6 6.300-8.200q1.400-1.600 2.800 0l7 8.700 4-4.800q1.400-1.500 2.800 0L45 38.500A11 11 0 0 1 34 45H14A11 11 0 0 1 3 37.500z',d?G(3,30,45,45,'#4db8ff','#5a4cf0'):G(3,30,45,45,'#1fa8ff','#4a3fe0'))]};
 const base=path.join(__dirname,'..','files/usr/share/icons');
-const draw=([hue,pic],dark)=>{defs='';n=0;d=dark;const h=HUES[hue],t=dark?V(3,45,'#25304f','#161e38'):V(3,45,'#ffffff','#f2f5fa');f=G(12,10,36,39,h[dark?3:0],h[dark?4:1]);s=h[dark?5:2];const b=pic();
- return `<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48"><defs>${defs}</defs>${R(3,3,42,42,11,t)}${b}<rect x="3.500" y="3.500" width="41" height="41" rx="10.500" fill="none" stroke="${dark?'#ffffff':'#14213f'}" stroke-opacity="${dark?'.13':'.13'}"/></svg>\n`};
+const draw=([hue,pic],dark)=>{n=0;d=dark;up=false;const h=HUES[hue];
+ defs='<linearGradient id="lit" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff" stop-opacity=".42"/><stop offset=".14" stop-color="#ffffff" stop-opacity=".16"/><stop offset=".5" stop-color="#ffffff" stop-opacity="0"/><stop offset=".55" stop-color="#0a0f3c" stop-opacity="0"/><stop offset="1" stop-color="#0a0f3c" stop-opacity=".3"/></linearGradient>';
+ const t=dark?V(3,44,'#34426d','#1d2748','#121a35'):V(3,44,'#ffffff','#f7f9fd','#e1e8f4'),rim=dark?V(3,44,'#ffffff','#5a6a9c','#1a2344'):V(3,44,'#ffffff','#dfe6f2','#a9b7d2');f=G(12,10,36,39,h[dark?3:0],h[dark?4:1]);s=h[dark?5:2];const b=pic();
+ const tile=(x,y,w,r,c,o)=>`<rect x="${x}" y="${y}" width="${w}" height="${w}" rx="${r}" fill="${c}" fill-opacity="${o}"/>`;
+ return `<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48"><defs>${defs}</defs>${tile(2.6,4.6,42.8,11.6,'#0b1538',.06)}${tile(2.9,4.2,42.2,11.3,'#0b1538',.1)}${tile(3,3.7,42,11,dark?'#05081a':'#8595b8',dark?.9:.75)}${tile(3,2.8,42,11,t,1)}${b}<rect x="3.500" y="3.300" width="41" height="41" rx="10.500" fill="none" stroke="${rim}" stroke-opacity="${dark?'.34':'.9'}"/></svg>\n`};
 for(const k in apps)for(const m of k.split(',')){
  for(const [t,dark] of [['Meridian',false],['MeridianDark',true]]){fs.mkdirSync(`${base}/${t}/apps/scalable`,{recursive:true});fs.writeFileSync(`${base}/${t}/apps/scalable/${m}.svg`,draw(apps[k],dark))}
  if(m.startsWith('meridian-'))fs.writeFileSync(`${base}/hicolor/scalable/apps/${m}.svg`,draw(apps[k],false));   // for the retro themes, which have no picture of their own for most of these

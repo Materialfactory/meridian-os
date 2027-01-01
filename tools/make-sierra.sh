@@ -11,8 +11,10 @@ cmake -S "$B/src" -B "$B/b" -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_L
   -DLLAMA_BUILD_APP=OFF -DLLAMA_BUILD_UI=OFF -DLLAMA_USE_PREBUILT_UI=OFF -DLLAMA_OPENSSL=OFF -DLLAMA_BUILD_IS_DEV=OFF -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON '-DCMAKE_INSTALL_RPATH=$ORIGIN' >/dev/null
 ninja -C "$B/b" llama-server >/dev/null
 rm -rf "$O"; mkdir -p "$O"
-cp "$B/b/bin/llama-server" "$B"/b/bin/libggml-cpu-*.so "$O/"
+cp "$B/b/bin/llama-server" "$B"/b/bin/libggml-cpu-*.so "$B"/b/bin/libllama-server-impl.so "$O/"
 for f in "$B"/b/bin/lib*.so.[0-9]; do cp -L "$f" "$O/"; done   # under the names the programs ask for
 strip --strip-unneeded "$O"/llama-server "$O"/*.so*
 cp "$B/src/LICENSE" "$O/LICENSE"
+! ldd "$O/llama-server" | grep "not found\|$B" || { echo "the engine of Sierra lacks something"; exit 1; }
+"$O/llama-server" --version >/dev/null 2>&1 || { echo "the engine of Sierra does not start"; exit 1; }
 echo $COMMIT > "$O/made"

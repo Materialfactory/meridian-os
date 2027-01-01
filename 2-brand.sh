@@ -10,6 +10,8 @@ cp -r --no-preserve=ownership files/. "$R/"
 sed -i "s/@VERSION@/$V/g; s/@NAME@/$N/g" "$R/etc/skel/Desktop/Read me.txt" "$R/etc/calamares/branding/meridian/branding.desc"
 style/build.sh "$R/usr/lib/x86_64-linux-gnu/qt5/plugins/styles/libmeridianstyle.so"
 python3 tools/patch-appmenu.py "$R"
+rm -f "$R/etc/apt/preferences.d/no-snap"; cr dpkg --add-architecture i386   # everything that installs on Ubuntu installs here
+mkdir -p "$R/var/lib/snapd/desktop/applications" "$R/var/lib/flatpak/exports/share/applications"   # watched by the start menu from the beginning
 tools/make-sierra.sh "${SIERRA:-$WORK/sierra}"; rm -rf "$R/usr/lib/meridian-sierra"; cp -r --no-preserve=ownership "${SIERRA:-$WORK/sierra}" "$R/usr/lib/meridian-sierra"
 for m in light dark mac 11 10 ubuntu 7 98 31 v10 v12 v14 v20 v21 v24; do
   L=$R/usr/share/plasma/look-and-feel/org.meridian.$m/contents
