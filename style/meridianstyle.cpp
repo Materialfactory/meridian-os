@@ -74,7 +74,7 @@ namespace frost {
     static bool suits() {
         static const QString n = QCoreApplication::applicationName();
         static const bool b = QStringList{QStringLiteral("dolphin"), QStringLiteral("kwrite"), QStringLiteral("kcalc"), QStringLiteral("ark"), QStringLiteral("okular"), QStringLiteral("gwenview"), QStringLiteral("kolourpaint")}.contains(n)
-            || (n.startsWith(QLatin1String("meridian-")) && n != QLatin1String("meridian-sierra-code"));
+            || n.startsWith(QLatin1String("meridian-"));
         return b;
     }
 }

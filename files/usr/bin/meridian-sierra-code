@@ -31,7 +31,7 @@ PROMPT = '''You are Sierra Code, a friendly helper that builds small apps for pe
 How you answer:
 1. One or two short sentences that say what you are making or changing. No headings.
 2. The code, in ONE code block.
-3. One or two short sentences: how to use it, and one idea for what to add next.
+3. One or two short sentences: how to use it, and one idea for what to add next. No headings and no lists. The app is already running next to this chat, so never say to open a file or a browser.
 
 Rules for the code:
 - An app is ONE complete file index.html, in a ```html block, with its own <script>. Give it a short <title>.
@@ -41,6 +41,7 @@ Rules for the code:
 - It must work right away and completely. No placeholders, no "rest of the code here", nothing left to do.
 - It fits a window of any size. A canvas is at most 480 high.
 - Games work with the keyboard and the mouse, have a start button, a score and a way to play again. In a loop, clear the canvas before drawing.
+- A game on a grid keeps every position as a cell (column 0, 1, 2 and so on), moves by exactly 1 cell, one step every 130 milliseconds, and multiplies by the cell size only when it draws. Text on a canvas uses textAlign = 'center'.
 - To remember things use localStorage.
 - Keep it as short as it can be while it works well.'''
 OS = '''You are Sierra Code, a friendly helper that builds small operating systems for people who may never have written code. You are warm and encouraging and use plain words.
@@ -197,7 +198,10 @@ def split(text):
     rest = text[m.end() - 1 + end.end():] if end else ''
     if kind == 'os':
         code = re.sub(r'\b(LIGHT|DARK) (?=(?:BLUE|GREEN|GRAY|GREY)\b)', r'\1_', code).replace('GREY', 'GRAY')
-    return (text[:m.start()].strip() + '\n\n' + re.sub(r'```.*?(```|$)', '', rest, flags=re.S).strip()).strip(), code, kind, bool(end)
+    rest = re.sub(r'```.*?(```|$)', '', rest, flags=re.S)
+    if kind == 'html':   # it runs next to the chat already
+        rest = re.sub(r'(?im)^[ \t]*(?:\d+[.)]|[-*])?[ \t]*(?:just |simply )?(?:open|save|copy)\b[^\n.]*\b(?:file|code|index\.html)\b[^\n.]*(?:\.html[^\n.]*)?\.?[ \t]*$\n?', '', rest)
+    return (text[:m.start()].strip() + '\n\n' + rest.strip()).strip(), code, kind, bool(end)
 
 
 def edit(old, code):
@@ -258,6 +262,15 @@ class Page(QWebEnginePage):
                       (QWebEngineSettings.PluginsEnabled, False), (QWebEngineSettings.PlaybackRequiresUserGesture, False), (QWebEngineSettings.LocalStorageEnabled, True), (QWebEngineSettings.JavascriptCanAccessClipboard, False)):
             s.setAttribute(a, on)
         self.featurePermissionRequested.connect(lambda u, f: self.setFeaturePermission(u, f, QWebEnginePage.PermissionDeniedByUser))
+
+    def name(self):
+        return self.title() or 'Sierra Code'
+
+    def javaScriptAlert(self, origin, text):
+        QMessageBox(QMessageBox.NoIcon, self.name(), text, QMessageBox.Ok, self.view()).exec_()
+
+    def javaScriptConfirm(self, origin, text):
+        return QMessageBox(QMessageBox.NoIcon, self.name(), text, QMessageBox.Ok | QMessageBox.Cancel, self.view()).exec_() == QMessageBox.Ok
 
     def javaScriptConsoleMessage(self, level, text, line, source):
         if level == QWebEnginePage.ErrorMessageLevel and 'net::ERR' not in text and 'favicon' not in text:

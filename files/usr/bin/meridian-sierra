@@ -18,8 +18,8 @@ GB = 1000 ** 3
 # name, what it is like, file, size, checksum (also its address), memory the computer should have, memory it takes
 SIZES = (
     ('River', 'The smallest and fastest, also for older computers. Good for short questions; makes the most mistakes.', 'sierra-small.gguf', 532517120, 'bd258782e35f7f458f8aced1adc053e6e92e89bc735ba3be89d38a06121dc517', 3.4, 1.2),
-    ('Medium', 'For everyday questions and short texts.', 'sierra-medium.gguf', 1280835840, 'aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223', 5.5, 2.2),
-    ('Large', 'Thinks better and writes better. Needs a fairly new computer.', 'sierra-large.gguf', 2740937888, '00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4', 7.4, 3.9),
+    ('Medium', 'For everyday questions and short texts. Too small for building games.', 'sierra-medium.gguf', 1280835840, 'aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223', 5.5, 2.2),
+    ('Large', 'Thinks better, writes better and builds apps. Needs a fairly new computer.', 'sierra-large.gguf', 2740937888, '00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4', 7.4, 3.9),
     ('Extra large', 'The best answers. Needs a fast computer with a lot of memory.', 'sierra-extra-large.gguf', 5680522464, '03b74727a860a56338e042c4420bb3f04b2fec5734175f4cb9fa853daf52b7e8', 15, 7.2))
 REPO = 'ai/qwen3.5'
 LIVE = os.path.isdir('/run/casper') or 'boot=casper' in open('/proc/cmdline').read()   # from the USB stick everything is kept in memory
@@ -914,6 +914,8 @@ class Window(QWidget):
         self.list.itemClicked.connect(lambda i: self.open(i.data(Qt.UserRole)))
         self.list.itemActivated.connect(lambda i: self.open(i.data(Qt.UserRole)))
         self.list.customContextMenuRequested.connect(self.more)
+        self.list.setFrameShape(QFrame.NoFrame)   # a part of the window, not a white box in it
+        self.list.viewport().setAutoFillBackground(False)
         side.addWidget(self.list, 1)
         opt = QToolButton(text='Options', icon=QIcon.fromTheme('configure'), toolButtonStyle=Qt.ToolButtonTextBesideIcon, popupMode=QToolButton.InstantPopup, autoRaise=True)
         menu = QMenu(opt)
