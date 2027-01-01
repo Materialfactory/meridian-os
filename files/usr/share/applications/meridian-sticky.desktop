@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Sticky Notes
+GenericName=Notes on the desktop
+Comment=Write a note that stays on the desktop
+Exec=meridian-sticky
+Icon=meridian-sticky
+Categories=Qt;Utility;
+Keywords=note;sticky;memo;reminder;post;

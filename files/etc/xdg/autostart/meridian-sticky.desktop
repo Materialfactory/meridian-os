@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Sticky Notes
+Comment=Puts the notes back on the desktop
+Exec=meridian-sticky --start
+NoDisplay=true
+OnlyShowIn=KDE;
+X-KDE-autostart-phase=2

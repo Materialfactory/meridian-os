@@ -1,0 +1,352 @@
+#!/usr/bin/python3
+"""Check-up: is the computer all right? It only looks; every change is made by the person, with the button next to it."""
+import importlib.machinery, importlib.util, os, platform, re, shutil, socket, subprocess, sys, time
+from PyQt5.QtCore import QLineF, QRectF, QSettings, Qt, QThread, pyqtSignal
+from PyQt5.QtGui import QColor, QFont, QIcon, QPainter, QPen
+from PyQt5.QtWidgets import QApplication, QHBoxLayout, QLabel, QProgressBar, QPushButton, QScrollArea, QVBoxLayout, QWidget
+
+GOOD, WARN, WRONG, NONE = range(4)   # always with a sign and words, never a colour alone
+WORDS = ['Good', 'Have a look', 'Needs help', 'Not checked']
+SIGNS = [('#1f9d55', '#ffffff'), ('#e2a100', '#1d2333'), ('#d6453d', '#ffffff'), ('#7f8a9e', '#ffffff')]
+
+
+def run(*c, t=8):
+    try:
+        r = subprocess.run(c, capture_output=True, text=True, timeout=t, env=dict(os.environ, LC_ALL='C.UTF-8'), stdin=subprocess.DEVNULL)
+        return r.returncode, r.stdout.strip()
+    except (OSError, subprocess.SubprocessError, UnicodeDecodeError):
+        return -1, ''
+
+
+def size(n):
+    return '%.1f GB' % (n / 1e9) if n >= 1e9 else '%d MB' % (n / 1e6)
+
+
+def bus_all(path, face, service):
+    import dbus
+    return dbus.Interface(dbus.SystemBus().get_object(service, path, introspect=False), 'org.freedesktop.DBus.Properties').GetAll(face, timeout=6)
+
+
+def room():
+    worst = None
+    for p in {'/', os.path.expanduser('~')}:
+        u = shutil.disk_usage(p)
+        if worst is None or u.free < worst.free:
+            worst = u
+    words = '%s of %s are free.' % (size(worst.free), size(worst.total))
+    if worst.free < 2e9:
+        return WRONG, words + ' That is too little. Updates may fail and programs may not start.', ('Make room', 'meridian-storage')
+    if worst.free < 6e9 or worst.free < worst.total * .07:
+        return WARN, words + ' It is getting full.', ('Make room', 'meridian-storage')
+    return GOOD, words, None
+
+
+def drive():
+    import dbus
+    m = dbus.Interface(dbus.SystemBus().get_object('org.freedesktop.UDisks2', '/org/freedesktop/UDisks2', introspect=False), 'org.freedesktop.DBus.ObjectManager').GetManagedObjects(timeout=8)
+    known, bad = 0, []
+    for faces in m.values():
+        d = faces.get('org.freedesktop.UDisks2.Drive')
+        if not d:
+            continue
+        ata, nvme = faces.get('org.freedesktop.UDisks2.Drive.Ata', {}), faces.get('org.freedesktop.UDisks2.NVMe.Controller', {})
+        if ata.get('SmartUpdated') or nvme.get('SmartUpdated'):
+            known += 1
+            if ata.get('SmartFailing') or [w for w in nvme.get('SmartCriticalWarning', []) if str(w) != 'temperature']:
+                bad.append(str(d.get('Model') or 'One drive'))
+    if bad:
+        return WRONG, '%s reports that it is failing. Copy your files to another drive now.' % ' and '.join(bad), ('Copy my files', 'meridian-backup')
+    if known:
+        return GOOD, 'The drive says it is healthy.' if known == 1 else 'All the drives say they are healthy.', None
+    return NONE, 'The drive does not say how it is. That is normal in a virtual machine and with USB drives.', None
+
+
+def memory():
+    m = {k: int(v.split()[0]) * 1024 for k, v in (l.split(':') for l in open('/proc/meminfo') if ':' in l)}
+    free, all_ = m['MemAvailable'], m['MemTotal']
+    gb = lambda n: '%.1f GB' % (n / 2 ** 30)   # as on the box of the computer
+    words = '%s of %s are free.' % (gb(free), gb(all_))
+    if free < all_ * .1:
+        most = {}
+        page = os.sysconf('SC_PAGE_SIZE')
+        for p in filter(str.isdigit, os.listdir('/proc')):
+            try:
+                n = open('/proc/%s/comm' % p).read().strip()
+                r, s = (int(x) for x in open('/proc/%s/statm' % p).read().split()[1:3])
+                most[n] = most.get(n, 0) + (r - s) * page
+            except (OSError, ValueError):
+                pass
+        n = max(most, key=most.get, default='')
+        return WARN, words + ' The computer may be slow. %s uses the most, %s.' % (n, gb(most.get(n, 0))), ('See programs', 'plasma-systemmonitor')
+    return GOOD, words, None
+
+
+def heat():
+    top = 0
+    for d in os.listdir('/sys/class/thermal') if os.path.isdir('/sys/class/thermal') else []:
+        try:
+            k, t = open('/sys/class/thermal/%s/type' % d).read().strip(), int(open('/sys/class/thermal/%s/temp' % d).read()) / 1000
+            if re.search('cpu|pkg|soc|acpitz|core', k, re.I) and 0 < t < 150:
+                top = max(top, t)
+        except (OSError, ValueError):
+            pass
+    if not top:
+        return NONE, 'This computer does not tell how warm it is.', None
+    if top >= 92:
+        return WARN, 'The processor is very hot, %d °C. Is the fan free of dust, and does the computer stand on something hard?' % top, None
+    return GOOD, 'The processor has %d °C.' % top, None
+
+
+def net():
+    nets = ('Open Wi-Fi settings', 'systemsettings', 'kcm_networkmanagement')
+    way = run('ip', '-o', 'route', 'show', 'default')[1] or run('ip', '-6', '-o', 'route', 'show', 'default')[1]
+    if not way:
+        return WRONG, 'The computer is not connected to a network.', nets
+    try:
+        a = socket.getaddrinfo('github.com', 443, type=socket.SOCK_STREAM)
+    except OSError:
+        return WRONG, 'There is a network, but names of websites are not found. Turn the router off and on again, or try another network.', nets
+    for f, k, p, _, to in a[:3]:
+        try:
+            with socket.socket(f, k, p) as s:
+                s.settimeout(4)
+                t = time.monotonic()
+                s.connect(to)
+                return GOOD, 'Connected. An answer takes %d ms.' % max(1, (time.monotonic() - t) * 1000), None
+        except OSError:
+            pass
+    return WRONG, 'There is a network, but no internet behind it. In a hotel or a café, open the browser first and sign in there.', nets
+
+
+def sound():
+    c, o = run('wpctl', 'get-volume', '@DEFAULT_AUDIO_SINK@')
+    v = re.search(r'Volume: ([\d.]+)', o)
+    if c or not v:
+        return WARN, 'No speakers or headphones were found.', ('Sound settings', 'systemsettings', 'kcm_pulseaudio')
+    if 'MUTED' in o:
+        return WARN, 'The sound is turned off.', ('Turn it on', 'wpctl', 'set-mute', '@DEFAULT_AUDIO_SINK@', '0')
+    if float(v[1]) < .05:
+        return WARN, 'The sound is on, but so low that nothing can be heard.', ('Set it to half', 'wpctl', 'set-volume', '@DEFAULT_AUDIO_SINK@', '50%')
+    return GOOD, 'The sound is on, at %d %%.' % round(float(v[1]) * 100), None
+
+
+def battery():
+    d = bus_all('/org/freedesktop/UPower/devices/DisplayDevice', 'org.freedesktop.UPower.Device', 'org.freedesktop.UPower')
+    if int(d.get('Type', 0)) != 2 or not d.get('IsPresent'):
+        return None
+    import dbus
+    u = dbus.Interface(dbus.SystemBus().get_object('org.freedesktop.UPower', '/org/freedesktop/UPower', introspect=False), 'org.freedesktop.UPower')
+    left = 0
+    for p in u.EnumerateDevices(timeout=6):
+        b = bus_all(p, 'org.freedesktop.UPower.Device', 'org.freedesktop.UPower')
+        if int(b.get('Type', 0)) == 2 and b.get('PowerSupply') and 0 < float(b.get('Capacity', 0)) <= 100:
+            left = min(left or 100, float(b['Capacity']))
+    if left and left < 60:
+        return WARN, 'The battery holds only %d %% of what it held when it was new. A new one would last longer.' % left, None
+    return GOOD, 'Charged to %d %%.' % float(d.get('Percentage', 0)) + (' It still holds %d %% of what it held when it was new.' % left if left else ''), None
+
+
+def update():
+    l = importlib.machinery.SourceFileLoader('update', '/usr/libexec/meridian-update')
+    m = importlib.util.module_from_spec(importlib.util.spec_from_loader('update', l))
+    l.exec_module(m)
+    now = m.here()['version']
+    try:
+        new = m.latest()
+    except Exception as e:
+        print(e, file=sys.stderr)
+        return NONE, 'This is Meridian OS %s. GitHub, where new versions are, could not be reached.' % now, None
+    if new and m.order(new['version']) > m.order(now):
+        return WARN, 'Meridian OS %s is there. This is %s.' % (new['version'], now), ('Open the Mixer', 'meridian-mixer', '--page', '3')
+    return GOOD, 'Meridian OS %s. There is nothing newer.' % now, None
+
+
+def copies():
+    s = QSettings('meridian', 'backup')
+    last = int(s.value('last', 0) or 0)
+    days = (time.time() - last) / 86400
+    if os.path.isdir('/cdrom/casper') or os.path.isdir('/run/casper'):   # started from the USB stick
+        return None
+    if not last:
+        return WARN, 'There is no second copy of your files yet.', ('Make one', 'meridian-backup')
+    if days > 30:
+        return WARN, 'The last copy of your files is %d days old.' % days, ('Make a new one', 'meridian-backup')
+    return GOOD, 'The last copy of your files was made %s.' % ('today' if days < 1 else 'yesterday' if days < 2 else '%d days ago' % days), None
+
+
+def services():
+    c, o = run('systemctl', '--failed', '--no-legend', '--plain')
+    c2, o2 = run('systemctl', '--user', '--failed', '--no-legend', '--plain')
+    if c and c2:
+        return NONE, 'The list of services could not be read.', None
+    names = sorted({l.split()[0] for l in (o + '\n' + o2).splitlines() if l.strip()})
+    if os.path.exists('/run/reboot-required'):
+        return WARN, 'Updates were put in. They are used after the next restart.', ('Restart', 'qdbus', 'org.kde.ksmserver', '/KSMServer', 'logout', '1', '1', '3')
+    if names:
+        return WARN, 'Some parts of the system stopped with an error: %s. A restart often helps.' % ', '.join(names[:4]), ('Restart', 'qdbus', 'org.kde.ksmserver', '/KSMServer', 'logout', '1', '1', '3')
+    return GOOD, 'Every part of the system is running.', None
+
+
+CHECKS = [('Room on the drive', room), ('Health of the drive', drive), ('Memory', memory), ('Temperature', heat), ('Internet', net), ('Sound', sound), ('Battery', battery), ('Version', update), ('Copies of your files', copies), ('System', services)]
+
+
+def computer():
+    cpu = next((l.split(':', 1)[1].strip() for l in open('/proc/cpuinfo') if l.lower().startswith(('model name', 'hardware'))), platform.machine())
+    ram = os.sysconf('SC_PHYS_PAGES') * os.sysconf('SC_PAGE_SIZE')
+    up = float(open('/proc/uptime').read().split()[0])
+    return '%s, %d GB of memory, on for %s' % (re.sub(r'\((R|TM)\)| CPU| Processor|@.*', '', cpu).strip(), max(1, round(ram / 2 ** 30)), '%d min' % (up / 60) if up < 7200 else '%d hours' % (up / 3600) if up < 172800 else '%d days' % (up / 86400))
+
+
+class Work(QThread):
+    one = pyqtSignal(int, object)
+
+    def run(self):
+        for i, (_, f) in enumerate(CHECKS):
+            try:
+                r = f()
+            except Exception as e:   # a part that is not there is no reason to stop
+                print('%s: %s' % (f.__name__, e), file=sys.stderr)
+                r = None if f is battery else (NONE, 'This could not be checked.', None)
+            self.one.emit(i, r)
+
+
+def label(words='', big=1.0, bold=False, soft=False):
+    w = QLabel(words, wordWrap=True, textFormat=Qt.PlainText)
+    f = QFont(w.font())
+    f.setPointSizeF(f.pointSizeF() * big)
+    if bold:
+        f.setWeight(QFont.DemiBold)
+    w.setFont(f)
+    if soft:
+        p = w.palette()
+        c = p.color(p.WindowText)
+        c.setAlphaF(.75)
+        p.setColor(p.WindowText, c)
+        w.setPalette(p)
+    return w
+
+
+class Sign(QWidget):
+    """a tick, an exclamation mark, a cross or a line"""
+    def __init__(self, k, d=28):
+        super().__init__()
+        self.k = k
+        self.setFixedSize(d, d)
+        self.setToolTip(WORDS[k])
+
+    def paintEvent(self, _):
+        q = QPainter(self)
+        q.setRenderHint(QPainter.Antialiasing)
+        q.scale(self.width() / 28, self.width() / 28)
+        back, ink = SIGNS[self.k]
+        q.setPen(Qt.NoPen)
+        q.setBrush(QColor(back))
+        q.drawEllipse(QRectF(1, 1, 26, 26))
+        q.setPen(QPen(QColor(ink), 2.6, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+        for a in ([(8, 14.5, 12.3, 18.8), (12.3, 18.8, 20, 10)], [(14, 7.5, 14, 15.5), (14, 20, 14, 20.1)], [(9.5, 9.5, 18.5, 18.5), (18.5, 9.5, 9.5, 18.5)], [(9, 14, 19, 14)])[self.k]:
+            q.drawLine(QLineF(*a))
+
+
+class Window(QWidget):
+    def __init__(self):
+        super().__init__()
+        self.setWindowTitle('Check-up')
+        self.resize(660, 680)
+        self.found, self.work = [], None
+        v = QVBoxLayout(self)
+        v.setContentsMargins(26, 20, 26, 18)
+        v.setSpacing(10)
+        self.title = label('', 1.8, True)
+        v.addWidget(self.title)
+        v.addWidget(label(computer(), soft=True))
+        self.bar = QProgressBar(maximum=len(CHECKS), textVisible=False)
+        v.addWidget(self.bar)
+        self.area = QScrollArea(widgetResizable=True, horizontalScrollBarPolicy=Qt.ScrollBarAlwaysOff)
+        self.area.setFrameShape(QScrollArea.NoFrame)
+        v.addWidget(self.area, 1)
+        r = QHBoxLayout()
+        self.copy, self.again = QPushButton('Copy the results', minimumHeight=36), QPushButton('Check again', minimumHeight=36, default=True)
+        self.copy.setToolTip('As text, to send to somebody who helps you. It holds no names and no files.')
+        self.copy.clicked.connect(self.text)
+        self.again.clicked.connect(self.start)
+        r.addWidget(self.copy)
+        r.addStretch(1)
+        r.addWidget(self.again)
+        v.addLayout(r)
+        self.start()
+
+    def start(self):
+        if self.work and self.work.isRunning():
+            return
+        self.found = []
+        self.copy.setText('Copy the results')
+        for b in (self.copy, self.again):
+            b.setEnabled(False)
+        page = QWidget()
+        self.rows = QVBoxLayout(page)
+        self.rows.setContentsMargins(0, 6, 8, 6)
+        self.rows.setSpacing(14)
+        self.rows.addStretch(1)
+        self.area.setWidget(page)
+        self.title.setText('Checking …')
+        self.bar.setValue(0)
+        self.bar.show()
+        self.work = Work(self)
+        self.work.one.connect(self.one)
+        self.work.finished.connect(self.end)
+        self.work.start()
+
+    def one(self, i, r):
+        self.bar.setValue(i + 1)
+        if not r:
+            return
+        k, words, help_ = r
+        self.found.append((CHECKS[i][0], k, words))
+        h = QHBoxLayout()
+        h.setSpacing(14)
+        h.addWidget(Sign(k), 0, Qt.AlignTop)
+        t = QVBoxLayout()
+        t.setSpacing(2)
+        t.addWidget(label(CHECKS[i][0] + ('' if k == GOOD else ': ' + WORDS[k].lower()), 1.05, True))
+        t.addWidget(label(words, soft=True))
+        h.addLayout(t, 1)
+        if help_:
+            b = QPushButton(help_[0], minimumHeight=34)
+            b.clicked.connect(lambda: self.help(help_))
+            h.addWidget(b, 0, Qt.AlignVCenter)
+        order = [WRONG, WARN, GOOD, NONE]   # what needs help comes first
+        at = sum(order.index(x[1]) <= order.index(k) for x in self.found[:-1])
+        self.rows.insertLayout(at, h)
+
+    def help(self, h):
+        subprocess.Popen(h[1:], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        if h[1] == 'wpctl':
+            self.start()
+
+    def end(self):
+        n, m = sum(k == WRONG for _, k, _ in self.found), sum(k == WARN for _, k, _ in self.found)
+        self.title.setText('Your computer is fine' if not n + m else 'One thing to look at' if n + m == 1 else '%d things to look at' % (n + m))
+        self.bar.hide()
+        for b in (self.copy, self.again):
+            b.setEnabled(True)
+        self.again.setFocus()
+
+    def text(self):
+        QApplication.clipboard().setText('Check-up of %s, %s\n%s\n\n%s\n' % (platform.freedesktop_os_release().get('PRETTY_NAME', ''), time.strftime('%Y-%m-%d %H:%M'), computer(),
+                                         '\n'.join('[%s] %s: %s' % (WORDS[k], n, w) for n, k, w in self.found)))
+        self.copy.setText('Copied')
+
+    def closeEvent(self, _):
+        if self.work and self.work.isRunning():
+            self.hide()
+            os._exit(0)   # it only looks, so there is nothing to finish
+
+
+if __name__ == '__main__':
+    app = QApplication(sys.argv[:1])
+    app.setApplicationName('meridian-checkup')
+    app.setDesktopFileName('meridian-checkup')
+    app.setWindowIcon(QIcon.fromTheme('meridian-checkup'))
+    w = Window()
+    w.show()
+    sys.exit(app.exec_())

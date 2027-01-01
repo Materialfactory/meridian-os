@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Check-up
+GenericName=Is the computer all right?
+Comment=Looks for problems and says in plain words what helps
+Exec=meridian-checkup
+Icon=meridian-checkup
+Categories=Qt;System;
+Keywords=problem;health;fix;repair;slow;internet;sound;diagnose;troubleshoot;

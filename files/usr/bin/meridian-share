@@ -1,0 +1,429 @@
+#!/usr/bin/python3
+"""Meridian Share: files to and from a phone in the same network. The phone scans a code and gets a small web page. It only runs while the window is open; the address holds a random word that is new every time.
+  meridian-share [FILE ...]"""
+import ctypes, hmac, html, json, mimetypes, os, re, secrets, shutil, socket, subprocess, sys, threading, time, unicodedata, urllib.parse, zipfile
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from PyQt5.QtCore import QObject, QRectF, QSize, Qt, QTimer, pyqtSignal
+from PyQt5.QtGui import QColor, QFont, QFontMetrics, QIcon, QPainter
+from PyQt5.QtWidgets import QApplication, QFileDialog, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QPushButton, QVBoxLayout, QWidget
+
+SPARE = 500 * 1000 * 1000   # that much stays free on the drive
+PAGE = '''<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>Meridian Share</title><style>
+:root{color-scheme:light dark;--b:#f1f4fa;--c:#fff;--t:#16203a;--s:#55617c}@media(prefers-color-scheme:dark){:root{--b:#0b1228;--c:#18223f;--t:#f2f5ff;--s:#a9b4d0}}
+*{box-sizing:border-box}body{margin:0 auto;max-width:560px;padding:28px 18px 40px;background:var(--b);color:var(--t);font:17px/1.4 system-ui,sans-serif}h1{font-size:28px;margin:0 0 4px}h2{font-size:19px;margin:30px 0 10px}p{margin:0;color:var(--s)}
+.f,.u{display:flex;align-items:center;gap:12px;background:var(--c);border-radius:14px;padding:14px 16px;margin:8px 0;color:inherit;text-decoration:none}.f b,.u b{flex:1;font-weight:500;overflow-wrap:anywhere}.f span,.u span{color:var(--s);white-space:nowrap;font-size:15px}
+label.g{display:block;text-align:center;background:#257de0;color:#fff;font-weight:600;border-radius:14px;padding:17px}input[type=file]{position:absolute;width:1px;height:1px;opacity:0}input:focus-visible+label.g{outline:3px solid var(--t);outline-offset:3px}.bad span{color:#d6453d}</style>
+<h1>Meridian Share</h1><p>Connected with your computer.</p><h2>Send to the computer</h2><input type="file" id="i" multiple><label class="g" for="i">Choose photos or files</label><div id="l"></div>
+<h2>From the computer</h2><div id="d"></div><script nonce="@N@">
+var l=document.getElementById('l'),d=document.getElementById('d'),q=[],busy=false,seen='';
+function row(c,n,s){var e=document.createElement(c),b=document.createElement('b'),t=document.createElement('span');e.className=c=='a'?'f':'u';b.textContent=n;t.textContent=s;e.append(b,t);return e}
+function next(){if(busy||!q.length)return;busy=true;var o=q.shift(),x=new XMLHttpRequest();x.open('POST','in?name='+encodeURIComponent(o.f.name));x.upload.onprogress=function(e){if(e.lengthComputable)o.s.textContent=Math.floor(99*e.loaded/e.total)+' %'};
+x.onloadend=function(){if(x.status==200)o.s.textContent='Sent';else{o.e.classList.add('bad');o.s.textContent=x.status==507?'No room there':'Did not work'}busy=false;next()};x.send(o.f)}
+document.getElementById('i').onchange=function(){for(const f of this.files){var e=row('div',f.name,'Waiting');l.append(e);q.push({f:f,e:e,s:e.lastChild})}this.value='';next()};
+function list(){fetch('list',{cache:'no-store'}).then(r=>r.json()).then(function(a){var s=JSON.stringify(a);if(s==seen)return;seen=s;d.replaceChildren();for(const f of a){var e=row('a',f.name,f.size);e.href='out/'+f.id;e.download=f.name;d.append(e)}if(!a.length){var p=document.createElement('p');p.textContent='Nothing yet. Files you add on the computer show up here.';d.append(p)}}).catch(function(){d.textContent='The window on the computer was closed.';seen=''})}
+list();setInterval(list,4000)</script></html>'''
+
+
+def size(n):
+    for u in ('bytes', 'KB', 'MB', 'GB'):
+        if n < 1000 or u == 'GB':
+            return '%d %s' % (n, u) if u == 'bytes' or n >= 100 else '%.1f %s' % (n, u)
+        n /= 1000
+
+
+def address():
+    """the address of this computer in the network at home; nothing is sent for that"""
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        s.connect(('192.0.2.1', 9))
+        a = s.getsockname()[0]
+        return '' if a.startswith('127.') else a
+    except OSError:
+        return ''
+    finally:
+        s.close()
+
+
+def folder():
+    try:
+        d = subprocess.run(['xdg-user-dir', 'DOWNLOAD'], capture_output=True, text=True, timeout=5).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        d = ''
+    home = os.path.expanduser('~')
+    return os.path.join(d if d and os.path.realpath(d) != os.path.realpath(home) else home + '/Downloads', 'From phone')
+
+
+def proper(name):
+    """a name from outside: no folders, nothing hidden, no control characters, not too long"""
+    n = ''.join(c for c in re.split(r'[\\/]', name)[-1] if c.isprintable()).strip().lstrip('.').strip() or 'File'
+    stem, end = os.path.splitext(n)
+    end = end.encode()[:20].decode('utf-8', 'ignore')
+    return stem.encode()[:180].decode('utf-8', 'ignore') + end
+
+
+class Code(QWidget):
+    """the QR code"""
+    def __init__(self):
+        super().__init__()
+        self.setFixedSize(232, 232)
+        self.rows = []
+
+    def show_(self, text):
+        class QR(ctypes.Structure):
+            _fields_ = [('version', ctypes.c_int), ('width', ctypes.c_int), ('data', ctypes.POINTER(ctypes.c_ubyte))]
+        self.rows = []
+        try:
+            lib = ctypes.CDLL('libqrencode.so.4')
+            lib.QRcode_encodeString.restype = ctypes.POINTER(QR)
+            lib.QRcode_encodeString.argtypes = [ctypes.c_char_p] + [ctypes.c_int] * 4
+            lib.QRcode_free.argtypes = [ctypes.POINTER(QR)]
+            q = lib.QRcode_encodeString(text.encode(), 0, 1, 2, 1) if text else None
+            if q:
+                w = q.contents.width
+                self.rows = [[q.contents.data[y * w + x] & 1 for x in range(w)] for y in range(w)]
+                lib.QRcode_free(q)
+        except OSError as e:
+            print(e, file=sys.stderr)
+        self.update()
+
+    def paintEvent(self, _):
+        q = QPainter(self)
+        q.setRenderHint(QPainter.Antialiasing)
+        q.setPen(Qt.NoPen)
+        q.setBrush(QColor('#fff'))
+        q.drawRoundedRect(QRectF(self.rect()), 14, 14)
+        if self.rows:
+            n = len(self.rows)
+            k = self.width() // (n + 8)   # four empty squares around it
+            o = (self.width() - k * n) // 2
+            q.setRenderHint(QPainter.Antialiasing, False)
+            q.setBrush(QColor('#000'))
+            for y, r in enumerate(self.rows):
+                for x, on in enumerate(r):
+                    if on:
+                        q.drawRect(o + x * k, o + y * k, k, k)
+
+
+class Talk(QObject):
+    came = pyqtSignal(str)
+    there = pyqtSignal()
+    moving = pyqtSignal(str)
+
+
+class Handler(BaseHTTPRequestHandler):
+    protocol_version, timeout, server_version, sys_version = 'HTTP/1.0', 60, 'MeridianShare', ''
+
+    def log_message(self, *_):
+        pass
+
+    def part(self):
+        """what comes after the secret word, or None"""
+        p = urllib.parse.urlsplit(self.path)
+        w = p.path.split('/', 2)
+        if len(w) < 3 or not hmac.compare_digest(w[1].encode('utf-8', 'replace'), self.server.word.encode()):
+            self.answer(404, 'text/plain', b'Not found')
+            return None, None
+        return w[2], urllib.parse.parse_qs(p.query)
+
+    def head(self, code, kind, length=None, extra=()):
+        self.send_response(code)
+        self.send_header('Content-Type', kind)
+        if length is not None:
+            self.send_header('Content-Length', str(length))
+        for k, v in (('X-Content-Type-Options', 'nosniff'), ('Referrer-Policy', 'no-referrer'), ('Cache-Control', 'no-store'), ('X-Frame-Options', 'DENY')) + tuple(extra):
+            self.send_header(k, v)
+        self.end_headers()
+
+    def answer(self, code, kind, data, extra=()):
+        self.head(code, kind, len(data), extra)
+        if self.command != 'HEAD':
+            self.wfile.write(data)
+
+    def do_GET(self):
+        what, _ = self.part()
+        if what is None:
+            return
+        files = dict(self.server.files)
+        if what == '':
+            n = secrets.token_urlsafe(12)
+            self.server.talk.there.emit()
+            self.answer(200, 'text/html; charset=utf-8', PAGE.replace('@N@', n).encode(), [('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-%s'; connect-src 'self'; base-uri 'none'; form-action 'none'" % n)])
+        elif what == 'list':
+            out = []
+            for i, p in files.items():
+                try:
+                    out.append(dict(id=i, name=os.path.basename(p) + ('.zip' if os.path.isdir(p) else ''), size='Folder' if os.path.isdir(p) else size(os.path.getsize(p))))
+                except OSError:
+                    pass
+            self.answer(200, 'application/json', json.dumps(out).encode())
+        elif what.startswith('out/') and what[4:] in files:
+            self.out(files[what[4:]])
+        else:
+            self.answer(404, 'text/plain', b'Not found')
+
+    do_HEAD = do_GET
+
+    def out(self, path):
+        name = os.path.basename(path)
+        plain = lambda n: re.sub(r'[^A-Za-z0-9 ._()-]', '_', unicodedata.normalize('NFKD', n).encode('ascii', 'ignore').decode())
+        as_ = lambda n: [('Content-Disposition', 'attachment; filename="%s"; filename*=UTF-8\'\'%s' % (plain(n), urllib.parse.quote(n, safe='')))]
+        try:
+            if os.path.isdir(path):
+                self.head(200, 'application/zip', None, as_(name + '.zip'))
+                if self.command == 'HEAD':
+                    return
+                self.server.talk.moving.emit('Sending %s' % name)
+                with zipfile.ZipFile(self.wfile, 'w', zipfile.ZIP_STORED, strict_timestamps=False) as z:
+                    for top, dirs, names in os.walk(path):   # links are not followed
+                        for n in sorted(names):
+                            f = os.path.join(top, n)
+                            if os.path.isfile(f) and not os.path.islink(f) and os.access(f, os.R_OK):
+                                z.write(f, os.path.join(name, os.path.relpath(f, path)))
+            else:
+                with open(path, 'rb') as f:
+                    self.head(200, mimetypes.guess_type(path)[0] or 'application/octet-stream', os.fstat(f.fileno()).st_size, as_(name))
+                    if self.command == 'HEAD':
+                        return
+                    self.server.talk.moving.emit('Sending %s' % name)
+                    shutil.copyfileobj(f, self.wfile, 1 << 18)
+            self.server.talk.moving.emit('%s is on the phone.' % name)
+        except (OSError, ValueError) as e:
+            self.server.talk.moving.emit('%s was not sent completely.' % name)
+            print(e, file=sys.stderr)
+            self.close_connection = True
+
+    def do_POST(self):
+        what, more = self.part()
+        if what is None:
+            return
+        try:
+            left = int(self.headers.get('Content-Length', ''))
+        except ValueError:
+            left = -1
+        if what != 'in' or left < 0:
+            return self.answer(400, 'text/plain', b'Not like this')
+        to, name = self.server.to, proper((more.get('name') or ['File'])[0])
+        part = None
+        try:
+            os.makedirs(to, exist_ok=True)
+            if shutil.disk_usage(to).free - left < SPARE:
+                self.server.talk.moving.emit('%s is too big for this drive.' % name)
+                return self.answer(507, 'text/plain', b'No room')
+            part = os.path.join(to, '.%s.part' % secrets.token_hex(8))
+            with open(part, 'xb') as f:
+                all_, told = left, 0
+                while left:
+                    b = self.rfile.read(min(left, 1 << 18))
+                    if not b:
+                        raise OSError('the phone went away')
+                    f.write(b)
+                    left -= len(b)
+                    if time.monotonic() - told > .3:
+                        told = time.monotonic()
+                        self.server.talk.moving.emit('Receiving %s, %d %%' % (name, 100 - 100 * left // max(1, all_)))
+            stem, end = os.path.splitext(name)
+            with self.server.lock:
+                n, path = 1, os.path.join(to, name)
+                while os.path.lexists(path):
+                    n += 1
+                    path = os.path.join(to, '%s (%d)%s' % (stem, n, end))
+                os.rename(part, path)
+            part = None
+            self.server.talk.came.emit(path)
+            self.answer(200, 'text/plain', b'ok')
+        except OSError as e:
+            print(e, file=sys.stderr)
+            self.server.talk.moving.emit('%s did not arrive completely.' % name)
+            try:
+                self.answer(500, 'text/plain', b'Did not work')
+            except OSError:
+                pass
+        finally:
+            if part and os.path.exists(part):
+                os.unlink(part)
+
+
+class Server(ThreadingHTTPServer):
+    daemon_threads, allow_reuse_address = True, False
+
+    def handle_error(self, *_):
+        print(sys.exc_info()[1], file=sys.stderr)
+
+
+def label(words='', big=1.0, bold=False, soft=False):
+    w = QLabel(words, wordWrap=True, textFormat=Qt.PlainText)
+    f = QFont(w.font())
+    f.setPointSizeF(f.pointSizeF() * big)
+    if bold:
+        f.setWeight(QFont.DemiBold)
+    w.setFont(f)
+    if soft:
+        p = w.palette()
+        c = p.color(p.WindowText)
+        c.setAlphaF(.72)
+        p.setColor(p.WindowText, c)
+        w.setPalette(p)
+    return w
+
+
+class Window(QWidget):
+    def __init__(self, files):
+        super().__init__()
+        self.setWindowTitle('Meridian Share')
+        self.setAcceptDrops(True)
+        self.resize(720, 560)
+        self.server, self.at, self.files, self.count = None, None, {}, 0
+        self.talk = Talk()
+        self.talk.came.connect(self.came)
+        self.talk.there.connect(lambda: self.say.setText('The phone is connected.'))
+        self.talk.moving.connect(self.moving)
+        v = QVBoxLayout(self)
+        v.setContentsMargins(26, 20, 26, 20)
+        v.setSpacing(12)
+        top = QHBoxLayout()
+        top.setSpacing(22)
+        self.code = Code()
+        top.addWidget(self.code, 0, Qt.AlignTop)
+        words = QVBoxLayout()
+        words.setSpacing(8)
+        words.addWidget(label('Meridian Share', 1.7, True))
+        self.how, self.link, self.note = label('', 1.05), label('', 1.0, True), label(soft=True)
+        self.link.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        for w in (self.how, self.link, self.note):
+            words.addWidget(w)
+        words.addStretch(1)
+        top.addLayout(words, 1)
+        v.addLayout(top)
+        lists = QHBoxLayout()
+        lists.setSpacing(16)
+        self.out, self.in_ = QListWidget(iconSize=QSize(24, 24), textElideMode=Qt.ElideMiddle), QListWidget(iconSize=QSize(24, 24), textElideMode=Qt.ElideMiddle)
+        for l in (self.out, self.in_):
+            l.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.out.setSelectionMode(QListWidget.ExtendedSelection)
+        add, self.less, open_ = QPushButton('Add files'), QPushButton('Take away'), QPushButton('Open the folder')
+        add.clicked.connect(self.ask)
+        self.less.clicked.connect(self.take)
+        open_.clicked.connect(self.open)
+        self.in_.itemDoubleClicked.connect(lambda i: self.run('xdg-open', i.data(Qt.UserRole)))
+        self.out.itemSelectionChanged.connect(lambda: self.less.setEnabled(bool(self.out.selectedItems())))
+        for name, l, buttons in (('For the phone', self.out, (add, self.less)), ('From the phone', self.in_, (open_,))):
+            c = QVBoxLayout()
+            c.addWidget(label(name, 1.1, True))
+            c.addWidget(l, 1)
+            r = QHBoxLayout()
+            for b in buttons:
+                b.setMinimumHeight(34)
+                r.addWidget(b)
+            r.addStretch(1)
+            c.addLayout(r)
+            lists.addLayout(c, 1)
+        self.less.setEnabled(False)
+        v.addLayout(lists, 1)
+        self.say = label('Add files, or drop them here. What the phone sends goes to Downloads, From phone.')
+        v.addWidget(self.say)
+        for f in files:
+            self.add(f)
+        try:
+            self.vm = subprocess.run(['systemd-detect-virt', '--vm', '--quiet']).returncode == 0
+        except OSError:
+            self.vm = False
+        self.start()
+        self.look = QTimer(self, interval=4000, timeout=self.start)   # another network, another address
+        self.look.start()
+
+    def start(self):
+        a = address()
+        if a == self.at:
+            return
+        self.at = a
+        self.stop()
+        if a:
+            for port in (8420, 8421, 8422, 0):
+                try:
+                    self.server = Server((a, port), Handler)
+                    break
+                except OSError as e:
+                    print(e, file=sys.stderr)
+        s = self.server
+        if s:
+            s.word, s.files, s.to, s.talk, s.lock = ''.join(secrets.choice('abcdefghijkmnpqrstuvwxyz23456789') for _ in range(12)), self.files, folder(), self.talk, threading.Lock()
+            threading.Thread(target=s.serve_forever, daemon=True).start()
+            url = 'http://%s:%d/%s/' % (a, s.server_address[1], s.word)
+            self.how.setText('Connect the phone to the same Wi-Fi as this computer and point its camera at the code. Or type this address into its browser:')
+            self.link.setText(url)
+            self.note.setText('Use it in a network you trust, such as the one at home. It stops when you close this window.'
+                              + ('\nThis is a virtual machine: the phone reaches it only when the network of the machine is set to "bridged".' if self.vm else ''))
+            self.code.show_(url)
+        else:
+            self.how.setText('This computer is not in a network. Connect it to your Wi-Fi, and the code appears here.')
+            self.link.setText('')
+            self.note.setText('')
+            self.code.show_('')
+
+    def stop(self):
+        if self.server:
+            s, self.server = self.server, None
+            threading.Thread(target=lambda: (s.shutdown(), s.server_close()), daemon=True).start()
+
+    def add(self, path):
+        path = os.path.abspath(path)
+        if path in self.files.values() or not os.access(path, os.R_OK) or not (os.path.isfile(path) or os.path.isdir(path)) or path == '/':
+            return
+        self.count += 1
+        k = str(self.count)
+        i = QListWidgetItem(QIcon.fromTheme('folder' if os.path.isdir(path) else (mimetypes.guess_type(path)[0] or 'text-plain').replace('/', '-'), QIcon.fromTheme('text-plain')), os.path.basename(path))
+        i.setData(Qt.UserRole, k)
+        i.setToolTip(path)
+        self.out.addItem(i)
+        self.files[k] = path
+
+    def ask(self):
+        for f in QFileDialog.getOpenFileNames(self, 'Files for the phone', os.path.expanduser('~'))[0]:
+            self.add(f)
+
+    def take(self):
+        for i in self.out.selectedItems():
+            self.files.pop(i.data(Qt.UserRole), None)
+            self.out.takeItem(self.out.row(i))
+
+    def came(self, path):
+        i = QListWidgetItem(QIcon.fromTheme((mimetypes.guess_type(path)[0] or 'text-plain').replace('/', '-'), QIcon.fromTheme('text-plain')), os.path.basename(path))
+        i.setData(Qt.UserRole, path)
+        i.setToolTip(path)
+        self.in_.insertItem(0, i)
+        self.moving('%s has arrived.' % os.path.basename(path))
+        if not self.isActiveWindow():
+            self.run('notify-send', '-a', 'Meridian Share', '-i', 'meridian-share', 'From your phone', html.escape(os.path.basename(path)))
+
+    def moving(self, words):
+        self.say.setText(QFontMetrics(self.say.font()).elidedText(words, Qt.ElideMiddle, max(200, self.width() - 60)))
+
+    def run(self, *c):
+        subprocess.Popen(c, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+
+    def open(self):
+        d = folder()
+        os.makedirs(d, exist_ok=True)
+        self.run('xdg-open', d)
+
+    def dragEnterEvent(self, e):
+        if e.mimeData().hasUrls():
+            e.acceptProposedAction()
+
+    def dropEvent(self, e):
+        for u in e.mimeData().urls():
+            if u.isLocalFile():
+                self.add(u.toLocalFile())
+
+    def closeEvent(self, _):
+        self.stop()
+
+
+if __name__ == '__main__':
+    app = QApplication(sys.argv[:1])
+    app.setApplicationName('meridian-share')
+    app.setDesktopFileName('meridian-share')
+    app.setWindowIcon(QIcon.fromTheme('meridian-share'))
+    w = Window([a for a in sys.argv[1:] if not a.startswith('--')])
+    w.show()
+    sys.exit(app.exec_())

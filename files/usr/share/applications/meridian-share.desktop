@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Meridian Share
+GenericName=Files to and from your phone
+Comment=Send files to your phone and get photos from it, over your own Wi-Fi
+Exec=meridian-share %F
+Icon=meridian-share
+Categories=Qt;Network;
+Keywords=phone;send;photos;transfer;wifi;qr;airdrop;iphone;android;

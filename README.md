@@ -18,6 +18,8 @@ The two switches next to the clock open the Control Center: Wi-Fi, Bluetooth, do
 
 Easy Access makes the text and the pointer bigger, magnifies the screen, turns the colours around, stops the animations and helps with the keyboard. Restore Points brings back how the desktop looked; a point is made by itself before every new theme. Screen Time shows how long each program was used, with limits and break reminders. It is off until it is turned on, and its numbers stay on the computer.
 
+Meridian Share sends files to a phone in the same Wi-Fi and gets photos from it; the phone only scans a code. It runs while its window is open, and the address is new every time. Sticky Notes puts notes on the desktop that come back at the next sign-in. Check-up looks at the drive, memory, internet, sound, battery, version and backups and says in plain words what needs help.
+
 The Default theme has one floating dock, a start menu with your last opened files, and the wallpapers Summit, First Light, Northern Lights and Clear Day. Who updates from 2.x is asked once whether to use it or to keep the desktop of 2.4.
 
 When it opens, Meridian Mixer also looks on GitHub for a newer release of Meridian OS. Its Update page downloads that version and installs it; files, programs and settings stay. If an update fails or is cut off, everything is put back as it was. While it installs, a crane covers the desktop; the start after it shows turning gears, once.
@@ -43,6 +45,7 @@ On your own Ubuntu 24.04 computer:
 | `files/usr/bin/meridian-backup` | Meridian Backup; `files/usr/lib/systemd/user/meridian-backup.timer` starts it every day |
 | `files/usr/bin/meridian-recorder`, `meridian-clipboard`, `meridian-storage` | the screen recorder, the clipboard history and the clean-up; `files/usr/share/kglobalaccel/` has their keys |
 | `files/usr/bin/meridian-access`, `meridian-restore`, `meridian-screentime` | Easy Access, Restore Points and Screen Time; `files/usr/libexec/meridian-screentime-watch` does the counting when it is turned on |
+| `files/usr/bin/meridian-share`, `meridian-sticky`, `meridian-checkup` | Meridian Share, Sticky Notes and the Check-up |
 | `files/usr/libexec/meridian-find` | finds files and settings for the start menu |
 | `tools/make-startup-sounds.py` | makes the startup sound of every theme |
 | `files/usr/lib/meridian/` | draws boot screens and writes them for Plymouth |

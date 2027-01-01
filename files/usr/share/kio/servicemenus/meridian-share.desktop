@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Service
+X-KDE-ServiceTypes=KonqPopupMenu/Plugin
+MimeType=application/octet-stream;inode/directory;
+Actions=share;
+X-KDE-Priority=TopLevel
+
+[Desktop Action share]
+Name=Send to my phone
+Icon=meridian-share
+Exec=meridian-share %F
