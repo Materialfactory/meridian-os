@@ -59,9 +59,9 @@ On your own Ubuntu 24.04 computer:
 | `files/usr/libexec/meridian-update` | looks for, downloads and installs an update |
 | `files/usr/lib/meridian/workscreen.py`, `files/usr/libexec/meridian-install-screen` | the crane while updating or installing |
 | `files/usr/share/meridian/gears/`, `tools/make-gears.js`, `files/usr/libexec/meridian-gears` | the gears of the first start after it; design in `design/update-animations/` |
-| `design/3.0/` | the logo: the mountains, and the M with a dot as the second one |
+| `design/3.0/` | the logo as drawings: the M with a dot, and the mountains as the second one |
 | `tools/make-mountain-wallpapers.py`, `tools/make-peaks.js`, `tools/make-peaks.py` | draw the wallpapers and the boot screen pictures of 3.0 |
-| `gen/logo.js` | the M with a dot; `node gen/art.js logo` writes it over the mountains, as it was until 2.4 |
+| `gen/logo.js` | the logo, the M with a dot; `node gen/art.js logo` draws its pictures |
 | `gen/art.js`, `gen/theme.py` | draw the icons and wallpapers, write the colours and window frames |
 | `files-iso/` | the start menu shown by the USB stick |
 | `test-boot.sh bios\|uefi\|secure` | starts the image in QEMU |

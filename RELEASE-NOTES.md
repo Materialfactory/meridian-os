@@ -1,7 +1,9 @@
 Write the ISO to a USB stick with balenaEtcher, or Rufus in "DD image" mode, then start the computer from the stick. It needs a 64-bit Intel or AMD PC.
 
-**New in Meridian OS 3.0**
-- **A new logo**: two mountains and a moon. The M with a dot is still there: choose it in Meridian Mixer, under Appearance.
+**New in Meridian OS 3.1**
+- **The M with a dot is the logo again**: on the start button, in the installer, in the terminal and in every theme. The mountains are still there: choose them for the start button in Meridian Mixer, under Appearance.
+
+**From Meridian OS 3.0**
 - **A new dock**: one floating bar with the start button, your programs and the clock.
 - **A new start menu** with a greeting, a search field, your programs and the files you opened last.
 - **A Control Center** next to the clock: Wi-Fi, Bluetooth, do not disturb, night light, dark mode, sound, brightness and music in one panel.

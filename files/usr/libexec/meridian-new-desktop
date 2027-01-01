@@ -30,14 +30,14 @@ if '--show' not in sys.argv:
 app = QApplication(sys.argv[:1])
 app.setWindowIcon(QIcon.fromTheme('meridian-logo'))
 d = QDialog()
-d.setWindowTitle('Meridian OS 3.0')
+d.setWindowTitle('Meridian OS')
 d.setWindowFlag(Qt.WindowContextHelpButtonHint, False)
 title = QLabel('There is a new desktop')
 big = QFont(title.font())
 big.setPointSizeF(big.pointSizeF() * 1.7)
 big.setBold(True)
 title.setFont(big)
-words = QLabel('Meridian OS 3.0 has a new dock, a new start menu and new wallpapers. Which one would you like?\n'
+words = QLabel('Meridian OS 3 has a new dock, a new start menu and new wallpapers. Which one would you like?\n'
                'Your files and programs stay as they are. Programs you pinned to the bar yourself have to be pinned again.')
 words.setWordWrap(True)
 row, took = QHBoxLayout(), []

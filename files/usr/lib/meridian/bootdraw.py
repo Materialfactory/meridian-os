@@ -13,7 +13,7 @@ FPS = 25
 DROPS = 20   # drops that the M is made of when the two dots burst
 STEPS = 28   # pictures of the M while it is drawn
 ANIMS = {'anniversary': 'Meridian: four logos', 'factory': 'Factory: ball of light', 'flash': 'Energy: white flash', 'orbit': 'Classic: three dots', 'splash': 'Splash: drops', 'lights': 'Dots that draw the logo', 'blocks': 'Moving blocks', 'band': 'Colour band at the bottom', 'ring': 'Dots in a ring', 'bar': 'Bar that fills', 'arc': 'Turning ring', 'none': 'Nothing moves'}
-LOGOS = {'peaks': 'Mountains', 'wave': 'M with a dot', 'white': 'Logo in one colour', 'blue': 'Logo in blue', 'pixel': 'Logo in pixels', 'picture': 'My own picture', 'none': 'No picture'}
+LOGOS = {'wave': 'M with a dot', 'peaks': 'Mountains', 'white': 'Logo in one colour', 'blue': 'Logo in blue', 'pixel': 'Logo in pixels', 'picture': 'My own picture', 'none': 'No picture'}
 BACKS = {'plain': 'Two colours', 'clouds': 'Sky with clouds'}
 
 
@@ -26,7 +26,7 @@ def version():
 
 
 STYLES = {
-    'default': dict(text='', text2='', top='#0b0f16', bottom='#0b0f16', ink='#ffffff', back='plain', logo='peaks', anim='anniversary', speed=1.0),
+    'default': dict(text='', text2='', top='#0b0f16', bottom='#0b0f16', ink='#ffffff', back='plain', logo='wave', anim='anniversary', speed=1.0),
     '11': dict(text='', text2='', top='#000000', bottom='#000000', ink='#ffffff', back='plain', logo='blue', anim='arc', speed=1.0),
     '10': dict(text='', text2='', top='#000000', bottom='#000000', ink='#ffffff', back='plain', logo='blue', anim='ring', speed=1.0),
     'mac': dict(text='', text2='', top='#000000', bottom='#000000', ink='#ffffff', back='plain', logo='wave', anim='bar', speed=1.0),
@@ -625,7 +625,7 @@ def scene(spec):
         intro, frames = round(170 / speed), 10
     total, land = intro + frames, round(intro * .62)
     # ---- picture
-    ours = anim == 'anniversary' and old == 'default' and s['logo'] == 'peaks' and not s['text'].strip() and not s['text2'].strip()   # nothing changed: the large mountains
+    ours = anim == 'anniversary' and old == 'default' and s['logo'] == 'wave' and not s['text'].strip() and not s['text2'].strip()   # nothing changed: the large mountains
     logo, lw, lh = None, 0, 0
     if s['logo'] == 'peaks' and anim in ('flash', 'factory', 'splash', 'lights'):   # these are drawn for the M
         s['logo'] = 'wave'

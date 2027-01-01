@@ -89,7 +89,7 @@ Item {
         opacity: root.open || mouse.pressed ? .16 : mouse.containsMouse ? .1 : 0
     }
     PlasmaCore.IconItem { visible: root.look === "home"; anchors.centerIn: parent; width: Math.min(parent.width, parent.height) - 16 * root.u; height: width; usesPlasmaTheme: false; source: "meridian-start-m" }
-    Rectangle {   // 3.0: a dark tile with the mountains (or the M) on it, which glows while the menu is open
+    Rectangle {   // 3.0: a dark tile with the M (or the mountains) on it, which glows while the menu is open
         id: tile
         visible: root.look === "peaks"
         anchors.centerIn: parent
@@ -97,7 +97,7 @@ Item {
         gradient: Gradient { GradientStop { position: 0; color: mouse.containsMouse ? "#2a4ca3" : "#1d3a86" } GradientStop { position: 1; color: mouse.containsMouse ? "#12265a" : "#0b1838" } }
         border { width: root.open ? 2 : 1; color: root.open ? "#a8d0ff" : "#55a0c3ff" }
         Rectangle { visible: root.open; z: -1; anchors { fill: parent; margins: -3 * root.u } radius: tile.radius + 3 * root.u; color: "#4f97ff"; opacity: .35 }
-        PlasmaCore.IconItem { anchors.centerIn: parent; width: parent.width * .82; height: width; roundToIconSize: false; usesPlasmaTheme: false; source: "/usr/share/icons/MeridianDark/apps/scalable/meridian-start" + (Plasmoid.configuration.mark === "m" ? "-m.svg" : ".svg"); scale: mouse.pressed ? .92 : 1 }
+        PlasmaCore.IconItem { anchors.centerIn: parent; width: parent.width * (Plasmoid.configuration.mark === "peaks" ? .82 : .68); height: width; roundToIconSize: false; usesPlasmaTheme: false; source: "/usr/share/icons/MeridianDark/apps/scalable/meridian-start" + (Plasmoid.configuration.mark === "peaks" ? "-peaks.svg" : ".svg"); scale: mouse.pressed ? .92 : 1 }
     }
     Row {   // the workspace shown as a pill, the next one as a dot
         visible: root.look === "activities"

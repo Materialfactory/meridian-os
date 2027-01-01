@@ -113,7 +113,7 @@ class Work:
 
     def layout(self, mix, look):
         with open(LAYOUT) as f:
-            js = 'var mix = %d, look = "%s", logo = "%s", extras = %s;\n%s' % (mix, look, self.st.value('logo', 'peaks'), 'true' if look in WINDOWS and self.st.value('extras', True, bool) else 'false', f.read())
+            js = 'var mix = %d, look = "%s", logo = "%s", extras = %s;\n%s' % (mix, look, self.st.value('logo', 'm'), 'true' if look in WINDOWS and self.st.value('extras', True, bool) else 'false', f.read())
         self.shell(js)
 
     def shell(self, js):
@@ -707,7 +707,7 @@ def window(st, page):
             self.head(v, 'Logo on the start button')
             h = QHBoxLayout()
             self.logos = QButtonGroup(self)
-            for m, label, icon in (('peaks', 'Mountains', 'meridian-logo'), ('m', 'M with a dot', 'meridian-logo-m')):
+            for m, label, icon in (('m', 'M with a dot', 'meridian-logo'), ('peaks', 'Mountains', 'meridian-logo-peaks')):
                 b = QPushButton(QIcon.fromTheme(icon), label, checkable=True)
                 b.setProperty('value', m)
                 b.setIconSize(QSize(26, 26))
@@ -1006,7 +1006,7 @@ def window(st, page):
         def refresh(self):
             """show what is set now"""
             now = st.value('theme', 'default')
-            for group, value in ((self.themes, now), (self.modes, st.value('mode', 'dark') if now == 'default' else ''), (self.logos, st.value('logo', 'peaks')), (self.walls, st.value('shown', own_wall(st)))):
+            for group, value in ((self.themes, now), (self.modes, st.value('mode', 'dark') if now == 'default' else ''), (self.logos, st.value('logo', 'm')), (self.walls, st.value('shown', own_wall(st)))):
                 group.setExclusive(False)
                 for b in group.buttons():
                     b.setChecked(b.property('value') == value)
@@ -1154,7 +1154,7 @@ def main():
     p.add_argument('--mode', choices=('light', 'dark'))
     p.add_argument('--text', type=float, choices=(1, 1.15, 1.3, 1.5), help='size of the text, 1 is normal')
     p.add_argument('--wall', choices=WALLS)
-    p.add_argument('--logo', choices=('peaks', 'm'))
+    p.add_argument('--logo', choices=('m', 'peaks'))
     p.add_argument('--boot', choices=tuple(THEMES) + KINDS, help='only the boot screen; the last five are those of the Default theme')
     p.add_argument('--boot-sound', choices=('on', 'off'), help='the sound of the boot screens Meridian and Factory')
     p.add_argument('--extras', choices=('on', 'off'), help='desktop icons, clock and search field of the Windows themes')

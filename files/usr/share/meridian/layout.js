@@ -1,6 +1,6 @@
 // mix: 0 = Mac side, 1 = even blend, 2 = Windows side
 // look: default, or a theme of its own (mac, 11, 10, 7, 98, 31, ubuntu, v1: Meridian 1.0 to 1.4, v2: 2.0 to 2.4)
-// logo: "m" puts the M with its dot on the start button of the Default theme
+// logo: "peaks" puts the mountains on the start button of the Default theme
 var u = gridUnit / 18;   // follow the user's font size and scaling
 var old = panels();
 for (var i = 0; i < old.length; i++) old[i].remove();
@@ -44,7 +44,7 @@ function ownStart(p, as) {
     var k = p.addWidget("org.meridian.start");
     k.currentConfigGroup = ["General"];
     k.writeConfig("look", as || look);
-    if (typeof logo !== "undefined" && logo === "m") k.writeConfig("mark", "m");
+    if (typeof logo !== "undefined" && logo === "peaks") k.writeConfig("mark", "peaks");
 }
 function urls(names) {
     return names.map(function (a) { return "applications:" + a + ".desktop"; });
