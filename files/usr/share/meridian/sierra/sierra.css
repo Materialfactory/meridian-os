@@ -1,0 +1,36 @@
+/* The look of apps that are made with Sierra Code. Change it here, or write over it in the app. */
+:root { --blue: #3b6cf5; --pink: #e84a9a; --green: #16a97a; --orange: #ff8a3a; --purple: #7a4df0; --red: #e5484d; --yellow: #ffc23d; --ink: #1b2540; --soft: #5d6a88; --paper: #ffffff; --line: #d9e1f0; }
+* { box-sizing: border-box; }
+html { height: 100%; }
+body { margin: 0; min-height: 100%; padding: 24px; display: flex; flex-direction: column; align-items: center; gap: 16px; font: 17px/1.5 Inter, "Noto Sans", sans-serif; color: var(--ink);
+  background: linear-gradient(160deg, #e9f0ff, #f7ecff 60%, #fff1e8) fixed; }
+h1 { margin: 0; font-size: 34px; line-height: 1.2; letter-spacing: -.02em; text-align: center; }
+h2 { margin: 0; font-size: 22px; }
+p { margin: 0; }
+.soft { color: var(--soft); }
+.big { font-size: 44px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.card { width: 100%; max-width: 560px; padding: 22px; display: flex; flex-direction: column; gap: 14px; background: var(--paper); border-radius: 22px; box-shadow: 0 10px 34px rgba(40, 60, 130, .14); }
+.row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.row > input, .grow { flex: 1; }
+.between { justify-content: space-between; }
+.center { justify-content: center; text-align: center; }
+.grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(80px, 1fr)); }
+button { padding: 12px 22px; font: inherit; font-weight: 600; color: #fff; background: var(--blue); border: 0; border-radius: 14px; cursor: pointer; transition: transform .1s, filter .1s; }
+button:hover { filter: brightness(1.08); }
+button:active { transform: scale(.96); }
+button:disabled { opacity: .45; cursor: default; }
+button.light { color: var(--ink); background: #e8eefb; }
+button.pink { background: var(--pink); } button.green { background: var(--green); } button.orange { background: var(--orange); } button.purple { background: var(--purple); } button.red { background: var(--red); }
+input, select, textarea { padding: 12px 14px; font: inherit; color: var(--ink); background: #f5f8ff; border: 2px solid var(--line); border-radius: 14px; outline: 0; min-width: 0; }
+input:focus, select:focus, textarea:focus { border-color: var(--blue); }
+input[type=checkbox], input[type=radio] { width: 22px; height: 22px; flex: none; accent-color: var(--blue); }
+input[type=range] { padding: 0; accent-color: var(--blue); }
+input[type=color] { width: 48px; height: 44px; padding: 4px; }
+button:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
+label { display: flex; gap: 10px; align-items: center; }
+ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+li { padding: 12px 14px; display: flex; gap: 12px; align-items: center; background: #f5f8ff; border-radius: 14px; }
+li > span { flex: 1; overflow-wrap: anywhere; }
+li.done > span { text-decoration: line-through; color: var(--soft); }
+canvas { display: block; max-width: 100%; background: var(--paper); border-radius: 22px; box-shadow: 0 10px 34px rgba(40, 60, 130, .14); }
+.hidden { display: none !important; }

@@ -1,16 +1,17 @@
 #!/usr/bin/python3
 """Sierra Code: say in plain words which app you want, and Sierra writes it, shows it running and changes it with you. Uses the engine and the model of Sierra (meridian-sierra).
 Every app is a folder in ~/Sierra Apps. An app with a window is one web page (index.html) that runs closed in: no internet, no files of the user. A Python program (main.py) only starts when the user says yes.
+An OS (kernel.c) is built on the small layer in /usr/share/meridian/sierra/os and started in a virtual machine that nobody sees, without network and disks; pictures of its screen come into the chat.
   meridian-sierra-code                opens the window
   meridian-sierra-code --app FOLDER   opens a finished app alone in a window; this is what the start menu entries of apps do"""
 import sys
 sys.dont_write_bytecode = True
-import glob, hashlib, html, http.client, importlib.machinery, importlib.util, json, os, re, shutil, subprocess, threading, time
-from PyQt5.QtCore import QEvent, QObject, QSize, Qt, QTimer, QUrl, pyqtSignal
-from PyQt5.QtGui import QColor, QFont, QFontDatabase, QIcon, QKeySequence, QSyntaxHighlighter, QTextCharFormat, QTextCursor
+import glob, hashlib, html, http.client, importlib.machinery, importlib.util, json, os, re, shutil, socket, subprocess, tempfile, threading, time
+from PyQt5.QtCore import QEvent, QSize, Qt, QTimer, QUrl, pyqtSignal
+from PyQt5.QtGui import QIcon, QImage, QKeySequence, QPainter, QPainterPath, QPixmap, QTextCursor
 from PyQt5.QtNetwork import QLocalServer, QLocalSocket
-from PyQt5.QtWidgets import (QApplication, QFrame, QGridLayout, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMenu, QMessageBox, QPlainTextEdit, QPushButton, QScrollArea, QShortcut, QSizePolicy, QSplitter,
-                             QStackedWidget, QTabWidget, QToolButton, QVBoxLayout, QWidget)
+from PyQt5.QtWidgets import (QApplication, QFrame, QGridLayout, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMenu, QMessageBox, QPushButton, QScrollArea, QShortcut, QSizePolicy, QSplitter,
+                             QStackedWidget, QToolButton, QVBoxLayout, QWidget)
 from PyQt5.QtWebEngineCore import QWebEngineUrlRequestInterceptor
 from PyQt5.QtWebEngineWidgets import QWebEnginePage, QWebEngineProfile, QWebEngineSettings, QWebEngineView
 
@@ -18,8 +19,11 @@ ME = 'meridian-sierra-code'
 APPS = os.path.expanduser('~/Sierra Apps')
 MENU = os.path.join(os.environ.get('XDG_DATA_HOME') or os.path.expanduser('~/.local/share'), 'applications')
 KEEP = os.path.join(os.environ.get('XDG_DATA_HOME') or os.path.expanduser('~/.local/share'), ME)   # what the apps remember, such as a high score
+LOOK = '/usr/share/meridian/sierra/sierra.css'
+BASE = '/usr/share/meridian/sierra/os'   # the layer under an OS
+FILES = {'html': 'index.html', 'python': 'main.py', 'os': 'kernel.c'}
 IDEAS = (('A snake game', 'Make a snake game with a score and big friendly colors'), ('A to-do list', 'Make a to-do list that remembers what I wrote'),
-         ('A tip calculator', 'Make a calculator that splits a restaurant bill with a tip'), ('A drawing board', 'Make a drawing board with colors and brush sizes'))
+         ('A tip calculator', 'Make a calculator that splits a restaurant bill with a tip'), ('A tiny OS', 'Make a small operating system with a start screen and a few commands'))
 
 PROMPT = '''You are Sierra Code, a friendly helper that builds small apps for people who may never have written code. You are warm and encouraging and use plain words.
 
@@ -29,13 +33,82 @@ How you answer:
 3. One or two short sentences: how to use it, and one idea for what to add next.
 
 Rules for the code:
-- An app is ONE complete file index.html, in a ```html block, with its own <style> and <script>. Give it a short <title>. Only when the user asks for Python or for a program for the terminal, write ONE complete file in a ```python block that uses only the standard library.
+- An app is ONE complete file index.html, in a ```html block, with its own <script>. Give it a short <title>.
+- Put <link rel="stylesheet" href="sierra.css"> in the head. That file exists already and makes everything pretty: body, h1, p, button, input, select, ul, li, label and canvas are styled, the page is centered. It also has the classes card, row, between, center, grid, big (a large number), soft (quiet text), hidden, and for buttons light, pink, green, orange, purple, red. So write a <style> only for what is special in this app, a few lines at most.
+- Only when the user asks for Python or for a program for the terminal, write ONE complete file in a ```python block that uses only the standard library.
 - No internet: no links to libraries, fonts, pictures or sounds from elsewhere. Draw with CSS, canvas, SVG or emoji.
 - It must work right away and completely. No placeholders, no "rest of the code here", nothing left to do.
-- Make it pretty: a calm background, rounded corners, big readable text, clear buttons; it fits a window of any size.
+- It fits a window of any size. A canvas is at most 480 high.
 - Games work with the keyboard and the mouse, have a start button, a score and a way to play again. In a loop, clear the canvas before drawing.
 - To remember things use localStorage.
 - Keep it as short as it can be while it works well.'''
+OS = '''You are Sierra Code, a friendly helper that builds small operating systems for people who may never have written code. You are warm and encouraging and use plain words.
+
+How you answer:
+1. One or two short sentences that say what you are making or changing. No headings.
+2. The code, in ONE ```c block: the complete file kernel.c.
+3. One or two short sentences: what it can do, and one idea for what to add next.
+
+It is a real OS: your main() runs on the bare machine with nothing below it. Afterwards it is started in a virtual machine and the user gets pictures of the screen.
+
+Rules for the code:
+- The first line is // keys: followed by what to press for the second picture, for example: // keys: ENTER help ENTER
+- The second line is #include "sierra.h". There are no other files, no other #include, no standard library.
+- void main(void) never returns: it ends in an endless loop.
+- The screen is 800 wide (W) and 600 high (H). Colors are 0xRRGGBB or BLACK WHITE GRAY DARK BLUE SKY PINK GREEN ORANGE YELLOW PURPLE RED.
+- You can use exactly these functions:
+  clear(color); rect(x,y,w,h,color); box(x,y,w,h,round,color); circle(x,y,radius,color); line(x1,y1,x2,y2,color); pixel(x,y,color);
+  gradient(topcolor,bottomcolor); fills the screen with a soft color change. window(x,y,w,h,"title",color); draws a window with a white inside, write in it with BLACK.
+  center(y,"words",color); and bigcenter(y,"words",color); write in the middle from left to right. Use them for titles.
+  text(x,y,"words",color); each letter 10 wide, 20 high. big(x,y,"words",color); each letter 20 wide, 40 high. textf(x,y,color,"%d",n); bigf(x,y,color,"%02d",n);
+  print("%s\\n",s); writes lines that scroll like a terminal. print_color(color); input(buffer,size); reads one line from the keyboard.
+  wait_key(); waits for a key. key(); gives the key or 0 when none. Keys are 'a', '1', KEY_ENTER KEY_ESC KEY_SPACE KEY_UP KEY_DOWN KEY_LEFT KEY_RIGHT KEY_BACKSPACE.
+  sleep(ms); ticks(); hour(); minute(); second(); day(); month(); year(); random(n);
+  strcmp strlen strcpy strcat starts(s,"echo ") atoi sprintf abs
+- Words are never joined with +. Write textf(x,y,color,"App %s",name) in place of that.
+- Everything the user asked for is really in the code, each thing at its own place on the screen, so that nothing covers something else.
+- After pictures with clear, rect and text, call clear(BLACK) before you use print, so that the lines do not mix with the picture.
+- To choose something with the arrow keys, draw everything again in the loop and ask for ONE key at its end:
+  const char *names[] = {"Notes", "Clock", "Games"}; int pick = 0;
+  while (1) {
+    gradient(DARK, BLUE);
+    for (int i = 0; i < 3; i++) { box(130 + i * 200, 240, 140, 140, 20, i == pick ? ORANGE : SKY); text(160 + i * 200, 300, names[i], BLACK); }
+    int k = wait_key();
+    if (k == KEY_LEFT && pick > 0) pick--; else if (k == KEY_RIGHT && pick < 2) pick++; else if (k == KEY_ENTER) { window(150, 120, 500, 360, names[pick], BLUE); text(180, 180, "Hello!", BLACK); wait_key(); }
+  }
+  Something that moves by itself uses key() and sleep(30) in place of wait_key().
+- Keep it under 90 lines. Make it look pretty and friendly. Do not copy the example, make something of your own that fits the request.
+
+An example:
+```c
+// keys: ENTER help ENTER time ENTER
+#include "sierra.h"
+void main(void) {
+  char s[80];
+  gradient(DARK, PURPLE);
+  for (int i = 0; i < 90; i++) circle(random(W), random(H), 1 + random(2), WHITE);
+  circle(400, 190, 70, ORANGE);
+  bigcenter(330, "Comet OS", WHITE);
+  center(390, "Press any key", SKY);
+  wait_key();
+  clear(BLACK);
+  print("Welcome to Comet OS! Write help.\\n");
+  while (1) {
+    print_color(GREEN); print("> "); print_color(WHITE);
+    input(s, 80);
+    if (!strcmp(s, "help")) print("help, time, clear\\n");
+    else if (!strcmp(s, "time")) print("It is %d:%02d\\n", hour(), minute());
+    else if (!strcmp(s, "clear")) clear(BLACK);
+    else print("I do not know %s\\n", s);
+  }
+}
+```'''
+PRESS = '''
+
+When the user only wants to see the screen again or wants you to press keys, write no code but ONE ```keys block, for example:
+```keys
+ENTER hello ENTER
+```'''
 CHANGE = '''
 
 The app exists already; the user sends its file. When the change is small, do not write the whole file again. Write the changed places instead, in ONE ```edit block, each like this:
@@ -45,6 +118,12 @@ lines copied exactly from the file
 the new lines
 >>>>>>> NEW
 Copy enough lines that the place is clear. When most of the file changes, write the whole new file.'''
+
+
+def wants_os(t):
+    """an operating system, or an app that is about one?"""
+    t = t.lower()
+    return bool(re.search(r'\b(os|oses|operating systems?|kernel)\b', t)) and not re.search(r'\b(about|quiz|web ?page|website|in python|looks? like|facts)\b', t)
 
 
 def sierra():
@@ -62,8 +141,10 @@ def split(text):
     end = re.search(r'\n```[ \t]*(?:\n|$)', text[m.end() - 1:])
     code = text[m.end():m.end() - 1 + end.start()] if end else text[m.end():]
     kind = m[1].lower()
-    kind = 'edit' if '<<<<<<<' in code[:400] else 'python' if kind in ('python', 'py', 'python3') else 'html' if kind in ('html', 'htm') or re.match(r'\s*<(!doctype|html)', code, re.I) else kind
+    kind = 'edit' if '<<<<<<<' in code[:400] else 'python' if kind in ('python', 'py', 'python3') else 'os' if kind in ('c', 'cpp', 'c++', 'h') else 'html' if kind in ('html', 'htm') or re.match(r'\s*<(!doctype|html)', code, re.I) else kind
     rest = text[m.end() - 1 + end.end():] if end else ''
+    if kind == 'os':
+        code = re.sub(r'\b(LIGHT|DARK) (?=(?:BLUE|GREEN|GRAY|GREY)\b)', r'\1_', code).replace('GREY', 'GRAY')
     return (text[:m.start()].strip() + '\n\n' + re.sub(r'```.*?(```|$)', '', rest, flags=re.S).strip()).strip(), code, kind, bool(end)
 
 
@@ -91,6 +172,8 @@ def whole(code, kind):
             compile(code, 'main.py', 'exec')
         except (SyntaxError, ValueError) as e:
             return '%s in line %s' % (getattr(e, 'msg', e), getattr(e, 'lineno', '?'))
+    elif kind == 'os' and not re.search(r'\bmain *\(', code):
+        return 'there is no main in it'
     elif kind == 'html' and ('<' not in code or code.count('<script') > code.count('</script') or code.count('<style') > code.count('</style')):
         return 'the file is not complete'
     return None
@@ -161,6 +244,156 @@ class App(QWebEngineView):
         self.deleteLater()
 
 
+# an OS that runs
+
+KEYS = {'ENTER': 'ret', 'RETURN': 'ret', 'ESC': 'esc', 'ESCAPE': 'esc', 'SPACE': 'spc', 'UP': 'up', 'DOWN': 'down', 'LEFT': 'left', 'RIGHT': 'right', 'TAB': 'tab', 'BACKSPACE': 'backspace'}
+SIGNS = {' ': 'spc', '-': 'minus', '=': 'equal', '.': 'dot', ',': 'comma', '/': 'slash', ';': 'semicolon', "'": 'apostrophe', '`': 'grave_accent', '[': 'bracket_left', ']': 'bracket_right', '\\': 'backslash'}
+ABOVE = dict(zip('!@#$%^&*()_+:"?<>{}|~', "1234567890-=;'/,.[]\\`"))
+
+
+def presses(words, code):
+    """"ENTER help ENTER" as keys of the machine"""
+    out, last = [], False
+    words = re.sub(r'KEY_|ARROW_|[,+]', ' ', words).split()[:40]
+    if re.search(r'\binput *\(', code):   # Enter is easily forgotten between commands
+        known = set(re.findall(r'"([a-z]+)"', code))
+        while len(words) > 2 and (words[-1] in ('clear', 'cls') or words[-1] == 'ENTER' and words[-2] in ('clear', 'cls')):   # the picture would be empty
+            words.pop()
+        words = [x for i, w in enumerate(words) for x in ([w, 'ENTER'] if w in known and (i + 1 == len(words) or words[i + 1] in known) else [w])]
+    else:   # no lines are typed in it, so only keys
+        words = [w for w in words if w.strip('[]<>"').upper() in KEYS or len(w) == 1] or (['RIGHT', 'ENTER'] if 'KEY_RIGHT' in code else ['ENTER'] if 'wait_key' in code else [])
+    for w in words:
+        if w.strip('[]<>,"').upper() in KEYS and (w.strip('[]<>,"').isupper() or w[0] in '[<'):
+            out.append([KEYS[w.strip('[]<>,"').upper()]])
+            last = False
+            continue
+        for c in (' ' if last else '') + w.strip('"'):
+            up = ['shift'] if c.isupper() or c in ABOVE else []
+            c = ABOVE.get(c, c.lower())
+            if c.isascii() and (c.isalnum() or c in SIGNS):
+                out.append(up + [SIGNS.get(c, c)])
+        last = True
+    return out[:120]
+
+
+class Machine(threading.Thread):
+    """builds an OS and runs it where nobody sees it: no network, no disk, no window. Gives pictures, or what went wrong."""
+    def __init__(self, n, talk, folder, keys):
+        super().__init__(daemon=True)
+        self.n, self.talk, self.folder, self.keys = n, talk, folder, keys
+        self.p, self.halt = None, False
+
+    def stop(self):
+        self.halt = True
+        if self.p and self.p.poll() is None:
+            self.p.kill()
+
+    def cmd(self, what, **a):
+        self.io.write(json.dumps(dict(execute=what, arguments=a)) + '\n')
+        self.io.flush()
+        while True:
+            l = self.io.readline()
+            if not l:
+                raise OSError('the machine went off')
+            j = json.loads(l)
+            if 'error' in j:
+                raise OSError(j['error'].get('desc', '?'))
+            if 'return' in j:
+                return
+
+    def picture(self):
+        os.makedirs(self.folder + '/pictures', exist_ok=True)
+        n = 1 + max([int(x[:-4]) for x in os.listdir(self.folder + '/pictures') if re.fullmatch(r'\d+\.png', x)] or [0])
+        f = '%s/pictures/%d.png' % (self.folder, n)
+        self.cmd('screendump', filename=self.tmp + '/s.png', format='png')
+        shutil.copy(self.tmp + '/s.png', f)
+        return f
+
+    def noted(self):
+        try:
+            with open(self.tmp + '/log', errors='replace') as f:
+                return f.read()
+        except OSError:
+            return ''
+
+    def run(self):
+        say = lambda kind, t='': None if self.halt else self.talk.words.emit(self.n, kind, t)
+        self.tmp = tempfile.mkdtemp(prefix='sierra-', dir=os.environ.get('XDG_RUNTIME_DIR'))
+        try:
+            r = subprocess.run(['i386-tcc', '-nostdlib', '-nostdinc', '-static', '-I' + BASE, '-Wl,-Ttext=0x100000', '-Werror=implicit-function-declaration', '-o', self.tmp + '/os', BASE + '/boot.S', BASE + '/sierra.c', self.folder + '/kernel.c',
+                                '/usr/lib/x86_64-linux-gnu/tcc/i386-libtcc1.a'], capture_output=True, text=True, timeout=60)
+            if r.returncode:
+                e = [re.sub(r'\S*/', '', x) for x in r.stderr.split('\n') if 'error' in x]
+                return say('os-bad', 'the compiler says: ' + ('; '.join(e[:3]) or r.stderr[-300:]))
+            shutil.copy(self.tmp + '/os', self.folder + '/os.elf')
+            kvm = ['-accel', 'kvm'] if os.access('/dev/kvm', os.R_OK | os.W_OK) else []
+            self.p = subprocess.Popen(['qemu-system-i386', '-M', 'pc', *kvm, '-accel', 'tcg', '-m', '64', '-vga', 'std', '-display', 'none', '-nic', 'none', '-nodefaults', '-no-reboot', '-rtc', 'base=localtime', '-sandbox', 'on,obsolete=deny,elevateprivileges=deny,spawn=deny,resourcecontrol=deny',
+                                       '-kernel', self.tmp + '/os', '-debugcon', 'file:' + self.tmp + '/log', '-qmp', 'unix:%s/q,server=on,wait=off' % self.tmp], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+            end = time.time() + 20
+            while 'UP' not in self.noted():
+                if self.halt or self.p.poll() is not None or time.time() > end:
+                    raise OSError('the machine did not start: %s' % (self.p.stderr.read()[-200:] if self.p.poll() is not None else 'too slow'))
+                time.sleep(.1)
+            s = socket.socket(socket.AF_UNIX)
+            s.settimeout(15)
+            s.connect(self.tmp + '/q')
+            self.io = s.makefile('rw')
+            self.io.readline()
+            self.cmd('qmp_capabilities')
+            time.sleep(2)
+            first = self.picture()
+            say('picture', first)
+            if self.keys:
+                for k in self.keys:
+                    self.cmd('send-key', keys=[dict(type='qcode', data=x) for x in k])
+                    time.sleep(.35 if k == ['ret'] else .13)
+                    if 'FAULT' in self.noted():
+                        break
+                time.sleep(1.2)
+                say('picture', self.picture())
+            m = re.search(r'FAULT (\d+)', self.noted())
+            if m:
+                return say('os-bad', 'it stopped while running, because of ' + {'0': 'a division by zero', '6': 'a jump to a wrong place or a full stack', '13': 'an access to memory that is not there'}.get(m[1], 'fault number ' + m[1]))
+            i = QImage(first).scaled(80, 60)
+            if not self.keys and len({i.pixel(x, y) for x in range(80) for y in range(60)}) == 1:
+                return say('os-bad', 'the screen stays empty')
+            say('os-good')
+        except (OSError, ValueError, subprocess.SubprocessError) as e:
+            say('os-bad' if self.p and self.p.poll() is not None and not str(e).startswith('the machine did') else 'os-fail', 'the machine went off while it ran' if self.p and self.p.poll() is not None else str(e))
+        finally:
+            if self.p and self.p.poll() is None:
+                self.p.kill()
+            if self.p:
+                self.p.wait()
+            shutil.rmtree(self.tmp, ignore_errors=True)
+
+
+class Picture(QLabel):
+    """a picture of the screen, in the chat"""
+    def __init__(self, file, wide):
+        super().__init__(cursor=Qt.PointingHandCursor, toolTip='Click to see it large')
+        self.file = file
+        self.setAccessibleName('A picture of the screen of the OS')
+        p, k = QPixmap(file), self.devicePixelRatioF()
+        if p.isNull():
+            return self.setText('This picture is not there any more.')
+        p = p.scaledToWidth(int(wide * k), Qt.SmoothTransformation)
+        q = QPixmap(p.size())
+        q.fill(Qt.transparent)
+        a, way = QPainter(q), QPainterPath()
+        way.addRoundedRect(0, 0, p.width(), p.height(), 14 * k, 14 * k)
+        a.setRenderHint(QPainter.Antialiasing)
+        a.setClipPath(way)
+        a.drawPixmap(0, 0, p)
+        a.end()
+        q.setDevicePixelRatio(k)
+        self.setPixmap(q)
+
+    def mouseReleaseEvent(self, e):
+        if os.path.exists(self.file):
+            subprocess.Popen(['gwenview', self.file], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+
+
 # one request to the engine
 
 class Ask(threading.Thread):
@@ -170,7 +403,6 @@ class Ask(threading.Thread):
         self.halt, self.line = threading.Event(), None
 
     def stop(self):
-        import socket
         self.halt.set()
         try:
             self.line.sock.shutdown(socket.SHUT_RDWR)
@@ -217,28 +449,6 @@ class Ask(threading.Thread):
 
 # the window
 
-class Colours(QSyntaxHighlighter):
-    def __init__(self, doc):
-        super().__init__(doc)
-        self.fresh()
-
-    def fresh(self):
-        dark = QApplication.palette().base().color().lightness() < 128
-        self.rules = []
-        for what, c in ((r'\b(?:function|const|let|var|if|else|for|while|return|new|class|import|from|def|in|of|and|or|not|try|except|catch|True|False|None|true|false|null|this|self)\b', ('#c792ff', '#7a3ec8')),
-                        (r'\b\d+(?:\.\d+)?\b', ('#ffb86b', '#b45309')), (r'</?[A-Za-z][\w-]*|/?>', ('#6cb6ff', '#1d5fd1')), (r'"[^"\n]*"|\'[^\'\n]*\'|`[^`\n]*`', ('#7ee0a8', '#0f7a4b')),
-                        (r'^\s*(?://|#(?![0-9a-fA-F]{3,8}\b)).*$|<!--.*?-->|/\*.*?\*/', ('#8b97b5', '#68738c'))):
-            f = QTextCharFormat()
-            f.setForeground(QColor(c[0 if dark else 1]))
-            self.rules.append((re.compile(what), f))
-
-    def highlightBlock(self, text):
-        if len(text) < 2000:
-            for r, f in self.rules:
-                for m in r.finditer(text):
-                    self.setFormat(m.start(), m.end() - m.start(), f)
-
-
 class Window(QWidget):
     def __init__(self):
         super().__init__()
@@ -252,6 +462,7 @@ class Window(QWidget):
         self.engine = S.Engine(self.talk)
         self.engine.sock = self.engine.sock[:-5] + '-code.sock'
         self.job, self.n, self.waiting, self.live, self.view = None, 0, False, None, None
+        self.machine, self.pressed = None, None
         self.folder, self.chat, self.kind, self.code, self.errors, self.repairs = None, [], 'html', '', [], 0
         self.pickers = []
         h = QHBoxLayout(self)
@@ -390,38 +601,29 @@ class Window(QWidget):
         v.addWidget(self.say)
         self.frame2, self.input, self.think2, self.button = self.entry('What shall I change?', self.change)
         self.button.setText('Send')
-        self.button.clicked.connect(lambda: self.halt() if self.job else self.change())
+        self.button.clicked.connect(lambda: self.halt() if self.job or self.machine else self.change())
         v.addWidget(self.frame2)
         sp.addWidget(left)
-        self.tabs = QTabWidget()
-        self.stage = QWidget()
+        self.stage = QFrame(objectName='stage')
         sv = QVBoxLayout(self.stage)
-        sv.setContentsMargins(0, 0, 0, 0)
+        sv.setContentsMargins(1, 1, 1, 1)
         self.empty = S.label('', 1.05, soft=True, alignment=Qt.AlignCenter)
         sv.addWidget(self.empty)
-        self.text = QPlainTextEdit(frameShape=QFrame.NoFrame, lineWrapMode=QPlainTextEdit.NoWrap, tabChangesFocus=True)
-        f = QFontDatabase.systemFont(QFontDatabase.FixedFont)
-        self.text.setFont(f)
-        self.text.setAccessibleName('The code')
-        self.paper = Colours(self.text.document())
-        self.tabs.addTab(self.stage, 'App')
-        self.tabs.addTab(self.text, 'Code')
-        sp.addWidget(self.tabs)
+        sp.addWidget(self.stage)
         sp.setSizes([int(400 * self.k), int(740 * self.k)])
         sp.setStretchFactor(1, 1)
         return w
 
     def colours(self):
         dark = self.palette().window().color().lightness() < 128
+        self.stage.setStyleSheet('#stage{background:%s;border:1px solid %s;border-radius:12px}' % (('#141b33', '#323e63') if dark else ('#ffffff', '#d3dbea')))
         for f in (self.frame1, self.frame2):
             f.setStyleSheet('#in{background:%s;border:1px solid %s;border-radius:16px}QPlainTextEdit{background:transparent}' % (('#1b2440', '#3c4a73') if dark else ('#ffffff', '#c3cede')))
 
     def changeEvent(self, e):
         super().changeEvent(e)
-        if e.type() == QEvent.PaletteChange and hasattr(self, 'paper'):
+        if e.type() == QEvent.PaletteChange and hasattr(self, 'stage'):
             self.colours()
-            self.paper.fresh()
-            self.paper.rehighlight()
             for m in self.messages():
                 m.words.colours()
                 m.words.put(m.text)
@@ -477,8 +679,9 @@ class Window(QWidget):
         self.list.clear()
         for f in sorted(glob.glob(glob.escape(APPS) + '/*/'), key=os.path.getmtime, reverse=True):
             f = f.rstrip('/')
-            if os.path.exists(f + '/index.html') or os.path.exists(f + '/main.py'):
-                i = QListWidgetItem(QIcon.fromTheme(ME if os.path.exists(f + '/index.html') else 'utilities-terminal'), os.path.basename(f))
+            k = self.kind_of(f)
+            if k:
+                i = QListWidgetItem(QIcon.fromTheme({'html': ME, 'python': 'utilities-terminal', 'os': 'computer'}[k]), os.path.basename(f))
                 i.setData(Qt.UserRole, f)
                 i.setSizeHint(QSize(10, max(40, self.list.fontMetrics().height() + 20)))
                 self.list.addItem(i)
@@ -486,6 +689,9 @@ class Window(QWidget):
             w.setVisible(self.list.count() > 0)
         self.pages.setCurrentIndex(1)
         self.first.setFocus()
+
+    def kind_of(self, f):
+        return next((k for k, n in FILES.items() if os.path.exists(f + '/' + n)), None)
 
     def more(self, at):
         i = self.list.itemAt(at)
@@ -512,12 +718,12 @@ class Window(QWidget):
 
     def clean(self):
         self.close_app()
-        for m in self.messages():
-            self.rows.removeWidget(m)
-            m.hide()
-            m.deleteLater()
+        for m in [self.rows.itemAt(i).widget() for i in range(self.rows.count())]:
+            if m:
+                self.rows.removeWidget(m)
+                m.hide()
+                m.deleteLater()
         self.chat, self.errors, self.repairs, self.code, self.kind = [], [], 0, '', 'html'
-        self.text.clear()
         self.say.setText('')
         self.pages.setCurrentIndex(2)
 
@@ -526,18 +732,17 @@ class Window(QWidget):
         self.folder = f
         try:
             with open(f + '/.sierra.json', encoding='utf-8') as q:
-                self.chat = [m for m in json.load(q)['chat'] if m['role'] in ('user', 'assistant') and isinstance(m['text'], str)]
+                self.chat = [m for m in json.load(q)['chat'] if m['role'] in ('user', 'assistant', 'picture') and isinstance(m['text'], str)]
         except (OSError, ValueError, KeyError, TypeError):
             pass
-        self.kind = 'html' if os.path.exists(f + '/index.html') else 'python'
+        self.kind = self.kind_of(f)
         try:
             with open(self.path(), encoding='utf-8', errors='replace') as q:
                 self.code = q.read()
         except OSError as e:
             return self.told('This app cannot be read: %s' % e.strerror)
         for m in self.chat:
-            self.rows.insertWidget(self.rows.count() - 1, self.bubble(m['role'], m['text']))
-        self.show_code()
+            self.show_picture(f + '/pictures/' + os.path.basename(m['text'])) if m['role'] == 'picture' else self.rows.insertWidget(self.rows.count() - 1, self.bubble(m['role'], m['text']))
         self.state()
         self.run() if self.kind == 'html' else None
         self.input.setFocus()
@@ -549,35 +754,47 @@ class Window(QWidget):
             m.findChild(QLabel).setPixmap(QIcon.fromTheme(ME).pixmap(34, 34))
         return m
 
+    def show_picture(self, f):
+        """two pictures fit next to each other"""
+        last = self.rows.itemAt(self.rows.count() - 2)
+        last = last and last.widget()
+        if not isinstance(last, QWidget) or last.property('pictures') != 1:
+            last = QWidget()
+            last.setProperty('pictures', 0)
+            h = QHBoxLayout(last)
+            h.setContentsMargins(46, 0, 0, 0)
+            h.setSpacing(14)
+            h.addStretch(1)
+            self.rows.insertWidget(self.rows.count() - 1, last)
+        n = last.property('pictures')
+        last.layout().insertWidget(n, Picture(f, int(460 * self.k)))
+        last.setProperty('pictures', n + 1)
+
     def path(self):
-        return self.folder + ('/index.html' if self.kind == 'html' else '/main.py')
+        return self.folder + '/' + FILES[self.kind]
 
     def state(self):
         """the buttons, as the app is now"""
-        on = bool(self.folder) and not self.job
+        on = bool(self.folder) and not self.job and not self.machine
+        self.stage.setVisible(self.kind != 'os')   # the machine has no window; its pictures come into the chat
         self.title.setText(os.path.basename(self.folder) if self.folder else 'A new app')
         self.run_.setEnabled(on)
-        self.run_.setText('Run again' if self.kind == 'html' else 'Run')
+        self.run_.setText({'html': 'Run again', 'python': 'Run', 'os': 'Start it again'}[self.kind])
         self.undo_.setEnabled(on and bool(self.olds()))
-        self.menu_.setEnabled(on and self.kind == 'html')
+        self.menu_.setEnabled(on)
+        self.menu_.setVisible(self.kind == 'html')
         self.menu_.setText('Take out of start menu' if self.folder and os.path.exists(self.entry_of(self.folder)) else 'Add to start menu')
-        self.text.setReadOnly(not on)
         if self.kind == 'python':
             self.empty.setText('This is a program for the Terminal.\nPress Run to start it.')
 
     def olds(self):
         return sorted(glob.glob(glob.escape(self.folder) + '/.before/*'), key=lambda f: int(re.sub(r'\D', '', os.path.basename(f).split('.')[0]) or 0)) if self.folder else []
 
-    def show_code(self):
-        if self.text.toPlainText() != self.code:
-            self.text.setPlainText(self.code)
-        self.text.document().setModified(False)
-
     def keep(self, code):
         """writes the file; the one before stays, for Undo"""
         new = not self.folder
         if new:
-            m = re.search(r'<title>(.*?)</title>', code, re.S | re.I) if self.kind == 'html' else None
+            m = re.search(r'<title>(.*?)</title>', code, re.S | re.I) if self.kind == 'html' else re.search(r'"(?:Welcome to )?((?:[A-Z]\w*[ -]?){1,3} ?OS)\b', code) if self.kind == 'os' else None
             name = html.unescape(m[1]) if m else re.sub(r'(?i)^(please |can you |could you )*(make|build|write|create)?( me)? ?(an? |the )?', '', self.chat[0]['text'])
             name = ' '.join(re.sub(r'[^\w \'&+-]', ' ', name).split())[:40].strip(' -') or 'App'
             f, i = name, 2
@@ -591,11 +808,12 @@ class Window(QWidget):
             shutil.copy2(self.path(), '%s/.before/%d%s' % (self.folder, int(re.sub(r'\D', '', os.path.basename(o[-1]).split('.')[0])) + 1 if o else 1, os.path.splitext(self.path())[1]))
             for f in o[:-29]:
                 os.unlink(f)
+        if self.kind == 'html' and 'sierra.css' in code and not os.path.exists(self.folder + '/sierra.css'):
+            shutil.copy(LOOK, self.folder + '/sierra.css')
         with open(self.path() + '.new', 'w', encoding='utf-8') as q:
             q.write(code)
         os.replace(self.path() + '.new', self.path())
         self.code = code
-        self.show_code()
 
     def save(self):
         if self.folder:
@@ -611,9 +829,8 @@ class Window(QWidget):
             with open(o[-1], encoding='utf-8') as q:
                 self.code = q.read()
             os.replace(o[-1], self.path())
-            self.show_code()
             self.state()
-            self.run() if self.kind == 'html' else None
+            self.run() if self.kind != 'python' else None
             self.say.setText('The app is as it was before the last change.')
 
     # running
@@ -628,12 +845,19 @@ class Window(QWidget):
         self.empty.setText('')
 
     def run(self, check=False):
-        if not self.folder or self.job:
+        if not self.folder or self.job or self.machine:
             return
-        if self.text.document().isModified():   # changed by hand
-            self.keep(self.text.toPlainText())
-            self.state()
         self.errors = []
+        if self.kind == 'os':
+            m = re.search(r'^\s*// *keys: *(.*)', self.code)
+            self.n += 1
+            self.checks = check
+            self.machine = Machine(self.n, self.talk, self.folder, presses(self.pressed if self.pressed is not None else m[1] if m else '', self.code))
+            self.pressed = None
+            self.say.setText('Starting your OS in the hidden machine')
+            self.button.setText('Stop')
+            self.state()
+            return self.machine.start()
         if self.kind == 'python':
             if self.sure('Start this program in the Terminal?\n\nUnlike an app with a window, a Python program can do everything you can do on this computer, also with your files. Start it when you know what it does.', 'Start'):
                 subprocess.Popen(['konsole', '--hold', '--workdir', self.folder, '-e', 'python3', 'main.py'], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
@@ -644,7 +868,6 @@ class Window(QWidget):
         self.view.wrong.connect(self.errors.append)
         self.stage.layout().addWidget(self.view)
         self.view.run()
-        self.tabs.setCurrentIndex(0)
         if check:
             self.look.start()
 
@@ -684,38 +907,37 @@ class Window(QWidget):
 
     def make(self):
         text = self.first.toPlainText().strip()
-        if not text or self.job or not S.here():
+        if not text or self.job or self.machine or not S.here():
             return
         self.first.clear()
         self.clean()
         self.folder = None
         self.think2.setChecked(self.think1.isChecked())
+        self.kind = 'os' if wants_os(text) else 'html'
         self.user(text)
 
     def change(self):
         text = self.input.toPlainText().strip()
-        if text and not self.job and S.here():
+        if text and not self.job and not self.machine and S.here():
             self.input.clear()
             self.user(text)
 
     def user(self, text):
         self.repairs = 0
-        if self.folder and self.text.document().isModified():
-            self.keep(self.text.toPlainText())
         self.chat.append(dict(role='user', text=text))
         self.rows.insertWidget(self.rows.count() - 1, self.bubble('user', text))
         self.ask(text)
 
     def ask(self, text, note='', rewrite=False):
         """text goes to the model; note is what the user reads above the answer"""
-        msgs = [dict(role='system', content=PROMPT + (CHANGE if self.code and not rewrite else ''))]
-        name = 'html' if self.kind == 'html' else 'python'
+        msgs = [dict(role='system', content=(OS + (PRESS if self.code else '') if self.kind == 'os' else PROMPT) + (CHANGE if self.code and not rewrite else ''))]
+        name = {'os': 'c'}.get(self.kind, self.kind)
         if self.code:
             before = [m['text'] for m in self.chat[:-1] if m['role'] == 'user'][-4:]
             text = 'This is the file of my app:\n```%s\n%s\n```\n%s\n%s%s' % (name, self.code, 'Earlier I asked for: %s\n' % '; '.join(x[:300] for x in before) if before else '', text, '\nWrite the whole new file.' if rewrite else '')
             if len(text) > (self.engine.room // 2 - 400) * 2.8:
                 self.live = None
-                return self.say.setText('This app has become too long for Sierra to change. You can still change it by hand under Code.')
+                return self.say.setText('This app has become too long for Sierra to change. Press Undo, or start a new one.')
         msgs.append(dict(role='user', content=text))
         self.asked, self.out, self.note, self.rewrite, self.thought = text, '', note, rewrite, 0
         self.live = self.bubble('assistant', note)
@@ -737,6 +959,8 @@ class Window(QWidget):
                     self.came(self.n, 'bad', self.say.text())
 
     def came(self, n, kind, text):
+        if n == self.n and self.machine:
+            return self.machine_says(kind, text)
         if n != self.n or not self.job:
             return
         if kind == 'text':
@@ -755,32 +979,25 @@ class Window(QWidget):
         if not self.live or not self.job:
             return
         said, code, kind, full = split(self.out)
-        self.live.show_((self.note + '\n\n' + said).strip())
+        self.live.show_(self.note or said)   # what it says about a repair is too technical
         if code:
-            self.say.setText(('Changing the app' if kind == 'edit' else 'Writing the app') + ', %d lines so far' % (code.count('\n') + 1))
-            if kind != 'edit':
-                self.tabs.setCurrentIndex(1)
-                old = self.text.toPlainText()
-                if code.startswith(old) and old:
-                    c = QTextCursor(self.text.document())
-                    c.movePosition(QTextCursor.End)
-                    c.insertText(code[len(old):])
-                else:
-                    self.text.setPlainText(code)
-                b = self.text.verticalScrollBar()
-                b.setValue(b.maximum())
-        else:
+            self.say.setText(('Changing' if kind == 'edit' else 'Writing') + (' the OS' if self.kind == 'os' else ' the app') + ', %d lines so far' % (code.count('\n') + 1))
+        elif not self.note:
             self.say.setText('')
 
     def arrived(self, why):
         said, code, kind, full = split(self.out)
         words, good = '', False
+        if kind == 'keys' and self.kind == 'os' and self.folder:
+            self.pressed = ' '.join(code.split())
+            self.done('', said or 'Here you are.', True)
+            return
         if code and why == 'length':
             words = 'The app got too long, so it is not finished. Ask for something smaller, or for one part at a time.'
         elif code:
             new = edit(self.code, code) if kind == 'edit' else code.rstrip() + '\n'
             k = self.kind if kind == 'edit' else kind
-            bad = 'a place to change was not found' if new is None else whole(new, k) if k in ('html', 'python') else 'it is not an app'
+            bad = 'a place to change was not found' if new is None else whole(new, k) if k in FILES else 'it is not an app'
             if bad:
                 print(bad, file=sys.stderr)
                 if self.repairs < 2:
@@ -788,7 +1005,6 @@ class Window(QWidget):
                     self.stop_drawing()
                     t = self.chat[-1]['text'] if self.chat and self.chat[-1]['role'] == 'user' else 'Repair the app.'
                     self.drop()
-                    self.show_code()
                     return self.ask(t, self.note, rewrite=bool(self.code))
                 words = 'That did not work out this time (%s). Try it again in other words%s.' % (bad, '' if S.here() in S.SIZES[2:] else ', or with a larger model')
             else:
@@ -816,7 +1032,7 @@ class Window(QWidget):
 
     def done(self, words='', said='', good=False):
         self.stop_drawing()
-        said = (self.note + '\n\n' + said).strip() if said or good else ''
+        said = self.note or said if said or good else ''
         if said:
             self.live.show_(said, True)
             self.live.copy.setVisible(False)
@@ -825,16 +1041,38 @@ class Window(QWidget):
         else:
             self.drop()
         self.save()
-        self.show_code()
         self.state()
         self.say.setText(words)
         self.input.setFocus()
-        if good and self.kind == 'html':
+        if good and self.kind != 'python':
             self.run(check=True)
-        elif self.view:
-            self.tabs.setCurrentIndex(0)
+
+    def machine_says(self, kind, t):
+        if kind == 'picture':
+            self.chat.append(dict(role='picture', text=os.path.basename(t)))
+            self.show_picture(t)
+            return
+        self.off()
+        self.save()
+        if kind == 'os-good':
+            self.say.setText('')
+        elif kind == 'os-bad' and self.checks and self.repairs < 2:
+            self.repairs += 1
+            self.ask('I tried the OS and %s. Find the cause and repair it.' % t, 'I found a mistake in it, and I am repairing it.')
+        else:
+            self.say.setText('There is still a mistake in the OS: %s. Tell Sierra to repair it, or press Undo.' % t if kind == 'os-bad' else 'The hidden machine did not work: %s' % t)
+
+    def off(self):
+        if self.machine:
+            self.machine.stop()
+            self.machine = None
+            self.button.setText('Send')
+            self.state()
 
     def halt(self):
+        if self.machine:
+            self.off()
+            self.say.setText('Stopped.')
         if self.job:
             a = self.job
             a.halt.set()
@@ -844,8 +1082,6 @@ class Window(QWidget):
 
     def closeEvent(self, _):
         self.halt()
-        if self.folder and self.text.document().isModified():
-            self.keep(self.text.toPlainText())
         self.close_app()
         if self.setup.stop:
             self.setup.stop.set()
