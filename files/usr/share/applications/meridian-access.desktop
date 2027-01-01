@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Easy Access
+GenericName=Accessibility
+Comment=Bigger text and pointer, magnifier, less motion, help with the keyboard
+Exec=meridian-access
+Icon=meridian-access
+Categories=Qt;Settings;
+Keywords=accessibility;text;font;big;zoom;magnifier;pointer;cursor;animation;sticky keys;photosensitive;

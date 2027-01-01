@@ -13,7 +13,9 @@ CLEAN = [('trash', 'Trash', 'Files you threw away. They are gone for good then.'
          ('small', 'Small pictures of files', 'Made again when you open a folder.', [CACHE + '/thumbnails'], True),
          ('web', 'Copies of websites', 'The browser loads them again. You stay signed in.', [CACHE + '/falkon'], True),
          ('draw', 'Helpers for graphics and icons', 'Made again when a program starts.', [CACHE + '/mesa_shader_cache', CACHE + '/icon-cache.kcache', CACHE + '/qtshadercache-x86_64-little_endian-lp64'], True)]
-COLORS = ['#3b7bf6', '#22a7a0', '#8e5cf0', '#f08a3c', '#e5578b', '#4aa84e', '#8b97ad']
+# checked for colour-blind eyes, on dark and on light
+DARK = ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#0aac23', '#7f8a9e']
+LIGHT = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#8b97ad']
 
 
 def size(n):
@@ -183,8 +185,9 @@ class Window(QWidget):
         while self.key.count():
             self.key.takeAt(0).widget().deleteLater()
         self.bar.parts, self.bar.all = [], max(1, d['all'])
+        colors = DARK if self.palette().color(self.palette().Window).lightness() < 128 else LIGHT
         for i, (name, n) in enumerate(d['parts']):
-            c = COLORS[-1] if i == len(d['parts']) - 1 else COLORS[i % 6]
+            c = colors[-1] if i == len(d['parts']) - 1 else colors[i]
             self.bar.parts.append((c, n))
             l = QLabel(textFormat=Qt.RichText)
             l.setText('<span style="color:%s">\u25cf</span>&nbsp; %s&nbsp; <b>%s</b>' % (c, name.replace('&', '&amp;').replace('<', '&lt;'), size(n)))

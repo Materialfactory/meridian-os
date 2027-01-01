@@ -3,7 +3,7 @@
 import os, subprocess, sys
 from PyQt5.QtCore import QProcess, QRectF, QSettings, QSize, Qt
 from PyQt5.QtGui import QColor, QFont, QIcon, QLinearGradient, QPainter, QPainterPath, QPixmap
-from PyQt5.QtWidgets import QApplication, QButtonGroup, QGridLayout, QHBoxLayout, QLabel, QPushButton, QStackedWidget, QToolButton, QVBoxLayout, QWidget
+from PyQt5.QtWidgets import QApplication, QButtonGroup, QGridLayout, QHBoxLayout, QLabel, QPushButton, QScrollArea, QStackedWidget, QToolButton, QVBoxLayout, QWidget
 
 WALL = '/usr/share/wallpapers/Meridian%s/contents/'
 WALLS = [('Summit', 'Summit'), ('FirstLight', 'First Light'), ('NorthernLights', 'Northern Lights'), ('ClearDay', 'Clear Day')]
@@ -13,8 +13,9 @@ TIPS = [('The Windows key (Command on a Mac keyboard)', 'opens the start menu. T
         ('Windows key + V', 'shows the texts you copied last. Windows key + Shift + R records the screen.'),
         ('The two switches next to the clock', 'open the Control Center: Wi-Fi, Bluetooth, sound, night light, do not disturb and dark mode.'),
         ('The clock of the Meridian desktop', 'opens Today: the calendar, your to-do list and a focus timer.'),
-        ('Meridian Backup', 'keeps a second copy of your files on a USB drive, every day if you like.'),
-        ('Meridian Mixer', 'changes everything about the look later on: themes, wallpapers, the logo and the boot screen. It also installs updates.')]
+        ('Meridian Backup and Restore Points', 'keep a second copy of your files on a USB drive, and bring back how the desktop looked before.'),
+        ('Easy Access', 'makes the text and the pointer bigger, magnifies the screen and stops the animations.'),
+        ('Meridian Mixer', 'changes the look later on: themes, wallpapers and the boot screen. It also installs updates.')]
 
 
 def label(text, size=1.0, bold=False):
@@ -85,7 +86,7 @@ class Welcome(QWidget):
         super().__init__()
         self.st, self.doing = QSettings('meridian', 'mixer'), None
         self.setWindowTitle('Welcome')
-        self.setFixedSize(780, 610)
+        self.setFixedSize(780, 654)
         self.top, self.pages, self.texts = Top(), QStackedWidget(), []
         v = QVBoxLayout(self)
         v.setContentsMargins(0, 0, 0, 0)
@@ -158,7 +159,13 @@ class Welcome(QWidget):
         v.addStretch(1)
 
     def tips(self):
-        v = self.page('Good to know', 'Seven things that make it easier.')
+        out = self.page('Good to know', 'Eight things that make it easier.')
+        area, inside = QScrollArea(widgetResizable=True, horizontalScrollBarPolicy=Qt.ScrollBarAlwaysOff), QWidget()   # with bigger text it does not fit at once
+        area.setFrameShape(QScrollArea.NoFrame)
+        area.setWidget(inside)
+        out.addWidget(area)
+        v = QVBoxLayout(inside)
+        v.setContentsMargins(0, 0, 8, 0)
         v.setSpacing(6)
         for head, text in TIPS:
             v.addWidget(label(head, 1.1, True))

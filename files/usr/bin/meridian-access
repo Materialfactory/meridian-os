@@ -1,0 +1,263 @@
+#!/usr/bin/python3
+"""Easy Access: bigger text and pointer, the magnifier, turned colours, less motion, help with the keyboard. It only switches what the system can do already."""
+import ctypes, glob, os, subprocess, sys, time
+import dbus, dbus.lowlevel
+from PyQt5.QtCore import QProcess, QSettings, Qt
+from PyQt5.QtGui import QFont, QIcon
+from PyQt5.QtWidgets import QApplication, QButtonGroup, QCheckBox, QHBoxLayout, QLabel, QPushButton, QScrollArea, QVBoxLayout, QWidget
+
+TEXT = [('1', 'Normal'), ('1.15', 'Large'), ('1.3', 'Larger'), ('1.5', 'Largest')]
+POINTER = [('24', 'Normal'), ('32', 'Large'), ('48', 'Larger'), ('64', 'Largest')]
+KEYS = [('StickyKeys', 'One key after the other', 'Press Shift, Ctrl or Alt, let go, then press the other key.'),
+        ('SlowKeys', 'Slow keys', 'A key counts only when it is held for a moment.'),
+        ('BounceKeys', 'No double letters', 'The same key pressed again very quickly is ignored.')]
+
+
+def label(words, big=1.0, bold=False, soft=False):
+    w = QLabel(words, wordWrap=True, textFormat=Qt.PlainText)
+    w.big, w.bold = big, bold
+    if soft:
+        p = w.palette()
+        c = p.color(p.WindowText)
+        c.setAlphaF(.72)
+        p.setColor(p.WindowText, c)
+        w.setPalette(p)
+    size_(w)
+    return w
+
+
+def size_(w):
+    f = QFont(QApplication.font())
+    f.setPointSizeF(f.pointSizeF() * w.big)
+    f.setWeight(QFont.DemiBold if w.bold else QFont.Normal)
+    w.setFont(f)
+
+
+def read(file, group, key, other=''):
+    r = subprocess.run(['kreadconfig5', '--file', file, '--group', group, '--key', key, '--default', other], capture_output=True, text=True)
+    return r.stdout.strip() or other
+
+
+def write(file, group, key, value):
+    """and tell everyone who listens to that file"""
+    subprocess.run(['kwriteconfig5', '--file', file, '--group', group, '--key', key, value])
+    m = dbus.lowlevel.SignalMessage('/' + file, 'org.kde.kconfig.notify', 'ConfigChanged')
+    m.append(dbus.Dictionary({group: dbus.Array([dbus.ByteArray(key.encode())], signature='ay')}, signature='saay'), signature='a{saay}')
+    bus.send_message(m)
+    bus.flush()
+
+
+def signal_(path, face, name, *args):
+    m = dbus.lowlevel.SignalMessage(path, face, name)
+    if args:
+        m.append(*args, signature='i' * len(args))
+    bus.send_message(m)
+    bus.flush()
+
+
+def effect(what, name):
+    for _ in range(12):   # it is away for a moment while the window manager reads its settings again
+        try:
+            return dbus.Interface(bus.get_object('org.kde.KWin', '/Effects', introspect=False), 'org.kde.kwin.Effects').get_dbus_method(what)(name)
+        except dbus.DBusException as e:
+            wrong = e
+            time.sleep(.15)
+    print(wrong, file=sys.stderr)
+    return False
+
+
+def press(name):
+    """a shortcut of the window manager"""
+    try:
+        dbus.Interface(bus.get_object('org.kde.kglobalaccel', '/component/kwin'), 'org.kde.kglobalaccel.Component').invokeShortcut(name)
+    except dbus.DBusException as e:
+        print(e, file=sys.stderr)
+
+
+def pointer_now(theme, size):
+    """the pointers of the programs that are open; without this they stay small until the next sign-in"""
+    try:
+        x, c, f = ctypes.CDLL('libX11.so.6'), ctypes.CDLL('libXcursor.so.1'), ctypes.CDLL('libXfixes.so.3')
+        x.XOpenDisplay.restype = ctypes.c_void_p
+        d = ctypes.c_void_p(x.XOpenDisplay(None))
+        if not d:
+            return
+        c.XcursorSetTheme(d, theme.encode())
+        c.XcursorSetDefaultSize(d, size)
+        c.XcursorLibraryLoadCursor.restype = ctypes.c_ulong
+        for t in ('breeze_cursors', theme):
+            for p in glob.glob('/usr/share/icons/%s/cursors/*' % glob.escape(t)):
+                n = os.path.basename(p).encode()
+                k = c.XcursorLibraryLoadCursor(d, n)
+                if k:
+                    f.XFixesChangeCursorByName(d, ctypes.c_ulong(k), n)
+                    x.XFreeCursor(d, ctypes.c_ulong(k))
+        k = c.XcursorLibraryLoadCursor(d, b'left_ptr')
+        x.XDefaultRootWindow.restype = ctypes.c_ulong
+        x.XDefineCursor(d, ctypes.c_ulong(x.XDefaultRootWindow(d)), ctypes.c_ulong(k))
+        x.XCloseDisplay(d)
+    except (OSError, AttributeError) as e:
+        print(e, file=sys.stderr)
+
+
+class Window(QWidget):
+    def __init__(self):
+        super().__init__()
+        self.st, self.job, self.head = QSettings('meridian', 'mixer'), None, []
+        self.setWindowTitle('Easy Access')
+        self.resize(620, 640)
+        out = QVBoxLayout(self)
+        out.setContentsMargins(0, 0, 0, 0)
+        area = QScrollArea(widgetResizable=True, horizontalScrollBarPolicy=Qt.ScrollBarAlwaysOff)
+        area.setFrameShape(QScrollArea.NoFrame)
+        out.addWidget(area)
+        page = QWidget()
+        area.setWidget(page)
+        self.v = v = QVBoxLayout(page)
+        v.setContentsMargins(28, 22, 28, 22)
+        v.setSpacing(8)
+        v.addWidget(label('Easy Access', 1.7, True))
+        v.addWidget(label('Make the computer easier to see and to use. Everything can be switched back at any time.', soft=True))
+        self.part('See better')
+        self.text = self.row('Text', TEXT, self.set_text)
+        self.pointer = self.row('Pointer', POINTER, self.set_pointer)
+        v.addWidget(label('In a few places the pointer changes when you sign in again.', soft=True))
+        zoom = QHBoxLayout()
+        zoom.addWidget(label('Magnifier'), 1)
+        for words, key in (('−', 'view_zoom_out'), ('+', 'view_zoom_in'), ('Off', 'view_actual_size')):
+            b = QPushButton(words, minimumHeight=34)
+            b.clicked.connect(lambda _, k=key: press(k))
+            zoom.addWidget(b)
+        v.addLayout(zoom)
+        v.addWidget(label('Everywhere: Windows key and + or −. The picture follows the pointer.', soft=True))
+        self.invert = self.tick('Turn the colours around', 'Light becomes dark and dark becomes light, until you sign out.', self.set_invert)
+        self.find = self.tick('Help me find the pointer', 'Hold Ctrl and the Windows key: circles show where it is.', self.set_find)
+        self.part('Less motion')
+        self.calm = self.tick('No animations', 'Windows and menus appear at once, without moving or fading.', self.set_calm)
+        boot = QHBoxLayout()
+        boot.addWidget(label('Flashing boot screens can be harmful for people with photosensitive epilepsy. Classic does not flash.'), 1)
+        b = QPushButton('Boot screens', minimumHeight=34)
+        b.clicked.connect(lambda: subprocess.Popen(['meridian-mixer', '--page', '2'], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True))
+        boot.addSpacing(10)
+        boot.addWidget(b)
+        v.addLayout(boot)
+        self.part('Keyboard')
+        self.keys = {k: self.tick(name, about, lambda on, k=k: self.set_key(k, on)) for k, name, about in KEYS}
+        v.addStretch(1)
+        v.addSpacing(10)
+        self.reset = QPushButton('Everything back to normal', minimumHeight=36)
+        self.reset.clicked.connect(self.normal)
+        v.addWidget(self.reset, 0, Qt.AlignLeft)
+        self.fresh()
+
+    def part(self, name):
+        self.v.addSpacing(12)
+        self.v.addWidget(label(name, 1.2, True))
+
+    def row(self, name, items, used):
+        h, group = QHBoxLayout(), QButtonGroup(self)
+        h.addWidget(label(name), 1)
+        for key, words in items:
+            b = QPushButton(words, checkable=True, minimumHeight=34)
+            b.key = key
+            b.clicked.connect(lambda _, k=key: used(k))
+            group.addButton(b)
+            h.addWidget(b)
+        self.v.addLayout(h)
+        return group
+
+    def tick(self, name, about, used):
+        c = QCheckBox(name)
+        c.clicked.connect(used)
+        a = label(about, soft=True)
+        a.setContentsMargins(26, 0, 0, 4)
+        self.v.addWidget(c)
+        self.v.addWidget(a)
+        return c
+
+    def fresh(self):
+        self.st.sync()
+        text = '%g' % float(self.st.value('text', 1) or 1)
+        for group, now in ((self.text, text), (self.pointer, read('kcminputrc', 'Mouse', 'cursorSize', '24'))):
+            for b in group.buttons():
+                b.setChecked(b.key == now)
+        self.invert.setChecked(bool(effect('isEffectLoaded', 'invert')))
+        self.find.setChecked(bool(effect('isEffectLoaded', 'trackmouse')))
+        self.calm.setChecked(read('kdeglobals', 'KDE', 'AnimationDurationFactor', '1') == '0')
+        for k, c in self.keys.items():
+            c.setChecked(read('kaccessrc', 'Keyboard', k, 'false') == 'true')
+
+    def set_text(self, k):
+        if self.job:
+            return
+        self.setEnabled(False)
+        self.job = QProcess(self)
+        self.job.finished.connect(self.text_done)
+        self.job.errorOccurred.connect(lambda _: self.text_done())
+        self.job.start('meridian-mixer', ['--text', k])
+
+    def text_done(self, *_):
+        self.job = None
+        self.setEnabled(True)
+        for w in self.findChildren(QLabel):
+            if hasattr(w, 'big'):
+                size_(w)
+        self.fresh()
+
+    def set_pointer(self, k):
+        write('kcminputrc', 'Mouse', 'cursorSize', k)
+        theme = read('kcminputrc', 'Mouse', 'cursorTheme', 'meridian_cursors')
+        for t in ('breeze_cursors' if theme != 'breeze_cursors' else 'meridian_cursors', theme):   # the same one again would do nothing
+            subprocess.run(['plasma-apply-cursortheme', t], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        signal_('/KGlobalSettings', 'org.kde.KGlobalSettings', 'notifyChange', 5, 0)
+        pointer_now(theme, int(k))
+        self.fresh()
+
+    def set_invert(self, on):
+        if on:
+            effect('loadEffect', 'invert')
+            press('Invert')
+        else:
+            effect('unloadEffect', 'invert')
+        self.fresh()
+
+    def set_find(self, on):
+        write('kwinrc', 'Plugins', 'trackmouseEnabled', 'true' if on else 'false')
+        effect('loadEffect' if on else 'unloadEffect', 'trackmouse')
+        self.fresh()
+
+    def set_calm(self, on):
+        write('kdeglobals', 'KDE', 'AnimationDurationFactor', '0' if on else '1')
+        signal_('/KWin', 'org.kde.KWin', 'reloadConfig')
+        signal_('/KGlobalSettings', 'org.kde.KGlobalSettings', 'notifyChange', 3, 0)
+        self.fresh()
+
+    def set_key(self, k, on):
+        write('kaccessrc', 'Keyboard', k, 'true' if on else 'false')
+        subprocess.run(['pkill', '-x', '-u', str(os.getuid()), 'kaccess'])   # it reads its settings when it starts
+        subprocess.Popen(['kaccess'], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        self.fresh()
+
+    def normal(self):
+        press('view_actual_size')
+        for c, used in ((self.invert, self.set_invert), (self.find, self.set_find), (self.calm, self.set_calm)):
+            if c.isChecked():
+                used(False)
+        for k, c in self.keys.items():
+            if c.isChecked():
+                self.set_key(k, False)
+        if read('kcminputrc', 'Mouse', 'cursorSize', '24') != '24':
+            self.set_pointer('24')
+        if float(self.st.value('text', 1) or 1) != 1:
+            self.set_text('1')
+
+
+if __name__ == '__main__':
+    bus = dbus.SessionBus()
+    app = QApplication(sys.argv[:1])
+    app.setApplicationName('meridian-access')
+    app.setDesktopFileName('meridian-access')
+    app.setWindowIcon(QIcon.fromTheme('meridian-access'))
+    w = Window()
+    w.show()
+    sys.exit(app.exec_())

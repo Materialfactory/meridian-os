@@ -1,0 +1,259 @@
+#!/usr/bin/python3
+"""Restore Points: how the desktop looks (theme, bars, pinned programs, wallpaper, colours), saved and brought back.
+  meridian-restore                 the window
+  meridian-restore --make TEXT     save a point; Meridian Mixer does that before every new theme
+  meridian-restore --back FOLDER   go back to a point
+A point is a folder in ~/.local/share/meridian/points. Files of the user, programs and the boot screen are not part of it."""
+import configparser, fcntl, glob, json, os, re, shutil, subprocess, sys, tempfile, time
+
+HOME = os.path.expanduser('~')
+CONF = os.environ.get('XDG_CONFIG_HOME') or HOME + '/.config'
+DATA = os.environ.get('XDG_DATA_HOME') or HOME + '/.local/share'
+POINTS = DATA + '/meridian/points'
+NAME = re.compile(r'\d{4}-\d\d-\d\d \d\d\.\d\d\.\d\d( \d+)?$')
+KEEP = 12   # automatic ones
+PARTS = [(CONF, n) for n in ('plasma-org.kde.plasma.desktop-appletsrc', 'plasmashellrc', 'plasmarc', 'kdeglobals', 'kwinrc', 'kcminputrc', 'kscreenlockerrc', 'dolphinrc', 'ksplashrc', 'breezerc', 'auroraerc', 'gtkrc', 'gtkrc-2.0',
+                                 'Trolltech.conf', 'gtk-3.0/settings.ini', 'gtk-3.0/colors.css', 'gtk-3.0/gtk.css', 'gtk-4.0/settings.ini', 'gtk-4.0/colors.css', 'gtk-4.0/gtk.css', 'xsettingsd/xsettingsd.conf', 'kdedefaults',
+                                 'autostart/meridian-programs.desktop', 'meridian/mixer.conf', 'meridian/files.conf')] + [(DATA, 'kxmlgui5/dolphin/dolphinui.rc'), (DATA, 'applications/meridian-media.desktop')]
+STAY = ('boot', 'kind', 'match', 'asked3', 'welcomed', 'keys3')   # about the boot screen and what was asked already: not the look
+THEMES = {'default': 'Meridian', '11': 'Windows 11 style', '10': 'Windows 10 style', '7': 'Windows 7 style', '98': 'Windows 98 style', '31': 'Windows 3.1 style', 'mac': 'macOS style', 'ubuntu': 'Ubuntu style',
+          'v10': 'Meridian 1.0', 'v12': 'Meridian 1.2', 'v14': 'Meridian 1.4', 'v20': 'Meridian 2.0', 'v21': 'Meridian 2.1', 'v24': 'Meridian 2.4'}
+
+
+def desktop():
+    try:
+        d = subprocess.run(['xdg-user-dir', 'DESKTOP'], capture_output=True, text=True, timeout=5).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        d = ''
+    return d if d and os.path.realpath(d) != os.path.realpath(HOME) else HOME + '/Desktop'
+
+
+def mixer(path):
+    c = configparser.RawConfigParser(strict=False, interpolation=None)
+    c.optionxform = str
+    try:
+        c.read(path, encoding='utf-8')
+    except configparser.Error:
+        pass
+    if not c.has_section('General'):
+        c.add_section('General')
+    return c
+
+
+def points():
+    l = []
+    for n in sorted(os.listdir(POINTS), key=lambda n: (n[:19], int(n[19:] or 1) if NAME.match(n) else 0), reverse=True) if os.path.isdir(POINTS) else []:
+        if NAME.match(n):
+            try:
+                l.append(dict(json.load(open(os.path.join(POINTS, n, 'info.json'), encoding='utf-8')), name=n))
+            except (OSError, ValueError):
+                pass
+    return l
+
+
+def copy(a, b):
+    os.makedirs(os.path.dirname(b), exist_ok=True)
+    if os.path.isdir(a):
+        shutil.rmtree(b, ignore_errors=True)
+        shutil.copytree(a, b, symlinks=True)
+    else:
+        shutil.copy2(a, b + '.new')
+        os.replace(b + '.new', b)
+
+
+def make(why, mine=False):
+    os.makedirs(POINTS, mode=0o700, exist_ok=True)
+    base = name = time.strftime('%Y-%m-%d %H.%M.%S')
+    n = 1
+    while os.path.exists(os.path.join(POINTS, name)):
+        n += 1
+        name = '%s %d' % (base, n)
+    new = tempfile.mkdtemp(prefix='.new-', dir=POINTS)   # complete, or not there at all
+    for i, (top, part) in enumerate(PARTS):
+        if os.path.exists(os.path.join(top, part)):
+            copy(os.path.join(top, part), os.path.join(new, 'config' if top == CONF else 'data', part))
+    for f in glob.glob(glob.escape(desktop()) + '/meridian-place-*.desktop'):
+        copy(f, os.path.join(new, 'desktop', os.path.basename(f)))
+    m = mixer(CONF + '/meridian/mixer.conf')['General']
+    with open(new + '/info.json', 'w', encoding='utf-8') as f:
+        json.dump(dict(why=why, mine=mine, theme=m.get('theme', 'default'), mode=m.get('mode', 'dark'), time=int(time.time())), f)
+    os.rename(new, os.path.join(POINTS, name))
+    for p in [p for p in points() if not p.get('mine')][KEEP:]:
+        shutil.rmtree(os.path.join(POINTS, p['name']), ignore_errors=True)
+    return name
+
+
+def back(name):
+    src = os.path.join(POINTS, name)
+    if not NAME.match(name) or not os.path.exists(src + '/info.json') or not os.path.exists(src + '/config/plasma-org.kde.plasma.desktop-appletsrc'):
+        return 'This point is not complete.'
+    lock = open(os.path.join(os.environ.get('XDG_RUNTIME_DIR') or tempfile.gettempdir(), 'meridian-mixer.lock'), 'w')
+    fcntl.flock(lock, fcntl.LOCK_EX)   # not while a theme changes
+    make('Before going back')
+    me, unit = str(os.getuid()), 'plasma-plasmashell.service'
+    quiet = dict(stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    service = subprocess.run(['systemctl', '--user', 'is-active', '--quiet', unit], **quiet).returncode == 0
+    there = lambda: subprocess.run(['pgrep', '-x', '-u', me, 'plasmashell'], **quiet).returncode == 0
+    # the bars write their settings down when they end, so they have to end first
+    subprocess.run(['systemctl', '--user', 'stop', unit] if service else ['pkill', '-x', '-u', me, 'plasmashell'], **quiet)
+    end = time.monotonic() + 10
+    while there() and time.monotonic() < end:
+        time.sleep(.1)
+    if there():
+        subprocess.run(['pkill', '-KILL', '-x', '-u', me, 'plasmashell'], **quiet)
+    try:
+        stay = {k: v for k, v in mixer(CONF + '/meridian/mixer.conf')['General'].items() if k in STAY}
+        for top, part in PARTS:
+            a, b = os.path.join(src, 'config' if top == CONF else 'data', part), os.path.join(top, part)
+            if os.path.exists(a):
+                copy(a, b)
+            elif os.path.isdir(b):
+                shutil.rmtree(b, ignore_errors=True)
+            elif os.path.exists(b):
+                os.unlink(b)
+        m = mixer(CONF + '/meridian/mixer.conf')
+        for k in STAY:
+            m.remove_option('General', k)
+            if k in stay:
+                m.set('General', k, stay[k])
+        with open(CONF + '/meridian/mixer.conf', 'w', encoding='utf-8') as f:
+            m.write(f, space_around_delimiters=False)
+        d = desktop()
+        if os.path.isdir(d):
+            for f in glob.glob(glob.escape(d) + '/meridian-place-*.desktop'):
+                os.unlink(f)
+            for f in glob.glob(glob.escape(src) + '/desktop/*'):
+                copy(f, os.path.join(d, os.path.basename(f)))
+        wrong = ''
+    except OSError as e:
+        wrong = 'Not everything could be put back: %s.' % e.strerror
+    finally:
+        import dbus, dbus.lowlevel
+        bus = dbus.SessionBus()
+        for args, path, face, sig in [((k, 0), '/KGlobalSettings', 'org.kde.KGlobalSettings', 'notifyChange') for k in (0, 1, 2, 3, 5)] + [((g,), '/KIconLoader', 'org.kde.KIconLoader', 'iconChanged') for g in range(6)] + [
+                ((), '/KDEPlatformTheme', 'org.kde.KDEPlatformTheme', 'refreshFonts'), ((), '/KWin', 'org.kde.KWin', 'reloadConfig')]:
+            s = dbus.lowlevel.SignalMessage(path, face, sig)
+            if args:
+                s.append(*args, signature='i' * len(args))
+            bus.send_message(s)
+        bus.flush()
+        if service:
+            subprocess.run(['systemctl', '--user', 'start', unit], **quiet)
+        else:
+            subprocess.Popen(['plasmashell'], start_new_session=True, close_fds=True, **quiet)
+    return wrong
+
+
+def window():
+    from PyQt5.QtCore import QProcess, QSize, Qt
+    from PyQt5.QtGui import QFont, QIcon
+    from PyQt5.QtWidgets import QApplication, QHBoxLayout, QInputDialog, QLabel, QListWidget, QListWidgetItem, QMessageBox, QPushButton, QVBoxLayout, QWidget
+
+    def text(words, big=1.0, bold=False):
+        w = QLabel(words, wordWrap=True, textFormat=Qt.PlainText)
+        f = QFont(w.font())
+        f.setPointSizeF(f.pointSizeF() * big)
+        if bold:
+            f.setWeight(QFont.DemiBold)
+        w.setFont(f)
+        return w
+
+    class Window(QWidget):
+        def __init__(self):
+            super().__init__()
+            self.setWindowTitle('Restore Points')
+            self.resize(600, 560)
+            self.job = None
+            v = QVBoxLayout(self)
+            v.setContentsMargins(24, 20, 24, 20)
+            v.setSpacing(12)
+            v.addWidget(text('Restore Points', 1.7, True))
+            v.addWidget(text('Go back to how your desktop looked: theme, bars, pinned programs, wallpaper and colours. Your files and programs are not touched. A point is made by itself before every new theme.'))
+            self.list = QListWidget(iconSize=QSize(128, 80), spacing=2)
+            self.list.itemSelectionChanged.connect(self.picked)
+            v.addWidget(self.list, 1)
+            self.say = text('')
+            v.addWidget(self.say)
+            row = QHBoxLayout()
+            self.new, self.gone, self.go = QPushButton('Save how it looks now'), QPushButton('Delete'), QPushButton('Go back to this', default=True)
+            for b, used in ((self.new, self.make), (self.gone, self.delete), (self.go, self.back)):
+                b.setMinimumHeight(38)
+                b.clicked.connect(used)
+            row.addWidget(self.new)
+            row.addStretch(1)
+            row.addWidget(self.gone)
+            row.addWidget(self.go)
+            v.addLayout(row)
+            self.fill()
+
+        def fill(self):
+            self.list.clear()
+            for p in points():
+                i = QListWidgetItem(QIcon('/usr/share/meridian/themes/preview-%s.png' % os.path.basename(str(p.get('theme')))), '%s\n%s\n%s' % (p.get('why'), time.strftime('%A, %d %B, %H:%M', time.localtime(p.get('time', 0))),
+                                    THEMES.get(p.get('theme'), '') + (', light' if p.get('theme') == 'default' and p.get('mode') == 'light' else '')))
+                i.setData(Qt.UserRole, p['name'])
+                self.list.addItem(i)
+            if not self.list.count():
+                self.say.setText('No points yet.')
+            self.picked()
+
+        def picked(self):
+            one = bool(self.list.selectedItems()) and not self.job
+            self.gone.setEnabled(one)
+            self.go.setEnabled(one)
+
+        def make(self):
+            words, ok = QInputDialog.getText(self, 'Save how it looks now', 'Name of this point:', text='My desktop')
+            if ok:
+                try:
+                    make(words.strip()[:80] or 'My desktop', True)
+                    self.say.setText('Saved.')
+                except OSError as e:
+                    self.say.setText('It could not be saved: %s.' % e.strerror)
+                self.fill()
+
+        def delete(self):
+            n = self.list.currentItem().data(Qt.UserRole)
+            if NAME.match(n) and QMessageBox.question(self, 'Delete', 'Delete this point? The desktop stays as it is.') == QMessageBox.Yes:
+                shutil.rmtree(os.path.join(POINTS, n), ignore_errors=True)
+                self.fill()
+
+        def back(self):
+            self.say.setText('Going back. The bars disappear for a moment.')
+            self.job = QProcess(self)
+            self.job.finished.connect(self.done)
+            self.job.start(sys.executable, [os.path.abspath(__file__), '--back', self.list.currentItem().data(Qt.UserRole)])
+            self.setEnabled(False)
+
+        def done(self, code, _=None):
+            said = bytes(self.job.readAllStandardOutput()).decode('utf-8', 'replace').strip()
+            self.job = None
+            if code == 0:   # once more from the start, so that this window has the look that came back too
+                os.execv(sys.executable, [sys.executable, os.path.abspath(__file__), '--done'])
+            self.setEnabled(True)
+            self.fill()
+            self.say.setText(said or 'That did not work.')
+
+        def closeEvent(self, e):
+            if self.job:
+                e.ignore()
+    app = QApplication(sys.argv[:1])
+    app.setApplicationName('meridian-restore')
+    app.setDesktopFileName('meridian-restore')
+    app.setWindowIcon(QIcon.fromTheme('meridian-restore'))
+    w = Window()
+    if sys.argv[1:2] == ['--done']:
+        w.say.setText('Done. Other windows that are open may need to be opened again to look right.')
+    w.show()
+    return app.exec_()
+
+
+if __name__ == '__main__':
+    if sys.argv[1:2] == ['--make']:
+        make(' '.join(sys.argv[2:])[:80] or 'Saved')
+    elif sys.argv[1:2] == ['--back'] and len(sys.argv) == 3:
+        r = back(sys.argv[2])
+        print(r)
+        sys.exit(1 if r else 0)
+    else:
+        sys.exit(window())

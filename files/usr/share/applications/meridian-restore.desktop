@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Restore Points
+GenericName=Undo changes of the look
+Comment=Go back to how your desktop looked
+Exec=meridian-restore
+Icon=meridian-restore
+Categories=Qt;Settings;
+Keywords=undo;restore;reset;theme;bars;back;

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Screen Time
+GenericName=Time per program
+Comment=How long you use each program, limits and break reminders
+Exec=meridian-screentime
+Icon=meridian-screentime
+Categories=Qt;Utility;
+Keywords=time;usage;limit;break;health;

@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Screen Time
+Comment=Counts the time per program, when it is turned on
+Exec=/usr/libexec/meridian-screentime-watch
+NoDisplay=true
+OnlyShowIn=KDE;

@@ -1,0 +1,295 @@
+#!/usr/bin/python3
+"""Screen Time: how long each program was used, limits and break reminders. Off until it is turned on; /usr/libexec/meridian-screentime-watch does the counting."""
+import datetime, glob, json, os, re, shutil, subprocess, sys
+from PyQt5.QtCore import QEvent, QRectF, QSize, Qt, QTimer
+from PyQt5.QtGui import QColor, QFont, QIcon, QPainter, QPainterPath, QPen
+from PyQt5.QtWidgets import QApplication, QCheckBox, QComboBox, QHBoxLayout, QLabel, QMessageBox, QPushButton, QScrollArea, QToolTip, QVBoxLayout, QWidget
+
+HOME = os.path.expanduser('~')
+CONF = os.path.join(os.environ.get('XDG_CONFIG_HOME') or HOME + '/.config', 'meridian', 'screentime.json')
+DATA = os.path.join(os.environ.get('XDG_DATA_HOME') or HOME + '/.local/share', 'meridian', 'screentime')
+LIMITS = [(0, 'No limit'), (15, '15 minutes'), (30, '30 minutes'), (60, '1 hour'), (120, '2 hours'), (180, '3 hours')]
+BREAKS = [(0, 'No reminders'), (30, 'Every 30 minutes'), (60, 'Every hour'), (120, 'Every 2 hours')]
+NAMES = {'org.kde.dolphin': 'Files', 'org.kde.konsole': 'Terminal', 'org.kde.falkon': 'Browser', 'org.kde.kwrite': 'Notes', 'org.kde.kcalc': 'Calculator', 'org.kde.gwenview': 'Photos', 'org.kde.okular': 'Documents',
+         'org.kde.discover': 'App store', 'org.kde.kolourpaint': 'Paint', 'systemsettings': 'Settings', 'org.kde.plasma-systemmonitor': 'System Monitor'}
+
+
+def load(path):
+    try:
+        v = json.load(open(path, encoding='utf-8'))
+        return v if isinstance(v, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def long(s):
+    m = int(s // 60)
+    return '%d h %d min' % (m // 60, m % 60) if m >= 60 else '%d min' % m if m else 'under 1 min'
+
+
+def known(app):
+    """name and icon of a program"""
+    for d in (HOME + '/.local/share/applications', '/usr/share/applications', '/usr/local/share/applications'):
+        for n in (app, app.lower(), 'org.kde.' + app.lower()):
+            try:
+                s = open('%s/%s.desktop' % (d, n), encoding='utf-8', errors='replace').read().split('\n[Desktop Action')[0]
+            except OSError:
+                continue
+            f = dict(re.findall(r'(?m)^(Name|Icon)=(.*)$', s))
+            return NAMES.get(n, f.get('Name', app)), f.get('Icon', '')
+    return NAMES.get(app, app), app.lower()
+
+
+def label(words='', big=1.0, bold=False, soft=False):
+    w = QLabel(words, textFormat=Qt.PlainText)
+    f = QFont(w.font())
+    f.setPointSizeF(f.pointSizeF() * big)
+    if bold:
+        f.setWeight(QFont.DemiBold)
+    w.setFont(f)
+    if soft:
+        p = w.palette()
+        c = p.color(p.WindowText)
+        c.setAlphaF(.72)
+        p.setColor(p.WindowText, c)
+        w.setPalette(p)
+    return w
+
+
+def blue(w):
+    return QColor('#338ced' if w.palette().color(w.palette().Window).lightness() < 128 else '#257de0')
+
+
+class Week(QWidget):
+    """seven days; the chosen one is strong"""
+    def __init__(self, used):
+        super().__init__()
+        self.setFixedHeight(176)
+        self.setMouseTracking(True)
+        self.used, self.days, self.pick, self.hot = used, [], 6, -1
+
+    def column(self, x):
+        n = int((x - 4) / ((self.width() - 52) / 7))
+        return n if 0 <= n < 7 and x < self.width() - 48 else -1
+
+    def paintEvent(self, _):
+        q = QPainter(self)
+        q.setRenderHint(QPainter.Antialiasing)
+        ink, low, room = self.palette().color(self.palette().WindowText), self.height() - 26, self.height() - 26 - 24
+        most = max([s for _, s in self.days] + [1])
+        step = next(h for h in (900, 1800, 3600, 7200, 14400, 21600, 43200, 86400) if most <= 2 * h)
+        soft = QColor(ink)
+        soft.setAlphaF(.7)
+        for k in (0, 1, 2):
+            y = low - room * k / 2
+            line = QColor(ink)
+            line.setAlphaF(.28 if k == 0 else .1)
+            q.setPen(QPen(line, 1))
+            q.drawLine(0, int(y), self.width() - 46, int(y))
+            if k:
+                s = step * k
+                q.setPen(soft)
+                q.drawText(QRectF(self.width() - 42, y - 9, 42, 18), Qt.AlignVCenter | Qt.AlignRight, '%g h' % (s / 3600) if s >= 3600 else '%d min' % (s / 60))
+        wide = (self.width() - 52) / 7
+        for i, (day, s) in enumerate(self.days):
+            mid, h = 4 + wide * (i + .5), room * s / (2 * step)
+            c = blue(self)
+            c.setAlphaF(1 if i == self.pick else .7 if i == self.hot else .45)
+            if s > 0:
+                h = max(h, 2)
+                p = QPainterPath()
+                p.addRoundedRect(QRectF(mid - 11, low - h, 22, h + 8), min(4, h), min(4, h))
+                q.save()
+                q.setClipRect(QRectF(0, 0, self.width(), low))
+                q.fillPath(p, c)
+                q.restore()
+            q.setPen(ink if i == self.pick else soft)
+            f = QFont(self.font())
+            f.setWeight(QFont.DemiBold if i == self.pick else QFont.Normal)
+            q.setFont(f)
+            q.drawText(QRectF(mid - wide / 2, low + 5, wide, 20), Qt.AlignCenter, 'Today' if i == 6 else day.strftime('%a'))
+
+    def mouseMoveEvent(self, e):
+        n = self.column(e.x())
+        if n != self.hot:
+            self.hot = n
+            self.update()
+        if 0 <= n < len(self.days):
+            QToolTip.showText(e.globalPos(), '%s\n%s' % (self.days[n][0].strftime('%A, %d %B'), long(self.days[n][1]) if self.days[n][1] else 'nothing'), self)
+
+    def leaveEvent(self, _):
+        self.hot = -1
+        self.update()
+
+    def mousePressEvent(self, e):
+        n = self.column(e.x())
+        if n >= 0:
+            self.used(n)
+
+
+class Share(QWidget):
+    """a thin bar: part of the program used most"""
+    def __init__(self, part):
+        super().__init__()
+        self.part = part
+        self.setFixedHeight(6)
+
+    def paintEvent(self, _):
+        q = QPainter(self)
+        q.setRenderHint(QPainter.Antialiasing)
+        q.setPen(Qt.NoPen)
+        q.setBrush(blue(self))
+        q.drawRoundedRect(QRectF(0, 0, max(6, self.width() * self.part), 6), 3, 3)
+
+
+class Window(QWidget):
+    def __init__(self):
+        super().__init__()
+        self.setWindowTitle('Screen Time')
+        self.resize(620, 660)
+        self.shown = None
+        v = QVBoxLayout(self)
+        v.setContentsMargins(26, 20, 26, 18)
+        v.setSpacing(8)
+        head = QHBoxLayout()
+        words = QVBoxLayout()
+        words.setSpacing(0)
+        self.day, self.sum, self.mean = label(soft=True), label('', 2.1, True), label(soft=True)
+        for w in (self.day, self.sum, self.mean):
+            words.addWidget(w)
+        head.addLayout(words, 1)
+        self.on = QCheckBox('Count my time')
+        self.on.clicked.connect(self.turn)
+        head.addWidget(self.on, 0, Qt.AlignTop)
+        v.addLayout(head)
+        self.week = Week(self.choose)
+        v.addWidget(self.week)
+        self.area = QScrollArea(widgetResizable=True, horizontalScrollBarPolicy=Qt.ScrollBarAlwaysOff)
+        self.area.setFrameShape(QScrollArea.NoFrame)
+        v.addWidget(self.area, 1)
+        row = QHBoxLayout()
+        row.addWidget(label('Remind me to take a break'))
+        self.rest = QComboBox(minimumHeight=32)
+        for n, t in BREAKS:
+            self.rest.addItem(t, n)
+        self.rest.activated.connect(lambda _: self.keep('break', self.rest.currentData()))
+        self.forget = QPushButton('Delete all times', minimumHeight=32)
+        self.forget.clicked.connect(self.delete)
+        row.addWidget(self.rest)
+        row.addStretch(1)
+        row.addWidget(self.forget)
+        v.addLayout(row)
+        last = label('This stays on your computer. Only the time per program is noted, never what you do in it.', soft=True)
+        last.setWordWrap(True)
+        v.addWidget(last)
+        self.timer = QTimer(self, interval=10000, timeout=self.fresh)
+        self.timer.start()
+        self.fresh()
+
+    def conf(self):
+        return load(CONF)
+
+    def keep(self, key, value):
+        c = self.conf()
+        c[key] = value
+        os.makedirs(os.path.dirname(CONF), exist_ok=True)
+        with open(CONF + '.new', 'w', encoding='utf-8') as f:
+            json.dump(c, f)
+        os.replace(CONF + '.new', CONF)
+
+    def turn(self, on):
+        self.keep('on', on)
+        if on:
+            subprocess.Popen(['/usr/libexec/meridian-screentime-watch'], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        self.fresh()
+
+    def choose(self, n):
+        self.week.pick = n
+        self.fresh()
+
+    def fresh(self):
+        c, today = self.conf(), datetime.date.today()
+        self.on.setChecked(bool(c.get('on')))
+        self.rest.setCurrentIndex(max(0, self.rest.findData(c.get('break', 0))))
+        self.rest.setEnabled(bool(c.get('on')))
+        days = [today - datetime.timedelta(6 - i) for i in range(7)]
+        all_ = [{k: s for k, s in load(os.path.join(DATA, d.isoformat() + '.json')).get('apps', {}).items() if isinstance(s, (int, float)) and s > 0} for d in days]
+        sums = [sum(a.values()) for a in all_]
+        self.week.days = list(zip(days, sums))
+        self.week.update()
+        n = self.week.pick
+        self.day.setText('Today' if n == 6 else days[n].strftime('%A, %d %B'))
+        self.sum.setText(long(sums[n]) if sums[n] else 'Nothing yet' if n == 6 and c.get('on') else 'Nothing' if c.get('on') or any(sums) else 'Off')
+        used = [s for s in sums if s]
+        self.mean.setText('%s a day on average this week' % long(sum(used) / len(used)) if len(used) > 1 else 'Turn it on to see how long you use each program.' if not c.get('on') and not used else '')
+        self.forget.setEnabled(any(sums) or bool(glob.glob(glob.escape(DATA) + '/*.json')))
+        if any(b.view().isVisible() for b in self.findChildren(QComboBox)):   # do not pull an open list away
+            return
+        top = sorted(all_[n].items(), key=lambda e: -e[1])
+        limits, state = c.get('limits', {}), (n, top, c.get('limits'))
+        if state == self.shown:
+            return
+        self.shown, at = state, self.area.verticalScrollBar().value()
+        page = QWidget()
+        v = QVBoxLayout(page)
+        v.setContentsMargins(0, 6, 8, 6)
+        v.setSpacing(12)
+        for app, s in top[:40]:
+            name, icon = known(app)
+            h = QHBoxLayout()
+            h.setSpacing(12)
+            p = QLabel()
+            p.setPixmap((QIcon(icon) if icon.startswith('/') else QIcon.fromTheme(icon, QIcon.fromTheme('application-x-executable'))).pixmap(QSize(32, 32)))
+            h.addWidget(p)
+            m = QVBoxLayout()
+            m.setSpacing(5)
+            t = QHBoxLayout()
+            t.addWidget(label(name), 1)
+            t.addWidget(label(long(s), soft=True))
+            m.addLayout(t)
+            m.addWidget(Share(s / top[0][1]))
+            h.addLayout(m, 1)
+            b = QComboBox(minimumWidth=116)
+            for k, words in LIMITS:
+                b.addItem(words, k)
+            b.setCurrentIndex(max(0, b.findData(limits.get(app, 0))))
+            b.setFocusPolicy(Qt.StrongFocus)
+            b.installEventFilter(self)
+            b.activated.connect(lambda _, a=app, b=b, name=name: self.limit(a, b.currentData(), name))
+            h.addWidget(b)
+            v.addLayout(h)
+        v.addStretch(1)
+        self.area.setWidget(page)
+        self.area.verticalScrollBar().setValue(at)
+
+    def eventFilter(self, o, e):
+        if e.type() == QEvent.Wheel and isinstance(o, QComboBox):   # scrolling the list must not change a limit
+            e.ignore()
+            return True
+        return super().eventFilter(o, e)
+
+    def limit(self, app, n, name):
+        c = self.conf()
+        l, names = c.get('limits', {}), c.get('names', {})
+        l.pop(app, None)
+        if n:
+            l[app], names[app] = n, name
+        self.keep('limits', l)
+        self.keep('names', names)
+
+    def delete(self):
+        if QMessageBox.question(self, 'Delete all times', 'This deletes all the times that were counted. Limits stay.\n\nGo on?') == QMessageBox.Yes:
+            shutil.rmtree(DATA, ignore_errors=True)
+            os.makedirs(DATA, mode=0o700, exist_ok=True)
+            self.week.pick = 6
+            self.fresh()
+
+
+if __name__ == '__main__':
+    app = QApplication(sys.argv[:1])
+    app.setApplicationName('meridian-screentime')
+    app.setDesktopFileName('meridian-screentime')
+    app.setWindowIcon(QIcon.fromTheme('meridian-screentime'))
+    w = Window()
+    w.show()
+    sys.exit(app.exec_())

@@ -16,6 +16,8 @@ Meridian Mixer switches between Default, macOS, Windows 11, Windows 10, Ubuntu 2
 
 The two switches next to the clock open the Control Center: Wi-Fi, Bluetooth, do not disturb, night light, dark mode, power or screenshots, sound, brightness and what is playing. Windows key + Z opens the window layouts, which put windows side by side in halves, thirds or quarters, in every theme. The clock opens Today: the calendar, a to-do list and a focus timer. The start menu also finds files and settings, and works out sums. Meridian Backup copies the files of the home folder to another drive, every day if wanted, keeps older versions for 90 days and brings files back without ever replacing one. Windows key + V shows the texts copied last, with pins. Windows key + Shift + R records the screen or a part of it, with sound. Meridian Storage shows what fills the drive and cleans up. At the first sign-in, Welcome helps to choose the look.
 
+Easy Access makes the text and the pointer bigger, magnifies the screen, turns the colours around, stops the animations and helps with the keyboard. Restore Points brings back how the desktop looked; a point is made by itself before every new theme. Screen Time shows how long each program was used, with limits and break reminders. It is off until it is turned on, and its numbers stay on the computer.
+
 The Default theme has one floating dock, a start menu with your last opened files, and the wallpapers Summit, First Light, Northern Lights and Clear Day. Who updates from 2.x is asked once whether to use it or to keep the desktop of 2.4.
 
 When it opens, Meridian Mixer also looks on GitHub for a newer release of Meridian OS. Its Update page downloads that version and installs it; files, programs and settings stay. If an update fails or is cut off, everything is put back as it was. While it installs, a crane covers the desktop; the start after it shows turning gears, once.
@@ -40,6 +42,7 @@ On your own Ubuntu 24.04 computer:
 | `files/usr/share/plasma/plasmoids/org.meridian.today/` | the clock, with calendar, to-do list and focus timer |
 | `files/usr/bin/meridian-backup` | Meridian Backup; `files/usr/lib/systemd/user/meridian-backup.timer` starts it every day |
 | `files/usr/bin/meridian-recorder`, `meridian-clipboard`, `meridian-storage` | the screen recorder, the clipboard history and the clean-up; `files/usr/share/kglobalaccel/` has their keys |
+| `files/usr/bin/meridian-access`, `meridian-restore`, `meridian-screentime` | Easy Access, Restore Points and Screen Time; `files/usr/libexec/meridian-screentime-watch` does the counting when it is turned on |
 | `files/usr/libexec/meridian-find` | finds files and settings for the start menu |
 | `tools/make-startup-sounds.py` | makes the startup sound of every theme |
 | `files/usr/lib/meridian/` | draws boot screens and writes them for Plymouth |
