@@ -6,6 +6,7 @@ Write the ISO to a USB stick with balenaEtcher, or Rufus in "DD image" mode, the
   - It is much smaller than the big AIs on the internet, so it makes more mistakes. The larger sizes are better and slower. Check what matters.
 - **New icons for every app**: colourful with real depth, some from outer space. White in light mode, and a dark set for dark mode.
 - **Programs for Ubuntu**: what you install in the terminal with `sudo apt install` is in the start menu right away. Snaps such as Firefox, Flatpaks, Steam, AppImages and extra sources (`add-apt-repository`) can now be used too.
+- **Fixed**: after changing to light mode, the dock, the start menu and the Control Center could stay dark, and the switch did not go back.
 
 **From Meridian OS 3.1**
 - **The M with a dot is the logo again**: on the start button, in the installer, in the terminal and in every theme. The mountains are still there: choose them for the start button in Meridian Mixer, under Appearance.

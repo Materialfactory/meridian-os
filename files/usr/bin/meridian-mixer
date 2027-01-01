@@ -257,7 +257,9 @@ class Work:
     def mode(self, m):
         self.say('Changing the colours')
         self.run('plasma-apply-lookandfeel', '-a', 'org.meridian.' + m)
-        self.run('plasma-apply-desktoptheme', BARS[m])
+        # by way of the other one: else the tool finds the new name already set and never tells the bars
+        for name in (BARS['light' if m == 'dark' else 'dark'], BARS[m]):
+            self.run('plasma-apply-desktoptheme', name)
 
     def theme(self, t, calm=False, boot=True):
         self.st.setValue('theme', t)
