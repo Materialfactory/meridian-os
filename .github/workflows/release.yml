@@ -33,49 +33,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cat > notes.md <<'NOTES'
-          Write the ISO to a USB stick with balenaEtcher, or Rufus in "DD image" mode, then start the computer from the stick. It needs a 64-bit Intel or AMD PC.
-
-          **New in Meridian OS 3.0**
-          - **A new logo**: two mountains and a moon. The M with a dot is still there: choose it in Meridian Mixer, under Appearance.
-          - **A new dock**: one floating bar with the start button, your programs and the clock.
-          - **A new start menu** with a greeting, a search field, your programs and the files you opened last.
-          - **A Control Center** next to the clock: Wi-Fi, Bluetooth, do not disturb, night light, dark mode, sound, brightness and music in one panel.
-          - **Window layouts**: press the Windows key and Z to put windows side by side in halves, thirds or quarters.
-          - **Meridian Backup**: keeps a second copy of your files on a USB drive, by itself every day if you like, and brings old versions back.
-          - **Today**: click the clock for a calendar, a to-do list and a focus timer.
-          - **Smart search** in the start menu: also finds your files and settings, and works out sums.
-          - **Screen recorder**: Windows key + Shift + R records the screen or a part of it, with the sound of the computer and your microphone.
-          - **Clipboard history**: Windows key + V shows the texts you copied last, and keeps the ones you pin.
-          - **Meridian Storage**: shows what fills your drive, cleans up safely and finds the biggest files.
-          - **Easy Access**: bigger text and pointer, a magnifier, turned colours, no animations and help with the keyboard, all in one place.
-          - **Screen Time**: how long you used each program, with limits and break reminders. Off until you turn it on, and it stays on your computer.
-          - **Restore Points**: go back to how your desktop looked with one click. A point is made by itself before every new theme.
-          - **Meridian Share**: send files to your phone and get photos from it over your own Wi-Fi. Scan the code, no account and no app.
-          - **Sticky Notes**: coloured notes on the desktop that come back when you sign in again.
-          - **Check-up**: looks at the drive, memory, internet, sound, battery and more, and says in plain words what needs help.
-          - **A Welcome program** at the first sign-in: choose light or dark, a wallpaper and a desktop.
-          - **Four new wallpapers**: Summit, First Light, Northern Lights and Clear Day.
-          - **A new boot screen**: the mountains come first, and at the end light runs around the M behind them. It flashes brightly and is **not recommended for photosensitive users**; pick Classic or Splash instead.
-          - **The desktop and boot screen of 2.4 stay** as the theme "Meridian 2.4". After an update, Meridian OS asks once which desktop you want.
-
-          Everything from Meridian OS 2.4 is in it too: the crane while installing and updating, the gears on the first start after it, updates over Wi-Fi in Meridian Mixer, five boot screens and the themes of earlier versions.
-
-          Themes: Default, macOS, Windows 11, Windows 10, Ubuntu 24.04, Windows 7, Windows 98 and Windows 3.1 style, each with its own boot screen and startup sound. Change them in Meridian Mixer.
-
-          Restarting from the USB stick does not wait for a key press. Take the stick out when the computer restarts after installing.
-
-          On the USB stick the start screen itself cannot change; it does on an installed system. File windows that are open while you change the theme keep their old folder pictures until you open them again.
-
-          The artwork and sounds of the macOS and Windows styles are our own. The Ubuntu style uses the Ubuntu font and the Yaru icons, both free to share. Meridian OS is not made or approved by Apple, Microsoft or Canonical; macOS, Windows and Ubuntu are their trademarks.
-
-          Meridian OS 2.1 and older cannot update themselves yet: install this version from the ISO once. After that, Meridian Mixer gets new versions.
-
-          Built automatically from this repository. It has not been tested on real computers. The installer can erase a whole disk, so back up your files first.
-          NOTES
           V=$(cat VERSION)
-          gh release view "v$V" >/dev/null 2>&1 ||
-            gh release create "v$V" --target "$GITHUB_SHA" --title "Meridian OS $(cat VERSION-NAME)" --notes-file notes.md
+          # an older version can get its release later; the newest one stays "latest", because Meridian Mixer looks there
+          NEWEST=$( (gh release list --limit 200 --json tagName --jq '.[].tagName'; echo "v$V") | sort -V | tail -1)
+          LATEST=false; if [ "$NEWEST" = "v$V" ]; then LATEST=true; fi
+          new() { gh release create "v$V" --target "$1" --latest=$LATEST --title "Meridian OS $(cat VERSION-NAME)" --notes-file RELEASE-NOTES.md; }
+          # RELEASE-COMMIT: the commit that is that version, when only files about releasing came after it
+          gh release view "v$V" >/dev/null 2>&1 || { [ -f RELEASE-COMMIT ] && new "$(cat RELEASE-COMMIT)"; } || new "$GITHUB_SHA"
           gh release upload "v$V" --clobber "meridian-os-$V-amd64.iso" "meridian-os-$V-amd64.iso.sha256"
           # last, because Meridian Mixer offers the new version as soon as this file is there
           gh release upload "v$V" --clobber "meridian-os-$V-update.tar.xz.sha256" "meridian-os-$V-update.tar.xz"
