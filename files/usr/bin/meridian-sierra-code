@@ -111,13 +111,15 @@ ENTER hello ENTER
 ```'''
 CHANGE = '''
 
-The app exists already; the user sends its file. When the change is small, do not write the whole file again. Write the changed places instead, in ONE ```edit block, each like this:
+NOW the app exists already; the user sends its file and a wish. Your code block is then an ```edit block with only the places that change, not the whole file. For every place, first the old lines, copied exactly, then the new ones:
+```edit
 <<<<<<< OLD
-lines copied exactly from the file
+  circle(400, 190, 70, ORANGE);
 =======
-the new lines
+  circle(400, 190, 90, PINK);
 >>>>>>> NEW
-Copy enough lines that the place is clear. When most of the file changes, write the whole new file.'''
+```
+Several places are several such pieces in the same block. To add something, take a line next to it as the old line, and write it again together with the new lines. Only when nearly everything changes, write the whole new file. Change only what the user asks for now.'''
 
 
 def wants_os(t):
@@ -274,6 +276,27 @@ def presses(words, code):
                 out.append(up + [SIGNS.get(c, c)])
         last = True
     return out[:120]
+
+
+def asked_keys(text):
+    """"press enter and then right twice" -> "ENTER RIGHT RIGHT"; "show me the screen" -> ""; None when it asks for something else"""
+    t = re.sub(r'^(please|now|ok(ay)?|can you|could you|and|then|[ ,])+', '', text.strip(), flags=re.I)
+    if len(t) > 120 or re.search(r'\b(add|make|change|when|if|should|so that|instead|fix|repair|remove|create|build|does|doesn.?t|not)\b', t, re.I):
+        return None
+    if re.match(r'(show|send|take|give)( me)?( it| another| a| the)?( new)?( screen| picture| screenshot| os)?( again)?( of (it|the (os|screen)))?[.!]*$', t, re.I):
+        return ''
+    if not re.match(r'(press|push|hit|type|write|enter)\b', t, re.I):
+        return None
+    out, times = [], {'twice': 2, 'two times': 2, 'three times': 3, 'four times': 4, 'five times': 5}
+    t = re.sub(r'^enter(?= +(?!and|then|once|twice|\d+ times|\w+ times)["\w])', 'type', t, flags=re.I)
+    t = re.sub(r'[, ]*\b(and )?(then )?(show|send|take|give)\b( me)?.*$', '', t, flags=re.I)
+    for part in re.split(r',|\band\b|\bthen\b', t, flags=re.I):
+        m = re.search(r'\b(twice|(?:two|three|four|five) times|(\d+) ?(?:times|x))\b', part, re.I)
+        n = min(int(m[2]) if m and m[2] else times[m[1].lower()] if m else 1, 30)
+        part = re.sub(r'^\s*(press|push|hit|type|write)\b', '', part[:m.start()] + part[m.end():] if m else part, flags=re.I)
+        words = [w for w in re.sub(r'\b(the|a|key|keys|button|arrow|cursor|command|on|please|now|again)\b|["\']', ' ', part, flags=re.I).split()]
+        out += [w.upper() if w.upper() in KEYS else w for w in words] * n
+    return ' '.join(out) or None
 
 
 class Machine(threading.Thread):
@@ -617,6 +640,7 @@ class Window(QWidget):
     def colours(self):
         dark = self.palette().window().color().lightness() < 128
         self.stage.setStyleSheet('#stage{background:%s;border:1px solid %s;border-radius:12px}' % (('#141b33', '#323e63') if dark else ('#ffffff', '#d3dbea')))
+        S.strip(self.area)
         for f in (self.frame1, self.frame2):
             f.setStyleSheet('#in{background:%s;border:1px solid %s;border-radius:16px}QPlainTextEdit{background:transparent}' % (('#1b2440', '#3c4a73') if dark else ('#ffffff', '#c3cede')))
 
@@ -682,6 +706,9 @@ class Window(QWidget):
             k = self.kind_of(f)
             if k:
                 i = QListWidgetItem(QIcon.fromTheme({'html': ME, 'python': 'utilities-terminal', 'os': 'computer'}[k]), os.path.basename(f))
+                seen = sorted(glob.glob(glob.escape(f) + '/pictures/*.png'), key=os.path.getmtime) if k == 'os' else []
+                if seen:   # how it looks says more than a sign
+                    i.setIcon(QIcon(QPixmap(seen[-1]).scaledToHeight(int(64 * self.k), Qt.SmoothTransformation)))
                 i.setData(Qt.UserRole, f)
                 i.setSizeHint(QSize(10, max(40, self.list.fontMetrics().height() + 20)))
                 self.list.addItem(i)
@@ -926,6 +953,10 @@ class Window(QWidget):
         self.repairs = 0
         self.chat.append(dict(role='user', text=text))
         self.rows.insertWidget(self.rows.count() - 1, self.bubble('user', text))
+        keys = asked_keys(text) if self.kind == 'os' and self.folder else None
+        if keys is not None:
+            self.pressed = keys or None
+            return self.run()
         self.ask(text)
 
     def ask(self, text, note='', rewrite=False):
@@ -933,8 +964,8 @@ class Window(QWidget):
         msgs = [dict(role='system', content=(OS + (PRESS if self.code else '') if self.kind == 'os' else PROMPT) + (CHANGE if self.code and not rewrite else ''))]
         name = {'os': 'c'}.get(self.kind, self.kind)
         if self.code:
-            before = [m['text'] for m in self.chat[:-1] if m['role'] == 'user'][-4:]
-            text = 'This is the file of my app:\n```%s\n%s\n```\n%s\n%s%s' % (name, self.code, 'Earlier I asked for: %s\n' % '; '.join(x[:300] for x in before) if before else '', text, '\nWrite the whole new file.' if rewrite else '')
+            before = [m['text'] for m in self.chat[:-1] if m['role'] == 'user' and asked_keys(m['text']) is None][-4:]
+            text = 'This is the file of my app:\n```%s\n%s\n```\n%s\n%s%s' % (name, self.code, 'These wishes are already in it: %s\n' % '; '.join(x[:300] for x in before) if before else '', 'My wish now: ' + text, '\nWrite the whole new file.' if rewrite else '\nAnswer with an ```edit block.')
             if len(text) > (self.engine.room // 2 - 400) * 2.8:
                 self.live = None
                 return self.say.setText('This app has become too long for Sierra to change. Press Undo, or start a new one.')
@@ -1032,7 +1063,7 @@ class Window(QWidget):
 
     def done(self, words='', said='', good=False):
         self.stop_drawing()
-        said = self.note or said if said or good else ''
+        said = self.note or said or ('Done. Is it how you want it?' if good else '')
         if said:
             self.live.show_(said, True)
             self.live.copy.setVisible(False)

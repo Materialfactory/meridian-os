@@ -4,7 +4,7 @@ Qwen3.5 in a size that fits the computer, is downloaded once when the user asks 
   meridian-sierra            opens the window
   meridian-sierra --remove   deletes the model and the chats and takes Sierra out of the start menu; starting it again from a terminal brings it back"""
 import ast, ctypes, datetime, glob, hashlib, http.client, json, math, operator, os, re, secrets, shutil, signal, socket, subprocess, sys, threading, time, urllib.error, urllib.request
-from PyQt5.QtCore import QEvent, QObject, QSize, Qt, QTimer, QUrl, pyqtSignal
+from PyQt5.QtCore import QEvent, QObject, QSize, Qt, QTimer, pyqtSignal
 from PyQt5.QtGui import QColor, QDesktopServices, QFont, QIcon, QKeySequence, QPalette, QTextCursor, QTextDocument, QTextFormat
 from PyQt5.QtNetwork import QLocalServer, QLocalSocket
 from PyQt5.QtWidgets import (QApplication, QButtonGroup, QFileDialog, QFrame, QGridLayout, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMenu, QMessageBox, QPlainTextEdit, QProgressBar,
@@ -609,6 +609,13 @@ class Words(QTextBrowser):
         e.ignore()   # the whole chat moves
 
 
+def strip(area):
+    """behind the scroll bar: the color of the window, not white"""
+    p = QApplication.palette()
+    p.setColor(QPalette.Base, p.color(QPalette.Window))
+    area.verticalScrollBar().setPalette(p)
+
+
 class Message(QWidget):
     def __init__(self, role, text='', file='', notes=()):
         super().__init__()
@@ -972,6 +979,7 @@ class Window(QWidget):
         return w
 
     def colours(self):
+        strip(self.area)
         dark = self.palette().window().color().lightness() < 128
         self.frame.setStyleSheet('#in{background:%s;border:1px solid %s;border-radius:16px}QPlainTextEdit{background:transparent}' % (('#1b2440', '#3c4a73') if dark else ('#ffffff', '#c3cede')))
 
