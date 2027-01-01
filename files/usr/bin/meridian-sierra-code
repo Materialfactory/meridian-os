@@ -540,6 +540,10 @@ class Builder(Machine):
             self.cmd('qmp_capabilities')
             time.sleep(3 if kvm else 20)
             shot = self.picture()
+            while there and self.empty(shot) and time.time() < end and self.p.poll() is None and not self.halt:   # it runs, but has not drawn itself yet
+                os.remove(shot)
+                time.sleep(5)
+                shot = self.picture()
             there = there and not self.empty(shot)
             say('picture', shot)
             if there:
