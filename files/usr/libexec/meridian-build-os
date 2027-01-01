@@ -5,7 +5,7 @@
   meridian-build-os --ready FOLDER  says whether the packages it needs are there already
 It needs no administrator rights. The ISO has two layers: the packages of Ubuntu (base.squashfs, kept in ~/.cache, made again only when the apps change) and everything of its own (own.squashfs).
 It tells how far it is in lines: "STEP words", "NOTE words", "BAD words", "DONE file"."""
-import glob, hashlib, json, math, os, random, re, shutil, subprocess, sys
+import glob, hashlib, json, math, os, pwd, random, re, shutil, subprocess, sys
 os.environ['QT_QPA_PLATFORM'] = 'offscreen'
 sys.dont_write_bytecode = True
 from PyQt5.QtCore import QPointF, QRectF, Qt
@@ -51,7 +51,11 @@ def recipe(folder):
     r['about'] = re.sub(r'["\\<>&$`]', '', r['about'])[:90]
     r['id'] = re.sub(r'[^a-z0-9]+', '-', r['name'].lower()).strip('-') or 'myos'
     r['dark'] = 'dark' in r['look'].lower()
-    c = lambda t: [QColor(x) for x in re.findall(r'#[0-9a-fA-F]{6}\b', t)]
+    def soft(x):   # no glaring colors
+        q = QColor(x)
+        h, a, v, _ = q.getHsvF()
+        return QColor.fromHsvF(max(h, 0), .8, .84) if a > .93 and v > .93 else q
+    c = lambda t: [soft(x) for x in re.findall(r'#[0-9a-fA-F]{6}\b', t)]
     r['accent'] = (c(r['color']) or [QColor('#3b6cf5')])[0]
     r['three'] = (c(r['colors']) + [r['accent'].darker(330), r['accent'], r['accent'].lighter(165)][len(c(r['colors'])):])[:3]
     def listed(t):
@@ -482,6 +486,7 @@ cr fc-cache -f || true
 cr update-initramfs -u -k all
 cp "$(ls "$R"/boot/vmlinuz-* | sort -V | tail -1)" "$R/out-vmlinuz"; cp "$(ls "$R"/boot/initrd.img-* | sort -V | tail -1)" "$R/out-initrd"; chmod 644 "$R/out-vmlinuz" "$R/out-initrd"
 rm -f "$R"/boot/vmlinuz* "$R"/boot/initrd*
+rm -rf "$R/var/log/journal"   # its access list cannot be kept in the layer; the system makes it again
 : > "$R/etc/machine-id"; rm -f "$R/var/lib/dbus/machine-id"; ln -sf /etc/machine-id "$R/var/lib/dbus/machine-id"
 '''
 
@@ -519,6 +524,15 @@ def base(r, notes, only_look=False):
     M = ['deb [trusted=no] %s noble%s main restricted universe multiverse' % (MIRROR, x) for x in ('', '-updates', '-security')]
     M = [x.replace('[trusted=no] ', '') for x in M]
     mode = 'root' if os.getuid() == 0 else 'unshare'
+    if mode == 'unshare':   # it needs a few user numbers to give away; every user has them, unless the account is very old
+        name = pwd.getpwuid(os.getuid()).pw_name
+        try:
+            there = all(re.search('(?m)^(%s|%d):' % (re.escape(name), os.getuid()), open(x).read()) for x in ('/etc/subuid', '/etc/subgid'))
+        except OSError:
+            there = False
+        if not there and subprocess.run(['pkexec', 'usermod', '--add-subuids', '100000-165535', '--add-subgids', '100000-165535', name]).returncode:
+            tell('BAD', 'Your account needs a small setting before it can build, and it was not allowed.')
+            sys.exit(1)
     q = "'%s'" % f
     cmd = ['mmdebstrap', '--mode=' + mode, '--variant=important', '--architectures=amd64', '--components=main,restricted,universe,multiverse', '--format=tar', '--include=' + ','.join(packages), '--aptopt=APT::Install-Recommends "false"', '--aptopt=Acquire::Retries "4"',
            '--skip=download/empty', '--skip=essential/unlink', '--setup-hook=mkdir -p "$1"/var/cache/apt/archives', "--setup-hook=sync-in '%s' /var/cache/apt/archives" % debs, "--customize-hook=sync-out /var/cache/apt/archives '%s'" % debs,
@@ -528,7 +542,7 @@ def base(r, notes, only_look=False):
     env = dict(os.environ, TMPDIR=CACHE + '/tmp')
     log = open(f + '/log', 'w')
     a = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL, env=env)
-    z = subprocess.Popen(['tar2sqfs', '--quiet', '--no-skip', '--force', '--compressor', 'zstd', '--comp-extra', 'level=15', '--block-size', '262144', '--num-jobs', str(max(1, (os.cpu_count() or 2) - 1)), f + '/base.squashfs'], stdin=a.stdout, stdout=log, stderr=log)
+    z = subprocess.Popen(['tar2sqfs', '--quiet', '--no-skip', '--force', '--compressor', 'zstd', '--comp-extra', 'level=12', '--block-size', '262144', '--num-jobs', str(max(1, (os.cpu_count() or 2) - 1)), f + '/base.squashfs'], stdin=a.stdout, stdout=log, stderr=log)
     a.stdout.close()
     last = ''
     for l in a.stderr:
@@ -541,7 +555,7 @@ def base(r, notes, only_look=False):
             tell('STEP', s)
     if a.wait() or z.wait():
         with open(f + '/log') as x:
-            bad = [y.strip() for y in x if re.match(r'(E:|W: Failed|dpkg: error|Err:)', y)]
+            bad = [y.strip() for y in x if re.match(r'(E:|ERROR|W: Failed|dpkg: error|Err:)', y)]
         tell('BAD', 'The parts of Linux could not be put together: ' + ('; '.join(bad[:3]) or 'see ' + f + '/log')[:400])
         sys.exit(1)
     open(f + '/done', 'w').close()

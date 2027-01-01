@@ -24,7 +24,7 @@ LOOK = '/usr/share/meridian/sierra/sierra.css'
 BASE = '/usr/share/meridian/sierra/os'   # the layer under an OS
 FILES = {'html': 'index.html', 'python': 'main.py', 'os': 'kernel.c', 'linux': 'recipe.txt'}
 IDEAS = (('A snake game', 'Make a snake game with a score and big friendly colors'), ('A to-do list', 'Make a to-do list that remembers what I wrote'),
-         ('A tip calculator', 'Make a calculator that splits a restaurant bill with a tip'), ('A tiny OS', 'Make a small operating system with a start screen and a few commands'))
+         ('A tip calculator', 'Make a calculator that splits a restaurant bill with a tip'), ('My own OS', 'Make my own operating system. It is for '))
 
 PROMPT = '''You are Sierra Code, a friendly helper that builds small apps for people who may never have written code. You are warm and encouraging and use plain words.
 
@@ -682,7 +682,7 @@ class Window(QWidget):
         pic.setPixmap(QIcon.fromTheme(ME).pixmap(76, 76))
         v.addWidget(pic)
         v.addWidget(S.label('What shall we build?', 1.9, True, alignment=Qt.AlignCenter))
-        v.addWidget(S.label('Say it in your own words. Sierra writes the app, shows it to you, and changes it until you like it.', 1, soft=True, alignment=Qt.AlignCenter))
+        v.addWidget(S.label('Say it in your own words. Sierra builds the app, the game or even the operating system, shows it to you, and changes it until you like it.', 1, soft=True, alignment=Qt.AlignCenter))
         v.addSpacing(4)
         self.frame1, self.first, self.think1, go = self.entry('For example: a game where I catch falling stars', self.make)
         go.setText('Build it')
@@ -970,6 +970,12 @@ class Window(QWidget):
                 os.unlink(f)
         if self.kind == 'html' and 'sierra.css' in code and not os.path.exists(self.folder + '/sierra.css'):
             shutil.copy(LOOK, self.folder + '/sierra.css')
+        if self.kind == 'linux' and not new:   # another name: its folder too
+            m = re.search(r'(?m)^name: *(.+?) *$', code)
+            f = APPS + '/' + ' '.join(re.sub(r'[^\w \'&+-]', ' ', m[1]).split())[:40].strip(' -') if m else self.folder
+            if f != self.folder and f != APPS + '/' and not os.path.exists(f) and re.search(r'(?m)^name: *(.+?) *$', self.code)[1] != m[1]:
+                os.rename(self.folder, f)
+                self.folder = f
         with open(self.path() + '.new', 'w', encoding='utf-8') as q:
             q.write(code)
         os.replace(self.path() + '.new', self.path())
@@ -1186,6 +1192,10 @@ class Window(QWidget):
         elif code:
             new = edit(self.code, code) if kind == 'edit' else code.rstrip() + '\n'
             k = self.kind if kind == 'edit' or self.kind == 'linux' else kind
+            if k == 'linux' and new:
+                asked = re.search(r'\b(?:call (?:it|this|the os)|rename (?:it |this |the os )?to|(?:it is|it\'s|is) called|named?(?: it| is)?)\s+["\u201c\']?((?:[A-Z0-9][\w.+-]*)(?: (?:[A-Z0-9][\w.+-]*|of|the|and))*)', self.chat[-1]['text'] if self.chat else '')
+                if asked:   # a name that was given is the name
+                    new = re.sub(r'(?m)^name:.*$', lambda _: 'name: ' + asked[1].rstrip('. '), new)
             bad = 'a place to change was not found' if new is None else whole(new, k) if k in FILES else 'it is not an app'
             if bad:
                 print(bad, file=sys.stderr)

@@ -20,7 +20,9 @@ Easy Access makes the text and the pointer bigger, magnifies the screen, turns t
 
 Meridian Share sends files to a phone in the same Wi-Fi and gets photos from it; the phone only scans a code. It runs while its window is open, and the address is new every time. Sticky Notes puts notes on the desktop that come back at the next sign-in. Check-up looks at the drive, memory, internet, sound, battery, version and backups and says in plain words what needs help.
 
-Sierra is an assistant that runs on the computer itself, without an account or a key. It is one program in the start menu and does nothing until it is opened; then it downloads a model in the size you choose (532 MB to 5.7 GB, the open model Qwen3.5) from Docker Hub. It can be removed under Options.
+Sierra is an assistant that runs on the computer itself, without an account or a key. It is one program in the start menu and does nothing until it is opened; then it downloads the model you choose (532 MB to 5.7 GB; the smallest is called River; the open model Qwen3.5) from Docker Hub. It can be removed under Options.
+
+Sierra Code is a second program for building things with the same model. You say what you want in plain words; it makes small apps and games and shows them running (closed in, without internet or your files), never code. It also makes operating systems of two kinds: a tiny one from nothing, and a real one on Linux with its own name, look, dock and apps, as an ISO that can be started and installed. Both are tried in a virtual machine you do not see, and pictures of the screen come into the chat. Everything is kept in the folder Sierra Apps.
 
 Programs for Ubuntu can be installed with `sudo apt install`, and appear in the start menu right away. Snaps, Flatpaks (after `sudo apt install flatpak`), Steam (`sudo apt install steam-installer`) and AppImages work too.
 
@@ -51,6 +53,9 @@ On your own Ubuntu 24.04 computer:
 | `files/usr/bin/meridian-access`, `meridian-restore`, `meridian-screentime` | Easy Access, Restore Points and Screen Time; `files/usr/libexec/meridian-screentime-watch` does the counting when it is turned on |
 | `files/usr/bin/meridian-share`, `meridian-sticky`, `meridian-checkup` | Meridian Share, Sticky Notes and the Check-up |
 | `files/usr/bin/meridian-sierra`, `tools/make-sierra.sh` | Sierra, the assistant that runs on the computer itself, and what builds its engine (llama.cpp) |
+| `files/usr/bin/meridian-sierra-code` | Sierra Code: apps, tiny operating systems and real ones, made by asking for them |
+| `files/usr/share/meridian/sierra/` | the look of its apps, the layer under its tiny operating systems (`os/`, letters by `tools/make-os-font.py`) and the installer settings of its real ones (`linux/`) |
+| `files/usr/libexec/meridian-build-os` | builds a real operating system from a recipe of a few lines, without administrator rights |
 | `files/usr/libexec/meridian-find` | finds files and settings for the start menu |
 | `tools/make-startup-sounds.py` | makes the startup sound of every theme |
 | `files/usr/lib/meridian/` | draws boot screens and writes them for Plymouth |
