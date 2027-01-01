@@ -9,9 +9,9 @@ SCREENS = SHARE + 'meridian/boot-screens/'
 LOOKS = {'v10': ('Meridianv10', 'MeridianLight', 'default', 'MeridianHorizon', 'Meridianv1', 'Breeze', 'breeze_cursors'),
          'v12': ('Meridianv12', 'MeridianLight', 'default', 'MeridianHorizon', 'Meridianv1', 'Breeze', 'breeze_cursors'),
          'v14': ('Meridianv12', 'MeridianLight', 'default', 'MeridianHorizon', 'Meridianv1', 'Breeze', 'breeze_cursors'),
-         'v20': ('MeridianDark', 'MeridianDark', 'MeridianNight', 'MeridianDawn', 'MeridianDark', 'Meridian', 'meridian_cursors'),
-         'v21': ('MeridianDark', 'MeridianDark', 'MeridianNight', 'MeridianDawn', 'MeridianDark', 'Meridian', 'meridian_cursors'),
-         'v24': ('MeridianDark', 'MeridianDark', 'MeridianNight', 'MeridianDawn', 'MeridianDark', 'Meridian', 'meridian_cursors')}
+         'v20': ('MeridianDark', 'MeridianDark', 'MeridianNight', 'MeridianDawn', 'Meridianv2', 'Meridian', 'meridian_cursors'),
+         'v21': ('MeridianDark', 'MeridianDark', 'MeridianNight', 'MeridianDawn', 'Meridianv2', 'Meridian', 'meridian_cursors'),
+         'v24': ('MeridianDark', 'MeridianDark', 'MeridianNight', 'MeridianDawn', 'Meridianv2', 'Meridian', 'meridian_cursors')}
 
 
 def old(tag, path):

@@ -18,7 +18,7 @@ cursorTheme=meridian_cursors
 
 [kwinrc][org.kde.kdecoration2]
 library=org.kde.kwin.aurorae
-theme=__aurorae__svg__MeridianDark
+theme=__aurorae__svg__Meridianv2
 
 [KSplash]
 Theme=org.meridian.v21

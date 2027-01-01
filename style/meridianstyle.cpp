@@ -61,7 +61,9 @@ namespace frost {
     static QFunctionPointer find(const char *n) { static QLibrary l(QStringLiteral("KF5WindowSystem"), 5); return l.resolve(n); }
     static bool can() {
         typedef bool (*F)(int); static const F f = reinterpret_cast<F>(find("_ZN14KWindowEffects17isEffectAvailableENS_6EffectE"));
-        return now.own && f && qApp && qApp->platformName() == QLatin1String("xcb") && f(7);   // KWindowEffects::BlurBehind
+        // the themes of Meridian 2 use this style, too, and had no glass
+        static const bool glass = QSettings(QStandardPaths::writableLocation(QStandardPaths::ConfigLocation) + QStringLiteral("/plasmarc"), QSettings::IniFormat).value(QStringLiteral("Theme/name"), QStringLiteral("MeridianPeak")).toString().startsWith(QLatin1String("MeridianPeak"));
+        return now.own && glass && f && qApp && qApp->platformName() == QLatin1String("xcb") && f(7);   // KWindowEffects::BlurBehind
     }
     static void behind(QWidget *w, const QRegion &g = QRegion()) {
         typedef void (*F)(QWindow *, bool, const QRegion &); static const F f = reinterpret_cast<F>(find("_ZN14KWindowEffects16enableBlurBehindEP7QWindowbRK7QRegion"));
