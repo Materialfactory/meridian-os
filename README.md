@@ -1,10 +1,10 @@
-# Meridian OS 2.4
+# Meridian OS 3.0
 
 A Linux desktop that sits between macOS and Windows. Built on Ubuntu 24.04 LTS with KDE Plasma 5.27.
 
 ## Try it
 
-1. Write `meridian-os-2.4-amd64.iso` to a USB stick of 4 GB or more with balenaEtcher, or Rufus in "DD image" mode. This erases the stick.
+1. Write `meridian-os-3.0-amd64.iso` to a USB stick of 4 GB or more with balenaEtcher, or Rufus in "DD image" mode. This erases the stick.
 2. Restart the computer and open its boot menu (often F12, F10, F9 or Esc), then pick the stick.
 3. The desktop opens without a password. Nothing on the computer changes unless you open **Install Meridian OS**. When it restarts at the end, take the stick out.
 
@@ -12,7 +12,9 @@ It needs a 64-bit Intel or AMD PC. Macs with Apple chips cannot start it. For a 
 
 ## Themes
 
-Meridian Mixer switches between Default, macOS, Windows 11, Windows 10, Ubuntu 24.04, Windows 7, Windows 98 and Windows 3.1 style, each with a matching boot screen. It also brings back earlier versions of Meridian (1.0, 1.2, 1.4, 2.0 and 2.1), each with its own desktop and boot screen. A box there adds the extras of the Windows styles, such as the Media Center in the 7 style. Its Boot screen page edits the boot screen.
+Meridian Mixer switches between Default, macOS, Windows 11, Windows 10, Ubuntu 24.04, Windows 7, Windows 98 and Windows 3.1 style, each with a matching boot screen. It also brings back earlier versions of Meridian (1.0, 1.2, 1.4, 2.0, 2.1 and 2.4), each with its own desktop and boot screen. A box there adds the extras of the Windows styles, such as the Media Center in the 7 style. Its Boot screen page edits the boot screen, and its Appearance page puts the mountains or the M with a dot on the start button.
+
+The Default theme has one floating dock, a start menu with your last opened files, and the wallpapers Summit, First Light, Northern Lights and Clear Day. Who updates from 2.x is asked once whether to use it or to keep the desktop of 2.4.
 
 When it opens, Meridian Mixer also looks on GitHub for a newer release of Meridian OS. Its Update page downloads that version and installs it; files, programs and settings stay. If an update fails or is cut off, everything is put back as it was. While it installs, a crane covers the desktop; the start after it shows turning gears, once.
 
@@ -42,7 +44,9 @@ On your own Ubuntu 24.04 computer:
 | `files/usr/libexec/meridian-update` | looks for, downloads and installs an update |
 | `files/usr/lib/meridian/workscreen.py`, `files/usr/libexec/meridian-install-screen` | the crane while updating or installing |
 | `files/usr/share/meridian/gears/`, `tools/make-gears.js`, `files/usr/libexec/meridian-gears` | the gears of the first start after it; design in `design/update-animations/` |
-| `gen/logo.js` | the logo; `node gen/art.js logo` writes its files |
+| `design/3.0/` | the logo: the mountains, and the M with a dot as the second one |
+| `tools/make-mountain-wallpapers.py`, `tools/make-peaks.js`, `tools/make-peaks.py` | draw the wallpapers and the boot screen pictures of 3.0 |
+| `gen/logo.js` | the M with a dot; `node gen/art.js logo` writes it over the mountains, as it was until 2.4 |
 | `gen/art.js`, `gen/theme.py` | draw the icons and wallpapers, write the colours and window frames |
 | `files-iso/` | the start menu shown by the USB stick |
 | `test-boot.sh bios\|uefi\|secure` | starts the image in QEMU |

@@ -36,13 +36,15 @@ jobs:
           cat > notes.md <<'NOTES'
           Write the ISO to a USB stick with balenaEtcher, or Rufus in "DD image" mode, then start the computer from the stick. It needs a 64-bit Intel or AMD PC.
 
-          **New in Meridian OS 2.4**
-          - **A new look for installing.** Press Install and the desktop closes: a crane works on the right leg of the M and a brush paints its dot, with the percent and what is being done. "Show code" at the bottom left shows the real commands and files.
-          - **The same for updates**, from the next version on: this version has to be installed first. Save your work before you press Update; the computer restarts by itself.
-          - **Turning gears** on the first start after an install or an update, with a hammer and a brush as the dot of the M. After that the boot screen you chose is back.
-          - None of these screens flash.
+          **New in Meridian OS 3.0**
+          - **A new logo**: two mountains and a moon. The M with a dot is still there: choose it in Meridian Mixer, under Appearance.
+          - **A new dock**: one floating bar with the start button, your programs and the clock.
+          - **A new start menu** with a greeting, a search field, your programs and the files you opened last.
+          - **Four new wallpapers**: Summit, First Light, Northern Lights and Clear Day.
+          - **A new boot screen**: the mountains come first, and at the end light runs around the M behind them. It flashes brightly and is **not recommended for photosensitive users**; pick Classic or Splash instead.
+          - **The desktop and boot screen of 2.4 stay** as the theme "Meridian 2.4". After an update, Meridian OS asks once which desktop you want.
 
-          Everything from Meridian OS 2.3 is in it too: the boot screen "Meridian", which flashes brightly and is **not recommended for photosensitive users** (pick Classic or Splash instead), updates over Wi-Fi in Meridian Mixer, five boot screens and the themes of earlier versions.
+          Everything from Meridian OS 2.4 is in it too: the crane while installing and updating, the gears on the first start after it, updates over Wi-Fi in Meridian Mixer, five boot screens and the themes of earlier versions.
 
           Themes: Default, macOS, Windows 11, Windows 10, Ubuntu 24.04, Windows 7, Windows 98 and Windows 3.1 style, each with its own boot screen and startup sound. Change them in Meridian Mixer.
 

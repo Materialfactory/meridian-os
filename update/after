@@ -6,9 +6,15 @@ systemctl enable meridian-update-recover meridian-boot-sound meridian-graphics m
 grep -q meridian /etc/pam.d/sddm-greeter || echo 'session optional        pam_env.so envfile=/run/meridian/graphics.env' >> /etc/pam.d/sddm-greeter
 fc-cache -f
 update-grub
-# who has the boot screen of 2.2 as it came gets it without "1 Month Anniversary"; every other boot screen stays
-if echo "4111ef5abe0e28825eeb87a7b8131fe92e6196e78aec64869cf1f0666f397c39  /var/lib/meridian/boot/name.png" | sha256sum -c --status; then
-    /usr/libexec/meridian-boot-screen refresh
+# who has the boot screen of 2.2, 2.3 or 2.4 as it came gets the one of 3.0, once; every other boot screen stays, also that of 2.4 when it was chosen in 3.0
+if [ ! -e /var/lib/meridian/version-3 ]; then
+    for old in 4111ef5abe0e28825eeb87a7b8131fe92e6196e78aec64869cf1f0666f397c39 cc18851af8d751d0e1935d15d2536652ad6074811528ecc2b947c714db225a90; do
+        if echo "$old  /var/lib/meridian/boot/name.png" | sha256sum -c --status; then
+            /usr/libexec/meridian-boot-screen refresh
+            break
+        fi
+    done
+    touch /var/lib/meridian/version-3
 fi
 # the boot files; the boot screen that was chosen here is put into them again (/etc/initramfs/post-update.d)
 update-initramfs -u -k all || exit 1

@@ -1,0 +1,66 @@
+#!/usr/bin/python3
+"""After an update from Meridian 2: asks once whether to use the new desktop of 3.0 or to keep the one of 2.4. Started at sign-in."""
+import os, re, subprocess, sys, time
+from PyQt5.QtCore import QSettings, QSize, Qt
+from PyQt5.QtGui import QFont, QIcon
+from PyQt5.QtWidgets import QApplication, QDialog, QHBoxLayout, QLabel, QToolButton, QVBoxLayout
+
+st = QSettings('meridian', 'mixer')
+conf = os.environ.get('XDG_CONFIG_HOME') or os.path.expanduser('~/.config')
+
+
+def old():
+    """the bars are those of the Default theme of 2.x"""
+    if st.value('theme', 'default') != 'default' or st.value('asked3', False, bool):
+        return False
+    try:
+        with open(conf + '/plasma-org.kde.plasma.desktop-appletsrc', encoding='utf-8') as f:
+            s = f.read()
+    except OSError:
+        return False
+    return bool(re.search(r'(?m)^look=home$', s)) and not re.search(r'(?m)^look=peaks$', s)
+
+
+if '--show' not in sys.argv:
+    if not old():
+        sys.exit(0)
+    time.sleep(6)   # the desktop first
+app = QApplication(sys.argv[:1])
+app.setWindowIcon(QIcon.fromTheme('meridian-logo'))
+d = QDialog()
+d.setWindowTitle('Meridian OS 3.0')
+d.setWindowFlag(Qt.WindowContextHelpButtonHint, False)
+title = QLabel('There is a new desktop')
+big = QFont(title.font())
+big.setPointSizeF(big.pointSizeF() * 1.7)
+big.setBold(True)
+title.setFont(big)
+words = QLabel('Meridian OS 3.0 has a new dock, a new start menu and new wallpapers. Which one would you like?\n'
+               'Your files and programs stay as they are. Programs you pinned to the bar yourself have to be pinned again.')
+words.setWordWrap(True)
+row, took = QHBoxLayout(), []
+
+
+def choose(theme):
+    took.append(theme)
+    d.accept()
+
+
+for theme, name, picture in (('default', 'Use the new desktop', 'default'), ('v24', 'Keep the one of 2.4', 'v24')):
+    b = QToolButton(text=name, toolButtonStyle=Qt.ToolButtonTextUnderIcon, icon=QIcon('/usr/share/meridian/themes/preview-%s.png' % picture), iconSize=QSize(336, 210))
+    b.setMinimumSize(360, 256)
+    b.clicked.connect(lambda _, t=theme: choose(t))
+    row.addWidget(b)
+later = QLabel('You can change this at any time in Meridian Mixer, under Themes.')
+box = QVBoxLayout(d)
+box.setContentsMargins(24, 22, 24, 20)
+box.setSpacing(14)
+for w in (title, words, row, later):
+    box.addLayout(w) if w is row else box.addWidget(w)
+d.setFixedSize(d.sizeHint().expandedTo(QSize(768, 0)))
+d.exec_()
+st.setValue('asked3', True)   # closed without an answer: everything stays, and it does not ask again
+st.sync()
+if took:
+    calm = ['--calm'] if st.value('kind', '') == 'classic' else []   # they have the boot screen that does not flash
+    sys.exit(subprocess.run(['meridian-mixer', '--theme', took[0]] + calm).returncode)

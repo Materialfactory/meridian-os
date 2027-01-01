@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=New desktop
+Exec=/usr/libexec/meridian-new-desktop
+NoDisplay=true
+OnlyShowIn=KDE;
+X-KDE-autostart-phase=2

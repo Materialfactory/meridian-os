@@ -63,6 +63,7 @@ cr systemctl disable systemd-networkd-wait-online NetworkManager-wait-online net
 [ -u "$R/usr/bin/pkexec" ] || { echo "pkexec is missing"; exit 1; }
 # the boot screen as it comes; Meridian Mixer replaces it
 rm -rf "$R/var/lib/meridian/boot"; cr python3 -I -c 'import json, sys; sys.path.insert(0, "/usr/lib/meridian"); import bootfiles as b; b.write(b.check(json.load(open("/usr/share/meridian/boot-screens/default.json"))), boot=False)'
+touch "$R/var/lib/meridian/version-3"   # update/after: this one started with 3.0
 cr fc-cache -f; cr update-initramfs -u -k all
 # leave no trace of the build machine
 rm -f "$R/usr/sbin/policy-rc.d" "$R"/var/log/*.log "$R"/var/log/apt/* "$R/root/.bash_history"
