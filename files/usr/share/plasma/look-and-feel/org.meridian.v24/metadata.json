@@ -1,0 +1,1 @@
+{"KPlugin": {"Id": "org.meridian.v24", "Name": "Meridian 2.4", "Description": "The desktop of Meridian OS 2.4", "Version": "1.0", "License": "GPL-2.0", "Authors": [{"Name": "Meridian OS"}], "ServiceTypes": ["Plasma/LookAndFeel"]}, "X-Plasma-APIVersion": "2", "KPackageStructure": "Plasma/LookAndFeel"}

@@ -11,7 +11,7 @@ echo "Meridian OS $(cat VERSION-NAME) - Release amd64" > "$T/.disk/info"
 cp -r files-iso/. "$T/"
 convert files/usr/share/plymouth/themes/meridian/logo.png -trim +repage -resize 104x "$T/boot/grub/theme/logo.png"
 cp /usr/share/grub/unicode.pf2 "$T/boot/grub/fonts/"
-convert files/usr/share/wallpapers/MeridianDawn/contents/images/2560x1600.jpg -resize 1280x800^ -gravity south -extent 1280x800 -define png:color-type=2 -depth 8 -interlace none "$T/boot/grub/bg.png"
+convert files/usr/share/wallpapers/MeridianSummit/contents/images/2560x1600.jpg -resize 1280x800^ -gravity south -extent 1280x800 -define png:color-type=2 -depth 8 -interlace none "$T/boot/grub/bg.png"
 cat > "$T/boot/grub/grub.cfg" <<'G'
 set timeout=-1
 set default=0

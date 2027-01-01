@@ -9,8 +9,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 os.chdir(HERE + '/../files/usr/share')
 LOGO, WHITE = (q.crop(q.getbbox()) for q in (Image.open('plymouth/themes/meridian/logo%s.png' % n).convert('RGBA') for n in ('-blue', '')))   # for light and for dark places
 
-a = np.array(WHITE)   # with a paler dot, for bright blue places
-a[..., :3] = np.where(a[..., :1] < 250, (205, 230, 255), a[..., :3])
+a = np.array(WHITE)   # in white and pale blue, for bright blue places
+front = (abs(a[..., :3].astype(int) - (127, 176, 247)).sum(2) < 90)   # the mountain in front
+a[..., :3] = np.where(front[..., None], (178, 214, 255), (255, 255, 255))
 PALE = Image.fromarray(a, 'RGBA')
 
 
@@ -529,6 +530,15 @@ for name, title, back, a, line, la, over, text in (('MeridianNight', 'Meridian N
             ('launcher-hover-', (soft(over, .1, 10, (11, 11)), m)), ('focus-', (soft(over, .14, 10, **line_(14, glow)), m)), ('attention-', (soft('#ff9a3c', .4, 10, **line_(14, '#ff9a3c')), m)), ('progress-', (soft('#4cc38a', .35, 10, (11, 11)), m))],
            (soft(back, .975, 16, (17, 17), (0, line, .2)), (9, 9, 9, 9)), (soft(back, .98, 9, (10, 10), (0, line, .22)), (9, 7, 9, 7)), light=text, blur=True)
 
+# the one of 3.0: one long dock of dark or light glass; a dot below what is open, a line of light below what is in front
+for name, title, back, a, line, la, over, text, glow in (('MeridianPeakNight', 'Meridian Peak Night', '#0e1733', .84, '#a9c6ff', .22, '#ffffff', ('242,246,255', '169,185,218', '110,168,255', '19,29,62'), '#7fbaff'),
+                                                         ('MeridianPeakDay', 'Meridian Peak Day', '#eef4ff', .86, '#ffffff', .85, '#1b2b52', ('20,33,61', '75,92,128', '47,107,242', '240,245,253'), '#2f6bf2')):
+    spot = lambda half, c, thick=3: dict(side=(half, 15), pill=('bottom', 1, thick, c))
+    plasma(name, title, (soft(back, a, 24, (25, 25), (0, line, la)), (8, 5, 8, 5)),
+           [('normal-', (soft(over, 0, 14, **spot(31, '#93a3c4', 4)), m)), ('minimized-', (soft(over, 0, 14, **spot(31, '#93a3c4', 4)), m)), ('hover-', (soft(over, .1, 14, **spot(31, '#93a3c4', 4)), m)),
+            ('launcher-hover-', (soft(over, .1, 14, (15, 15)), m)), ('focus-', (soft(over, .08, 14, **spot(20, glow)), m)), ('attention-', (soft('#ff9a3c', .4, 14, **spot(20, '#ff9a3c')), m)), ('progress-', (soft('#4cc38a', .35, 14, (15, 15)), m))],
+           (soft(back, .97, 18, (19, 19), (0, line, .3)), (10, 10, 10, 10)), (soft(back, .98, 10, (11, 11), (0, line, .3)), (9, 7, 9, 7)), light=text, blur=True)
+
 # ---------------------------------------------------------------- pixel icons
 P = dict(k='#000000', w='#ffffff', g='#c0c0c0', d='#808080', y='#ffff00', o='#c0a000', Y='#ffe08a', b='#0000ff', n='#000080', t='#008080', c='#00ffff', r='#ff0000', m='#800000', G='#008000', l='#00d000',
          u='#8b5cf6', B='#3b82f6', C='#35cff5', M='#2f62cf', D='#89afee', E='#5b90f0')
@@ -538,16 +548,13 @@ def tiny(size, white=False):
     """the logo in a few pixels"""
     im = (WHITE if white else LOGO).resize((size, round(size * LOGO.height / LOGO.width)), Image.LANCZOS)
     a = np.array(im).astype(int)
-    pal = np.array([[int(P[c][i:i + 2], 16) for i in (1, 3, 5)] for c in ('wD' if white else 'ME')])
+    pal = np.array([[int(P[c][i:i + 2], 16) for i in (1, 3, 5)] for c in ('BDw' if white else 'MDB')])
     y, x = np.mgrid[0:a.shape[0], 0:a.shape[1]]
-    best = ((y > a.shape[0] * .72) & (abs(x - (a.shape[1] - 1) / 2) < a.shape[1] * .13)).astype(int)   # the M or the dot
+    best = np.where(y < a.shape[0] * .36, np.where(x > a.shape[1] * .47, 2, 0), (abs(a[..., :3] - (127, 176, 247)).sum(2) < 110).astype(int))   # the moon, the mountain in front, the one behind
+    best = np.where((best == 2) & (abs(a[..., :3] - (127, 176, 247)).sum(2) < 40) & (y > a.shape[0] * .3), 1, best)
     out = np.zeros(a.shape, np.uint8)
     out[..., :3] = pal[best]
     out[..., 3] = np.where(a[..., 3] > 110, 255, 0)
-    if size < 20:   # a dot of three by three, not a ragged one
-        h, x = out.shape[0], (size - 3) // 2
-        out[h - 4:, x - 1:x + 4] = 0
-        out[h - 3:, x:x + 3] = [int(P['D' if white else 'E'][i:i + 2], 16) for i in (1, 3, 5)] + [255]
     return Image.fromarray(out, 'RGBA')
 
 
@@ -775,9 +782,9 @@ for name, tint in (('start11', ((60, 200, 255), (0, 90, 200))), ('start10', ((25
     w = LOGO.resize((168, round(168 * LOGO.height / LOGO.width)), Image.LANCZOS)
     a = np.array(w)
     k = np.linspace(0, 1, w.width)[None, :, None]
-    ball = (np.arange(w.height)[:, None] > w.height * .72) & (abs(np.arange(w.width)[None, :] - w.width / 2) < w.width * .12)   # the dot is a little paler
+    front = abs(a[..., :3].astype(int) - (127, 176, 247)).sum(2) < 90   # the mountain in front is a little paler
     a[..., :3] = np.clip((np.array(tint[0]) * (1 - k) + np.array(tint[1]) * k), 0, 255)
-    a[..., :3] = np.where(ball[..., None], a[..., :3] + (255 - a[..., :3]) * (.5 if name == 'start11' else 0), a[..., :3]).astype(np.uint8)
+    a[..., 3] = np.where(front, a[..., 3] * .58, a[..., 3]).astype(np.uint8)
     if name == 'startubuntu':
         w = Image.new('RGBA', (168, 168))   # nine dots in the shape of a grid, as on that dock
         dd = ImageDraw.Draw(w)

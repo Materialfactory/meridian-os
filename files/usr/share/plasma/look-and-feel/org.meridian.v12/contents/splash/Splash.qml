@@ -64,10 +64,24 @@ Rectangle {
                 }
             }
             Image {
-                visible: part.used && part.e.kind !== "cover" && part.e.kind !== "band"
+                visible: part.used && part.e.kind !== "cover" && part.e.kind !== "band" && part.e.kind !== "film"
                 width: part.e.w * root.at(part.e.s) * root.u; height: part.e.h * root.at(part.e.s) * root.u
                 x: root.width / 2 + root.at(part.e.x) * root.u - width / 2; y: root.mid + root.at(part.e.y) * root.u - height / 2
                 source: visible ? root.place + part.e.img + ".png" : ""; smooth: true; mipmap: true
+            }
+            Item {   // one picture with many moments side by side: only the one of now is shown
+                readonly property bool film: part.e.kind === "film" && part.used
+                readonly property var c: film ? part.e.cells : [1, 1, 0, 1]
+                readonly property int i: Math.max(0, Math.min(c[0] * c[1] - 1, Math.floor((root.n - c[2]) * c[0] * c[1] / (c[3] - c[2]))))
+                visible: film
+                clip: true
+                width: Math.round(part.e.w * root.u); height: Math.round(part.e.h * root.u)
+                x: Math.round(root.width / 2 + root.at(part.e.x) * root.u - width / 2); y: Math.round(root.mid + root.at(part.e.y) * root.u - height / 2)
+                Image {
+                    width: parent.width * parent.c[0]; height: parent.height * parent.c[1]
+                    x: -(parent.i % parent.c[0]) * parent.width; y: -Math.floor(parent.i / parent.c[0]) * parent.height
+                    source: parent.film ? root.place + part.e.img + ".png" : ""; smooth: true
+                }
             }
         }
     }

@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""The themes "Meridian 1.0, 1.2, 1.4, 2.0 and 2.1": takes the files of those versions out of the history of this repository, unchanged, and puts them
+"""The themes "Meridian 1.0, 1.2, 1.4, 2.0, 2.1 and 2.4": takes the files of those versions out of the history of this repository, unchanged, and puts them
 where Meridian Mixer looks for them. Run it at the top of the repository, with its tags: python3 tools/make-old-versions.py
 What the versions share is there once: 1.0 to 1.4 have the same window frames and wallpapers, 1.2 and 1.4 the same logo."""
 import base64, json, math, os, shutil, subprocess, tarfile, io, struct
@@ -10,7 +10,8 @@ LOOKS = {'v10': ('Meridianv10', 'MeridianLight', 'default', 'MeridianHorizon', '
          'v12': ('Meridianv12', 'MeridianLight', 'default', 'MeridianHorizon', 'Meridianv1', 'Breeze', 'breeze_cursors'),
          'v14': ('Meridianv12', 'MeridianLight', 'default', 'MeridianHorizon', 'Meridianv1', 'Breeze', 'breeze_cursors'),
          'v20': ('MeridianDark', 'MeridianDark', 'MeridianNight', 'MeridianDawn', 'MeridianDark', 'Meridian', 'meridian_cursors'),
-         'v21': ('MeridianDark', 'MeridianDark', 'MeridianNight', 'MeridianDawn', 'MeridianDark', 'Meridian', 'meridian_cursors')}
+         'v21': ('MeridianDark', 'MeridianDark', 'MeridianNight', 'MeridianDawn', 'MeridianDark', 'Meridian', 'meridian_cursors'),
+         'v24': ('MeridianDark', 'MeridianDark', 'MeridianNight', 'MeridianDawn', 'MeridianDark', 'Meridian', 'meridian_cursors')}
 
 
 def old(tag, path):
@@ -102,8 +103,8 @@ logo = old('v1.0', SHARE + 'plymouth/themes/meridian/logo.png')
 w, h = struct.unpack('>II', logo[16:24])
 put(SCREENS + 'v10.json', json.dumps(dict(version=1, top='#0b0f16', bottom='#0b0f16', ink='#ffffff', fps=25, intro=0, frames=113, images={'logo': base64.b64encode(logo).decode()},
     els=[dict(img='logo', w=w, h=h, x=0, y=86.4, z=2, s=1, o=[round(.8 + .2 * math.cos(2 * math.pi * 2 * t / 113), 4) for t in range(113)], kind='item')]), separators=(',', ':')))
-for v, tag, n in (('v12', 'v1.4', 'default'), ('v14', 'v1.4', 'default'), ('v20', 'v2.0', 'default'), ('v21', 'b301bfd', 'default')):
+for v, tag, n in (('v12', 'v1.4', 'default'), ('v14', 'v1.4', 'default'), ('v20', 'v2.0', 'default'), ('v21', 'b301bfd', 'default'), ('v24', 'b1aaebd', 'default')):
     put(SCREENS + v + '.json', old(tag, SCREENS + n + '.json'))
 # ---- the sound of the desktop came with 1.5
-for v, tag in (('v20', 'v2.0'), ('v21', 'b301bfd')):
+for v, tag in (('v20', 'v2.0'), ('v21', 'b301bfd'), ('v24', 'b1aaebd')):
     put(SHARE + 'meridian/sounds/%s.ogg' % v, old(tag, SHARE + 'meridian/sounds/default.ogg'))

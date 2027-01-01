@@ -8,10 +8,10 @@ ColorScheme=MeridianLight
 Theme=Meridian
 
 [plasmarc][Theme]
-name=MeridianDay
+name=MeridianPeakDay
 
 [Wallpaper]
-Image=MeridianDawn
+Image=MeridianClearDay
 
 [kcminputrc][Mouse]
 cursorTheme=meridian_cursors

@@ -1,10 +1,12 @@
 #!/usr/bin/python3
 """Draws the wallpapers of Meridian OS 3.0: mountains behind mountains, with mist between them.
-  python3 tools/make-mountain-wallpapers.py OUTDIR [WIDTH HEIGHT]"""
-import sys
+  python3 tools/make-mountain-wallpapers.py              into files/usr/share/wallpapers, for 16:9 and 16:10
+  python3 tools/make-mountain-wallpapers.py OUTDIR W H   only the pictures, 16:9"""
+import json, os, sys
 import numpy as np
 from PIL import Image
-OUT, W, H = sys.argv[1] + '/', *(map(int, sys.argv[2:4]) if len(sys.argv) > 3 else (3840, 2160))
+HERE = os.path.dirname(os.path.abspath(__file__)) + '/../files/usr/share/wallpapers/'
+OUT, W, H = (sys.argv[1] + '/', int(sys.argv[2]), int(sys.argv[3])) if len(sys.argv) > 3 else (None, 3840, 2160)
 rgb = lambda s: np.array([int(s[i:i + 2], 16) for i in (1, 3, 5)], np.float32) / 255
 xs, ys = np.linspace(0, 16 / 9, W, dtype=np.float32), np.linspace(0, 1, H, dtype=np.float32)
 
@@ -79,7 +81,20 @@ def aurora(im, seed):
 
 def done(im, name):
     im = im + np.random.default_rng(1).normal(0, .0045, im.shape[:2])[..., None]   # fine grain, so that nothing shows steps
-    Image.fromarray((np.clip(im, 0, 1) * 255 + .5).astype(np.uint8)).save(OUT + name + '.png')
+    im = Image.fromarray((np.clip(im, 0, 1) * 255 + .5).astype(np.uint8))
+    if OUT:
+        return im.save(OUT + name + '.png')
+    d = HERE + 'Meridian' + name + '/'
+    os.makedirs(d + 'contents/images', exist_ok=True)
+    im.save(d + 'contents/images/3840x2160.jpg', quality=88, subsampling=0, optimize=True)
+    side = (W - H * 16 // 10) // 2
+    im = im.crop((side, 0, W - side, H)).resize((2560, 1600), Image.LANCZOS)
+    im.save(d + 'contents/images/2560x1600.jpg', quality=90, subsampling=0, optimize=True)
+    im.resize((1280, 800), Image.LANCZOS).save(d + 'contents/images/1280x800.jpg', quality=90, subsampling=0, optimize=True)   # for the start menu
+    im.resize((400, 250), Image.LANCZOS).save(d + 'contents/screenshot.png', optimize=True)
+    title = ''.join(' ' + c if c.isupper() else c for c in name).strip()
+    with open(d + 'metadata.json', 'w') as f:
+        json.dump({'KPlugin': {'Id': 'Meridian' + name, 'Name': title, 'Authors': [{'Name': 'Meridian OS'}], 'License': 'CC-BY-SA-4.0'}}, f)
 
 
 def night():

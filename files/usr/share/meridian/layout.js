@@ -1,5 +1,6 @@
 // mix: 0 = Mac side, 1 = even blend, 2 = Windows side
-// look: default, or a theme of its own (mac, 11, 10, 7, 98, 31, ubuntu, v1: Meridian 1.0 to 1.4)
+// look: default, or a theme of its own (mac, 11, 10, 7, 98, 31, ubuntu, v1: Meridian 1.0 to 1.4, v2: 2.0 to 2.4)
+// logo: "m" puts the M with its dot on the start button of the Default theme
 var u = gridUnit / 18;   // follow the user's font size and scaling
 var old = panels();
 for (var i = 0; i < old.length; i++) old[i].remove();
@@ -43,6 +44,7 @@ function ownStart(p, as) {
     var k = p.addWidget("org.meridian.start");
     k.currentConfigGroup = ["General"];
     k.writeConfig("look", as || look);
+    if (typeof logo !== "undefined" && logo === "m") k.writeConfig("mark", "m");
 }
 function urls(names) {
     return names.map(function (a) { return "applications:" + a + ".desktop"; });
@@ -179,6 +181,25 @@ if (look === "98") {
     tasks(first, ["org.kde.dolphin", "org.kde.falkon", "org.kde.konsole", "org.kde.kate", "org.kde.kolourpaint",
         "org.kde.kcalc", "org.kde.discover", "meridian-mixer", "systemsettings"]);
     first.addWidget("org.kde.plasma.trash");
+} else if (look === "default") {   // one dock for everything: start, programs, what is going on, the time
+    var wide = screenGeometry(0).width, one = floatingPanel();
+    one.location = "bottom";
+    one.height = Math.round(Math.max(52 * u, Math.min(72 * u, screenGeometry(0).height * 0.076)));
+    one.alignment = "center";
+    one.minimumLength = Math.round(300 * u);
+    one.maximumLength = Math.round(wide - 24 * u);
+    ownStart(one, "peaks");
+    one.addWidget("org.meridian.line");
+    var some = ["org.kde.dolphin", "org.kde.falkon", "org.kde.konsole", "org.kde.kwrite", "org.kde.kolourpaint", "org.kde.kcalc", "org.kde.discover", "meridian-mixer", "systemsettings"];
+    if (wide < 1240 * u || pro) some = some.filter(function (a) { return a !== "org.kde.kolourpaint" && a !== "org.kde.kcalc"; });
+    tasks(one, some);
+    one.addWidget("org.meridian.line");
+    if (pro && wide >= 1240 * u) {   // the four desktops, and how busy the computer is
+        one.addWidget("org.kde.plasma.pager");
+        one.addWidget("org.meridian.meters");
+    }
+    one.addWidget("org.kde.plasma.systemtray");
+    clock(one, "ddd d MMM", "Inter", 10, 2);
 } else if (screenGeometry(0).width >= 1240) {   // two islands: programs in the middle, what is going on at the right
     var dock = floatingPanel();
     dock.location = "bottom";

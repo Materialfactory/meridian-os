@@ -15,13 +15,14 @@ THEMES = {'default': ('Default', 'Meridian as it comes, light or dark'),
           'v12': ('Meridian 1.2', 'The wave logo, and the first boot screen with three dots'),
           'v14': ('Meridian 1.4', 'The last one with the wave logo'),
           'v20': ('Meridian 2.0', 'The new desktop, the M with a dot, and the calm boot screen'),
-          'v21': ('Meridian 2.1', 'The desktop of 2.0 with the boot screen Factory. Its boot screen flashes: not recommended for photosensitive users')}
-YEARS = ('v10', 'v12', 'v14', 'v20', 'v21')   # earlier versions of Meridian, see tools/make-old-versions.py
+          'v21': ('Meridian 2.1', 'The desktop of 2.0 with the boot screen Factory. Its boot screen flashes: not recommended for photosensitive users'),
+          'v24': ('Meridian 2.4', 'The last one with the M as its logo: two bars, and the three logos that slide through. Its boot screen flashes: not recommended for photosensitive users')}
+YEARS = ('v10', 'v12', 'v14', 'v20', 'v21', 'v24')   # earlier versions of Meridian, see tools/make-old-versions.py
 FIRST = YEARS[:3]                             # menu bar and dock
-PLAIN = ('default', 'v20', 'v21')             # the desktop of 2.0
+PLAIN = ('default', 'v20', 'v21', 'v24')      # the default ones since 2.0
 FONTS = {'default': ('Inter,10', 'Inter,9', 'Inter,10,-1,5,57'), '11': ('Meridian UI,9', 'Meridian UI,8', 'Meridian UI,9,-1,5,50'), '10': ('Meridian UI,9', 'Meridian UI,8', 'Meridian UI,9,-1,5,50'), 'mac': ('Inter,10', 'Inter,9', 'Inter,10,-1,5,63'), 'ubuntu': ('Ubuntu,11', 'Ubuntu,9', 'Ubuntu,11,-1,5,75'),
          '7': ('Meridian UI,9', 'Meridian UI,8', 'Meridian UI,9,-1,5,50'), '98': ('Meridian Pixel,9', 'Meridian Pixel,8', 'Meridian Pixel,9,-1,5,75'), '31': ('Meridian Pixel,9', 'Meridian Pixel,8', 'Meridian Pixel,10,-1,5,75')}
-STYLES = {'default': 'Meridian', '11': 'Meridian11', '10': 'Meridian10', '7': 'Meridian7', '98': 'Meridian98', '31': 'Meridian31', 'mac': 'MeridianMac', 'ubuntu': 'MeridianUbuntu', 'v10': 'Breeze', 'v12': 'Breeze', 'v14': 'Breeze', 'v20': 'Meridian', 'v21': 'Meridian'}   # of buttons and menus (style/)
+STYLES = {'default': 'Meridian', '11': 'Meridian11', '10': 'Meridian10', '7': 'Meridian7', '98': 'Meridian98', '31': 'Meridian31', 'mac': 'MeridianMac', 'ubuntu': 'MeridianUbuntu', 'v10': 'Breeze', 'v12': 'Breeze', 'v14': 'Breeze', 'v20': 'Meridian', 'v21': 'Meridian', 'v24': 'Meridian'}   # of buttons and menus (style/)
 # the bars of the file manager: name of the bar, where the words stand, size of the pictures, its buttons ("-": a line)
 FILES = {'default': (('mainToolBar', 'icononly', 16, 'go_back go_forward url_navigators toggle_search'), ('commandBar', 'icontextright', 16, 'create_dir - edit_cut edit_copy edit_paste renamefile movetotrash - sort view_mode - hamburger_menu')),
          '11': (('mainToolBar', 'icononly', 16, 'go_back go_forward go_up redisplay url_navigators toggle_search'), ('commandBar', 'icontextright', 16, 'create_dir - edit_cut edit_copy edit_paste renamefile movetotrash - sort view_mode - hamburger_menu')),
@@ -48,17 +49,19 @@ DESK['mac'] = [('hd', 'Meridian HD', 'drive-harddisk', 'file:///')]
 DESK['10'], MORE['10'] = DESK['11'], MORE['11']
 WINDOWS = ('11', '10', '7', '98', '31')
 LAYOUT = '/usr/share/meridian/layout.js'
-BARS = {'dark': 'MeridianNight', 'light': 'MeridianDay'}   # of the Default theme
+BARS = {'dark': 'MeridianPeakNight', 'light': 'MeridianPeakDay'}   # of the Default theme
 BUTTONS = {0: ('XIA', ''), 1: ('', 'IAX'), 2: ('', 'IAX'), 'mac': ('XIA', ''), '11': ('M', 'IAX'), '10': ('M', 'IAX'), 'ubuntu': ('', 'IAX'), '7': ('', 'IAX'), '98': ('M', 'IAX'), '31': ('X', 'IA')}
 WALLPAPERS = {
+    'Mountains': {'Summit': 'Summit', 'FirstLight': 'First Light', 'NorthernLights': 'Northern Lights', 'ClearDay': 'Clear Day'},
     'Blend': {'Dawn': 'Dawn', 'Neon': 'Neon', 'Dusk': 'Dusk', 'Midnight': 'Midnight', 'Coral': 'Coral', 'Lagoon': 'Lagoon'},
     'Blocky': {'Circuit': 'Circuit', 'Curl': 'Curl'},
     'Light': {'Fan': 'Fan', 'City': 'Skyline', 'Arches': 'Arches', 'Eclipse': 'Eclipse', 'Comb': 'Honeycomb', 'Shutters': 'Shutters', 'Ridge': 'Ridge'},
     'From the themes': {'mac': 'Hills', '11': 'Bloom', '10': 'Light beams', 'ubuntu': 'Aubergine', '7': 'Blue light', '98': 'Teal', '31': 'Small waves'},
     'From Meridian 1': {'Horizon': 'Horizon', 'Slate': 'Slate'}}
-WALL = {'v10': 'Horizon', 'v12': 'Horizon', 'v14': 'Horizon', 'v20': 'Dawn', 'v21': 'Dawn'}   # of a theme, if it is not called like the theme
+WALL = {'v10': 'Horizon', 'v12': 'Horizon', 'v14': 'Horizon', 'v20': 'Dawn', 'v21': 'Dawn', 'v24': 'Dawn'}   # of a theme, if it is not called like the theme
 WALLS = {n: label for part in WALLPAPERS.values() for n, label in part.items()}
 KINDS = ('anniversary', 'factory', 'classic', 'energy', 'splash')   # the boot screens of the Default theme
+OWN = {'dark': 'Summit', 'light': 'ClearDay'}   # the wallpaper of the Default theme until another one is picked
 BOOT = ['pkexec', '/usr/libexec/meridian-boot-screen']
 UPDATE = '/usr/libexec/meridian-update'
 HOME = os.path.expanduser('~')
@@ -75,6 +78,10 @@ def kind_spec(kind):
 
 
 # ------------------------------------------------------------------ doing the work (in a process of its own, see Mixer.work)
+def own_wall(st):
+    return st.value('wall', '') or OWN[st.value('mode', 'dark')]
+
+
 class Work:
     """Every step has a time limit, so nothing can hang; a step that fails is reported and the others still happen."""
     def __init__(self, st):
@@ -99,10 +106,18 @@ class Work:
     def conf(self, file, group, key, value):
         self.run('kwriteconfig5', '--file', file, *sum((['--group', g] for g in group), []), '--key', key, value, limit=30)
 
+    def logo(self, which):
+        """the logo on the start button of the Default theme"""
+        self.st.setValue('logo', which)
+        self.shell('panels().forEach(function (p) { p.widgets("org.meridian.start").forEach(function (w) { w.currentConfigGroup = ["General"]; if (w.readConfig("look") === "peaks") { w.writeConfig("mark", "%s"); w.reloadConfig(); } }); });' % which)
+
     def layout(self, mix, look):
-        from PyQt5.QtDBus import QDBusInterface, QDBusMessage
         with open(LAYOUT) as f:
-            js = 'var mix = %d, look = "%s", extras = %s;\n%s' % (mix, look, 'true' if look in WINDOWS and self.st.value('extras', True, bool) else 'false', f.read())
+            js = 'var mix = %d, look = "%s", logo = "%s", extras = %s;\n%s' % (mix, look, self.st.value('logo', 'peaks'), 'true' if look in WINDOWS and self.st.value('extras', True, bool) else 'false', f.read())
+        self.shell(js)
+
+    def shell(self, js):
+        from PyQt5.QtDBus import QDBusInterface, QDBusMessage
         shell = QDBusInterface('org.kde.plasmashell', '/PlasmaShell', 'org.kde.PlasmaShell', self.bus)
         shell.setTimeout(120000)
         reply = shell.call('evaluateScript', js)
@@ -243,16 +258,16 @@ class Work:
         self.say('Changing colours, icons and frames')
         self.run('plasma-apply-lookandfeel', '-a', 'org.meridian.' + (self.st.value('mode', 'dark') if plain else t))
         # by way of another one: else the tool finds the new name already set and never tells the bars
-        for name in ('breeze-light', BARS[self.st.value('mode', 'dark')] if plain else 'default' if t in FIRST else BARS['dark'] if old else 'Meridian' + t):
+        for name in ('breeze-light', BARS[self.st.value('mode', 'dark')] if plain else 'default' if t in FIRST else 'MeridianNight' if old else 'Meridian' + t):
             self.run('plasma-apply-desktoptheme', name)
         self.fonts(t)
         self.icons()
         self.files(t)
         self.say('Moving the bars')
-        self.layout(1 if plain or old else 2, 'v1' if t in FIRST else 'default' if old else t)
+        self.layout(1 if plain or old else 2, 'v1' if t in FIRST else 'v2' if old else t)
         self.buttons(1 if plain or old else t)
         self.say('Changing the wallpaper')
-        self.st.setValue('shown', self.st.value('wall', 'Dawn') if plain else WALL.get(t, t))
+        self.st.setValue('shown', own_wall(self.st) if plain else WALL.get(t, t))
         self.wall(self.st.value('shown'))
         self.desk(t)
         if t == '31':
@@ -288,7 +303,12 @@ def work(a, st):
             now = 'default'
         else:
             w.mode(a.mode)
-            w.wall(st.value('shown', st.value('wall', 'Dawn')))
+            if st.value('shown', '') in OWN.values() or not st.value('shown', ''):   # night and day go with dark and light
+                st.setValue('shown', own_wall(st))
+            w.wall(st.value('shown'))
+    if a.logo:
+        w.say('Changing the logo')
+        w.logo(a.logo)
     if a.wall:
         w.say('Changing the wallpaper')
         st.setValue('shown', a.wall)
@@ -554,7 +574,7 @@ def window(st, page):
                 b = QToolButton(text=name, checkable=True, toolButtonStyle=Qt.ToolButtonTextUnderIcon, toolTip=tip)
                 b.setProperty('value', t)
                 b.setIcon(QIcon('/usr/share/meridian/themes/preview-%s.png' % t))
-                b.setIconSize(QSize(152, 95) if t in YEARS else QSize(196, 122))
+                b.setIconSize(QSize(126, 79) if t in YEARS else QSize(196, 122))
                 b.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
                 b.clicked.connect(lambda _, t=t: self.pick_theme(t))
                 self.themes.addButton(b)
@@ -597,9 +617,9 @@ def window(st, page):
 
         def pick_theme(self, t):
             args = ['--theme', t]
-            if t == 'v21' and st.value('match', True, bool):   # its boot screen flashes, so ask as the start menu does
-                box = QMessageBox(QMessageBox.Warning, 'Meridian 2.1', '<b>ARE YOU PHOTOSENSITIVE?</b>', parent=self)
-                box.setInformativeText('<b>THE BOOT SCREEN OF MERIDIAN 2.1 FLASHES.</b><br>With Yes you get the theme with the calm boot screen Classic.')
+            if t in ('v21', 'v24') and st.value('match', True, bool):   # its boot screen flashes, so ask as the start menu does
+                box = QMessageBox(QMessageBox.Warning, THEMES[t][0], '<b>ARE YOU PHOTOSENSITIVE?</b>', parent=self)
+                box.setInformativeText('<b>THE BOOT SCREEN OF ' + THEMES[t][0].upper() + ' FLASHES.</b><br>With Yes you get the theme with the calm boot screen Classic.')
                 yes, no = box.addButton('Yes', QMessageBox.YesRole), box.addButton('No', QMessageBox.NoRole)
                 box.addButton(QMessageBox.Cancel)
                 box.setDefaultButton(yes)
@@ -673,6 +693,18 @@ def window(st, page):
                 b.setMinimumHeight(38)
                 b.clicked.connect(lambda _, m=m: self.work(['--mode', m], 'Changing the colours', after=self.load_boot))
                 self.modes.addButton(b)
+                h.addWidget(b)
+            v.addLayout(h)
+            self.head(v, 'Logo on the start button')
+            h = QHBoxLayout()
+            self.logos = QButtonGroup(self)
+            for m, label, icon in (('peaks', 'Mountains', 'meridian-logo'), ('m', 'M with a dot', 'meridian-logo-m')):
+                b = QPushButton(QIcon.fromTheme(icon), label, checkable=True)
+                b.setProperty('value', m)
+                b.setIconSize(QSize(26, 26))
+                b.setMinimumHeight(38)
+                b.clicked.connect(lambda _, m=m: self.work(['--logo', m], 'Changing the logo'))
+                self.logos.addButton(b)
                 h.addWidget(b)
             v.addLayout(h)
             self.head(v, 'Wallpaper')
@@ -965,7 +997,7 @@ def window(st, page):
         def refresh(self):
             """show what is set now"""
             now = st.value('theme', 'default')
-            for group, value in ((self.themes, now), (self.modes, st.value('mode', 'dark') if now == 'default' else ''), (self.walls, st.value('shown', st.value('wall', 'Dawn')))):
+            for group, value in ((self.themes, now), (self.modes, st.value('mode', 'dark') if now == 'default' else ''), (self.logos, st.value('logo', 'peaks')), (self.walls, st.value('shown', own_wall(st)))):
                 group.setExclusive(False)
                 for b in group.buttons():
                     b.setChecked(b.property('value') == value)
@@ -1111,13 +1143,14 @@ def main():
     p.add_argument('--calm', action='store_true', help='with --theme: the calm boot screen Classic, not one that flashes')
     p.add_argument('--mode', choices=('light', 'dark'))
     p.add_argument('--wall', choices=WALLS)
+    p.add_argument('--logo', choices=('peaks', 'm'))
     p.add_argument('--boot', choices=tuple(THEMES) + KINDS, help='only the boot screen; the last five are those of the Default theme')
     p.add_argument('--boot-sound', choices=('on', 'off'), help='the sound of the boot screens Meridian and Factory')
     p.add_argument('--extras', choices=('on', 'off'), help='desktop icons, clock and search field of the Windows themes')
     p.add_argument('--page', type=int, choices=(0, 1, 2, 3), default=0, help='page to open')
     a = p.parse_args()
     from PyQt5.QtCore import QCoreApplication, QSettings
-    if not (a.mode or a.wall or a.theme or a.boot or a.boot_sound or a.extras):
+    if not (a.mode or a.wall or a.logo or a.theme or a.boot or a.boot_sound or a.extras):
         from PyQt5.QtGui import QIcon
         from PyQt5.QtWidgets import QApplication
         app = QApplication(sys.argv[:1])

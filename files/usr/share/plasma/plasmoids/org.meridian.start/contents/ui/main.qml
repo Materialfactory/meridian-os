@@ -17,7 +17,7 @@ Item {
     Plasmoid.constraintHints: PlasmaCore.Types.CanFillArea
     Plasmoid.toolTipMainText: look === "ubuntu" ? "Show Apps" : look === "activities" ? "Activities" : mac ? "" : look === "search" || look === "search10" ? "Search" : "Start"
     Plasmoid.toolTipSubText: ""
-    readonly property int wanted: look === "7" ? 54 * u : look === "98" ? 62 * u : look === "11" ? 44 * u : look === "home" ? 48 * u : look === "activities" ? 56 * u : look === "search" ? 206 * u : look === "10" ? 48 * u : look === "search10" ? 344 * u : look === "logo" ? 40 * u : look === "find" ? 32 * u : look === "appname" || look === "dock" ? (own.item ? own.item.implicitWidth : 40 * u) : 0
+    readonly property int wanted: look === "7" ? 54 * u : look === "98" ? 62 * u : look === "11" ? 44 * u : look === "home" ? 48 * u :  look === "activities" ? 56 * u : look === "search" ? 206 * u : look === "10" ? 48 * u : look === "search10" ? 344 * u : look === "logo" ? 40 * u : look === "find" ? 32 * u : look === "appname" || look === "dock" ? (own.item ? own.item.implicitWidth : 40 * u) : 0
     Layout.minimumWidth: wanted > 0 ? wanted : -1
     Layout.maximumWidth: wanted > 0 ? wanted : -1
     Layout.minimumHeight: look === "ubuntu" ? width : -1
@@ -41,7 +41,7 @@ Item {
     Loader {
         id: menu
         active: false
-        source: "Menu" + ({"home": "Home", "7": "7", "98": "98", "11": "11", "ubuntu": "Ubuntu", "activities": "Ubuntu", "search": "11", "10": "10", "search10": "10", "logo": "Logo", "dock": "Launchpad"}[root.look] || "7") + ".qml"
+        source: "Menu" + ({"home": "Home", "peaks": "Peaks", "7": "7", "98": "98", "11": "11", "ubuntu": "Ubuntu", "activities": "Ubuntu", "search": "11", "10": "10", "search10": "10", "logo": "Logo", "dock": "Launchpad"}[root.look] || "7") + ".qml"
     }
 
     Loader { id: own; anchors.fill: parent; source: root.look === "dock" ? "Dock.qml" : root.look === "appname" ? "AppName.qml" : "" }
@@ -88,7 +88,17 @@ Item {
         color: root.dark ? "#ffffff" : "#1b2b52"
         opacity: root.open || mouse.pressed ? .16 : mouse.containsMouse ? .1 : 0
     }
-    PlasmaCore.IconItem { visible: root.look === "home"; anchors.centerIn: parent; width: Math.min(parent.width, parent.height) - 16 * root.u; height: width; usesPlasmaTheme: false; source: "meridian-start" }
+    PlasmaCore.IconItem { visible: root.look === "home"; anchors.centerIn: parent; width: Math.min(parent.width, parent.height) - 16 * root.u; height: width; usesPlasmaTheme: false; source: "meridian-start-m" }
+    Rectangle {   // 3.0: a dark tile with the mountains (or the M) on it, which glows while the menu is open
+        id: tile
+        visible: root.look === "peaks"
+        anchors.centerIn: parent
+        width: Math.min(parent.width, parent.height) - 5 * root.u; height: width; radius: width * .3
+        gradient: Gradient { GradientStop { position: 0; color: mouse.containsMouse ? "#2a4ca3" : "#1d3a86" } GradientStop { position: 1; color: mouse.containsMouse ? "#12265a" : "#0b1838" } }
+        border { width: root.open ? 2 : 1; color: root.open ? "#a8d0ff" : "#55a0c3ff" }
+        Rectangle { visible: root.open; z: -1; anchors { fill: parent; margins: -3 * root.u } radius: tile.radius + 3 * root.u; color: "#4f97ff"; opacity: .35 }
+        PlasmaCore.IconItem { anchors.centerIn: parent; width: parent.width * .82; height: width; roundToIconSize: false; usesPlasmaTheme: false; source: "/usr/share/icons/MeridianDark/apps/scalable/meridian-start" + (Plasmoid.configuration.mark === "m" ? "-m.svg" : ".svg"); scale: mouse.pressed ? .92 : 1 }
+    }
     Row {   // the workspace shown as a pill, the next one as a dot
         visible: root.look === "activities"
         anchors.centerIn: parent
@@ -97,7 +107,7 @@ Item {
         Rectangle { width: 8 * root.u; height: width; radius: width / 2; color: "#9a9a9a" }
     }
     Image {
-        visible: root.look !== "home" && root.look !== "activities" && root.look.indexOf("search") !== 0 && (!root.mac || root.look === "logo")
+        visible: root.look !== "home" && root.look !== "peaks" && root.look !== "activities" && root.look.indexOf("search") !== 0 && (!root.mac || root.look === "logo")
         anchors.centerIn: parent
         readonly property string base: "file:///usr/share/meridian/themes/"
         source: root.look === "98" ? base + (root.open || mouse.pressed ? "start98-down.png" : "start98.png")

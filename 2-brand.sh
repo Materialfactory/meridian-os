@@ -10,9 +10,9 @@ cp -r --no-preserve=ownership files/. "$R/"
 sed -i "s/@VERSION@/$V/g; s/@NAME@/$N/g" "$R/etc/skel/Desktop/Read me.txt" "$R/etc/calamares/branding/meridian/branding.desc"
 style/build.sh "$R/usr/lib/x86_64-linux-gnu/qt5/plugins/styles/libmeridianstyle.so"
 python3 tools/patch-appmenu.py "$R"
-for m in light dark mac 11 10 ubuntu 7 98 31 v10 v12 v14 v20 v21; do
+for m in light dark mac 11 10 ubuntu 7 98 31 v10 v12 v14 v20 v21 v24; do
   L=$R/usr/share/plasma/look-and-feel/org.meridian.$m/contents
-  case $m in light|dark|v2?) mix='var mix = 1, look = "default";';; v1?) mix='var mix = 1, look = "v1";';; *) mix="var mix = 2, look = \"$m\";";; esac
+  case $m in light|dark) mix='var mix = 1, look = "default";';; v2?) mix='var mix = 1, look = "v2";';; v1?) mix='var mix = 1, look = "v1";';; *) mix="var mix = 2, look = \"$m\";";; esac
   mkdir -p "$L/layouts" "$L/previews"; { echo "$mix"; cat files/usr/share/meridian/layout.js; } > "$L/layouts/org.kde.plasma.desktop-layout.js"
   case $m in light|dark) p=default;; *) p=$m;; esac
   cp "files/usr/share/meridian/themes/preview-$p.png" "$L/previews/preview.png"

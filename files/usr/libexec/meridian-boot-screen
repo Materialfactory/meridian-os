@@ -11,8 +11,8 @@ sys.path.insert(0, '/usr/lib/meridian')
 import bootfiles
 
 READY = '/usr/share/meridian/boot-screens/%s.json'
-WALLS = {'default': 'MeridianDawn', 'factory': 'MeridianDawn', 'classic': 'MeridianDawn', 'energy': 'MeridianDawn', 'splash': 'MeridianDawn', '11': 'Meridian11', '10': 'Meridian10', 'mac': 'Meridianmac', 'ubuntu': 'Meridianubuntu', '7': 'Meridian7', '98': 'Meridian98', '31': 'Meridian31',
-         'v10': 'MeridianHorizon', 'v12': 'MeridianHorizon', 'v14': 'MeridianHorizon', 'v20': 'MeridianDawn', 'v21': 'MeridianDawn'}
+WALLS = {'default': 'MeridianSummit', 'factory': 'MeridianSummit', 'classic': 'MeridianSummit', 'energy': 'MeridianSummit', 'splash': 'MeridianSummit', '11': 'Meridian11', '10': 'Meridian10', 'mac': 'Meridianmac', 'ubuntu': 'Meridianubuntu', '7': 'Meridian7', '98': 'Meridian98', '31': 'Meridian31',
+         'v10': 'MeridianHorizon', 'v12': 'MeridianHorizon', 'v14': 'MeridianHorizon', 'v20': 'MeridianDawn', 'v21': 'MeridianDawn', 'v24': 'MeridianDawn'}
 
 
 def main(a):

@@ -15,8 +15,9 @@ Item {
     readonly property var known: {
         var w = {"org.kde.kcalc": "Calculator", "org.kde.kolourpaint": "Paint", "org.kde.kwrite": "Notepad", "org.kde.spectacle": "Snipping Tool", "org.kde.konsole": "Command Prompt", "org.kde.gwenview": "Photo Viewer",
                  "org.kde.okular": "Document Viewer", "org.kde.discover": "Get Programs", "org.kde.plasma-systemmonitor": "Task Manager", "org.kde.dolphin": "Explorer", "org.kde.falkon": "Internet", "systemsettings": "Control Panel"};
-        if (root.look === "home") w = {"org.kde.kcalc": "Calculator", "org.kde.kolourpaint": "Paint", "org.kde.kwrite": "Notes", "org.kde.spectacle": "Screenshot", "org.kde.konsole": "Terminal", "org.kde.gwenview": "Photos",
+        if (root.look === "home" || root.look === "peaks") w = {"org.kde.kcalc": "Calculator", "org.kde.kolourpaint": "Paint", "org.kde.kwrite": "Notes", "org.kde.spectacle": "Screenshot", "org.kde.konsole": "Terminal", "org.kde.gwenview": "Photos",
                  "org.kde.okular": "Documents", "org.kde.discover": "App store", "org.kde.plasma-systemmonitor": "System Monitor", "org.kde.dolphin": "Files", "org.kde.falkon": "Browser", "systemsettings": "Settings", "org.kde.ark": "Archives"};
+        if (root.look === "peaks") Object.assign(w, {"meridian-mixer": "Mixer", "org.kde.plasma-systemmonitor": "System", "meridian-about": "About", "meridian-install": "Install"});
         if (root.look === "98") Object.assign(w, {"org.kde.konsole": "DOS-style Prompt", "org.kde.gwenview": "Imaging", "org.kde.dolphin": "Explorer"});
         if ((root.look === "11" || root.look === "search")) Object.assign(w, {"org.kde.konsole": "Terminal", "org.kde.gwenview": "Photos", "org.kde.discover": "Store", "org.kde.dolphin": "File Explorer", "systemsettings": "Settings", "org.kde.falkon": "Browser"});
         if (root.look === "10" || root.look === "search10") Object.assign(w, {"org.kde.gwenview": "Photos", "org.kde.discover": "Store", "org.kde.dolphin": "File Explorer", "systemsettings": "Settings", "org.kde.falkon": "Browser"});
