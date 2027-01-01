@@ -49,8 +49,9 @@ ForegroundPositive={rgb('#22744a' if m=='Light' else '#7fdcb0')}
         ])+'</g>'
     glass,hi=('.57','.16') if m=='Dark' else ('.57','.85')   # frosted: the window manager blurs what is behind the mask
     S='xmlns="http://www.w3.org/2000/svg"'
-    w(A+'decoration.svg',f'<svg {S} width="90" height="520">{frame("decoration",0)}{frame("decoration-inactive",100)}{frame("mask",400)}'
-      +''.join(f'<g transform="translate(0 {200+i*60})"><rect id="{p}-center" width="50" height="50" fill="{c["win"]}" fill-opacity="{glass}"/></g>' for i,p in enumerate(['decoration-maximized','decoration-maximized-inactive']))+'</svg>')
+    for A,glass in ((f'usr/share/meridian/light-graphics/share/aurorae/themes/Meridian{m}/','1'),(A,glass)):   # nothing is blurred without 3D: solid there
+        w(A+'decoration.svg',f'<svg {S} width="90" height="520">{frame("decoration",0)}{frame("decoration-inactive",100)}{frame("mask",400)}'
+          +''.join(f'<g transform="translate(0 {200+i*60})"><rect id="{p}-center" width="50" height="50" fill="{c["win"]}" fill-opacity="{glass}"/></g>' for i,p in enumerate(['decoration-maximized','decoration-maximized-inactive']))+'</svg>')
     hov='#dce1e8' if m=='Light' else '#3b424d'; prs='#c6cdd7' if m=='Light' else '#4b5461'
     G={'close':'M7.200 7.200l7.600 7.600M14.800 7.200l-7.600 7.600','minimize':'M7 11.500h8','maximize':'M7.500 7.500h7v7h-7z','restore':'M7 9.500h5.500v5.500H7zM9.500 9.500V7H15v5.500h-2.500',
        'keepabove':'M7.500 13l3.500-3.500 3.500 3.500','keepbelow':'M7.500 9.500l3.500 3.500 3.500-3.500','alldesktops':'M11 7.500v7M7.500 11h7','help':'M9 9.500a2 2 0 1 1 2 2v1M11 14.500v.3','shade':'M7.500 11h7'}

@@ -26,6 +26,7 @@ done
 if [ $meridian_light = 1 ]; then
   if [ -e /run/meridian/light ] || timeout 10 glxinfo -B 2>/dev/null | grep -qiE 'llvmpipe|softpipe|swrast'; then
     XDG_CONFIG_DIRS="/usr/share/meridian/light-graphics:${XDG_CONFIG_DIRS:-/etc/xdg}"; export XDG_CONFIG_DIRS
+    XDG_DATA_DIRS="/usr/share/meridian/light-graphics/share:${XDG_DATA_DIRS:-/usr/local/share/:/usr/share/}"; export XDG_DATA_DIRS   # solid title bars
     # these computers are slow too: show the loading screen now, not only when the desktop gets around to it
     meridian_look=$(sed -n 's/^Theme=//p' "$HOME/.config/ksplashrc" 2>/dev/null | tail -1 || true)
     if [ "$meridian_look" != None ]; then (setsid /usr/local/bin/ksplashqml "${meridian_look:-org.meridian.dark}" >/dev/null 2>&1 &); fi
