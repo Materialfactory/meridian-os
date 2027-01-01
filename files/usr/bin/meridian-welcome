@@ -1,0 +1,231 @@
+#!/usr/bin/python3
+"""Welcome to Meridian OS: light or dark, the wallpaper, the desktop, and what is good to know. Opens by itself once, and from the start menu."""
+import os, subprocess, sys
+from PyQt5.QtCore import QProcess, QRectF, QSettings, QSize, Qt
+from PyQt5.QtGui import QColor, QFont, QIcon, QLinearGradient, QPainter, QPainterPath, QPixmap
+from PyQt5.QtWidgets import QApplication, QButtonGroup, QGridLayout, QHBoxLayout, QLabel, QPushButton, QStackedWidget, QToolButton, QVBoxLayout, QWidget
+
+WALL = '/usr/share/wallpapers/Meridian%s/contents/'
+WALLS = [('Summit', 'Summit'), ('FirstLight', 'First Light'), ('NorthernLights', 'Northern Lights'), ('ClearDay', 'Clear Day')]
+DESKS = [('default', 'Meridian'), ('mac', 'macOS style'), ('11', 'Windows 11 style'), ('ubuntu', 'Ubuntu style'), ('7', 'Windows 7 style'), ('v24', 'Meridian 2.4')]
+TIPS = [('The Windows key (Command on a Mac keyboard)', 'opens the start menu. Type right away to search.'),
+        ('Windows key + Z', 'opens the window layouts: put windows side by side in halves, thirds or quarters.'),
+        ('The two switches next to the clock', 'open the Control Center: Wi-Fi, Bluetooth, sound, night light, do not disturb and dark mode.'),
+        ('Meridian Mixer', 'changes everything about the look later on: themes, wallpapers, the logo and the boot screen. It also installs updates.')]
+
+
+def label(text, size=1.0, bold=False):
+    w = QLabel(text, wordWrap=True)
+    f = QFont(w.font())
+    f.setPointSizeF(f.pointSizeF() * size)
+    if bold:
+        f.setWeight(QFont.DemiBold)
+    w.setFont(f)
+    return w
+
+
+def rounded(path, w, h, ratio):
+    """a picture with round corners"""
+    p = QPixmap(path).scaled(QSize(int(w * ratio), int(h * ratio)), Qt.KeepAspectRatioByExpanding, Qt.SmoothTransformation)
+    out = QPixmap(int(w * ratio), int(h * ratio))
+    out.fill(Qt.transparent)
+    q = QPainter(out)
+    q.setRenderHint(QPainter.Antialiasing)
+    shape = QPainterPath()
+    shape.addRoundedRect(QRectF(out.rect()), 9 * ratio, 9 * ratio)
+    q.setClipPath(shape)
+    q.drawPixmap((out.width() - p.width()) // 2, (out.height() - p.height()) // 2, p)
+    q.end()
+    out.setDevicePixelRatio(ratio)
+    return out
+
+
+class Top(QWidget):
+    """the wallpaper of now, with the words of the page on it"""
+    def __init__(self):
+        super().__init__()
+        self.setFixedHeight(170)
+        self.name, self.title, self.sub = '', '', ''
+
+    def show_(self, title, sub, wall):
+        self.title, self.sub = title, sub
+        if wall != self.name:
+            self.name, self.pic = wall, QPixmap(WALL % wall + 'images/1280x800.jpg')
+        self.update()
+
+    def paintEvent(self, _):
+        q = QPainter(self)
+        q.setRenderHints(QPainter.Antialiasing | QPainter.SmoothPixmapTransform)
+        w, h = self.width(), self.height()
+        if not self.pic.isNull():
+            high = w * self.pic.height() / self.pic.width()
+            q.drawPixmap(QRectF(0, -(high - h) * .3, w, high), self.pic, QRectF(self.pic.rect()))
+        g = QLinearGradient(0, 0, w * .78, 0)
+        g.setColorAt(0, QColor(8, 16, 44, 235))
+        g.setColorAt(.4, QColor(8, 16, 44, 205))
+        g.setColorAt(1, QColor(8, 16, 44, 0))
+        q.fillRect(self.rect(), g)
+        q.setPen(QColor('#ffffff'))
+        f = QFont(self.font())
+        f.setPointSizeF(f.pointSizeF() * 2.3)
+        f.setWeight(QFont.DemiBold)
+        q.setFont(f)
+        q.drawText(QRectF(36, 44, w - 72, 46), Qt.AlignLeft | Qt.AlignVCenter, self.title)
+        f = QFont(self.font())
+        f.setPointSizeF(f.pointSizeF() * 1.15)
+        q.setFont(f)
+        q.drawText(QRectF(36, 94, w * .74, 52), Qt.AlignLeft | Qt.AlignTop | Qt.TextWordWrap, self.sub)
+
+
+class Welcome(QWidget):
+    def __init__(self):
+        super().__init__()
+        self.st, self.doing = QSettings('meridian', 'mixer'), None
+        self.setWindowTitle('Welcome')
+        self.setFixedSize(780, 610)
+        self.top, self.pages, self.texts = Top(), QStackedWidget(), []
+        v = QVBoxLayout(self)
+        v.setContentsMargins(0, 0, 0, 0)
+        v.setSpacing(0)
+        v.addWidget(self.top)
+        v.addWidget(self.pages, 1)
+        row = QHBoxLayout()
+        row.setContentsMargins(32, 8, 32, 24)
+        row.setSpacing(10)
+        self.say = QLabel()
+        self.back, self.on = QPushButton('Back'), QPushButton('Next', default=True)
+        for b in (self.back, self.on):
+            b.setMinimumSize(110, 36)
+        self.back.clicked.connect(lambda: self.go(self.pages.currentIndex() - 1))
+        self.on.clicked.connect(lambda: self.go(self.pages.currentIndex() + 1))
+        row.addWidget(self.say, 1)
+        row.addWidget(self.back)
+        row.addWidget(self.on)
+        v.addLayout(row)
+        self.look()
+        self.desk()
+        self.tips()
+        self.go(0)
+
+    def page(self, title, sub):
+        w = QWidget()
+        v = QVBoxLayout(w)
+        v.setContentsMargins(32, 22, 32, 8)
+        v.setSpacing(12)
+        self.pages.addWidget(w)
+        self.texts.append((title, sub))
+        return v
+
+    def cards(self, items, now, size, columns, used):
+        """pictures to choose one of"""
+        grid, group = QGridLayout(), QButtonGroup(self)
+        grid.setSpacing(10)
+        for n, (key, name, path) in enumerate(items):
+            b = QToolButton(text=name, checkable=True, checked=key == now, toolButtonStyle=Qt.ToolButtonTextUnderIcon, iconSize=QSize(*size), icon=QIcon(rounded(path, *size, self.devicePixelRatioF())))
+            b.setFixedSize(size[0] + 14, size[1] + 38)
+            b.clicked.connect(lambda _, k=key: used(k))
+            group.addButton(b)
+            b.key = key
+            grid.addWidget(b, n // columns, n % columns)
+        grid.setColumnStretch(columns, 1)
+        return grid, group
+
+    def look(self):
+        v = self.page('Welcome to Meridian OS', 'Make it yours in three steps. You can change all of this again later.')
+        v.addWidget(label('Light or dark?', 1.2, True))
+        row, self.modes = QHBoxLayout(), QButtonGroup(self)
+        for key, name in (('dark', 'Dark'), ('light', 'Light')):
+            b = QPushButton(name, checkable=True, checked=self.st.value('mode', 'dark') == key)
+            b.setMinimumHeight(40)
+            b.clicked.connect(lambda _, k=key: self.change('--mode', k))
+            self.modes.addButton(b)
+            row.addWidget(b)
+        v.addLayout(row)
+        v.addSpacing(4)
+        v.addWidget(label('Wallpaper', 1.2, True))
+        grid, self.walls = self.cards([(k, n, WALL % k + 'screenshot.png') for k, n in WALLS], self.wall(), (158, 99), 4, lambda k: self.change('--wall', k))
+        v.addLayout(grid)
+        v.addStretch(1)
+
+    def desk(self):
+        v = self.page('Choose your desktop', 'Each one has its own bars, start menu, icons and sounds.')
+        grid, self.desks = self.cards([(k, n, '/usr/share/meridian/themes/preview-%s.png' % k) for k, n in DESKS], self.st.value('theme', 'default'), (212, 126), 3, lambda k: self.change('--theme', k))
+        v.addLayout(grid)
+        v.addStretch(1)
+
+    def tips(self):
+        v = self.page('Good to know', 'Four things that make it quicker.')
+        for head, text in TIPS:
+            v.addWidget(label(head, 1.1, True))
+            t = label(text)
+            v.addWidget(t)
+            v.addSpacing(5)
+        v.addStretch(1)
+
+    def wall(self):
+        return self.st.value('shown', '') or ('Summit' if self.st.value('mode', 'dark') == 'dark' else 'ClearDay')
+
+    def go(self, n):
+        if n >= self.pages.count():
+            self.close()
+            return
+        self.pages.setCurrentIndex(n)
+        self.back.setVisible(n > 0)
+        self.on.setText('Start using it' if n == self.pages.count() - 1 else 'Next')
+        self.fresh()
+
+    def fresh(self):
+        """show what is on now"""
+        self.st.sync()
+        wall, theme = self.wall(), self.st.value('theme', 'default')
+        self.top.show_(*self.texts[self.pages.currentIndex()], wall if os.path.exists(WALL % wall + 'images/1280x800.jpg') else 'Summit')
+        for group, now in ((self.walls, wall), (self.desks, theme)):
+            group.setExclusive(False)
+            for b in group.buttons():
+                b.setChecked(b.key == now)
+            group.setExclusive(True)
+
+    def change(self, what, key):
+        if self.doing:
+            return
+        self.pages.setEnabled(False)
+        self.say.setText('Changing it…')
+        args = [what, key]
+        if what == '--theme':   # the boot screen stays as it was chosen while installing; Meridian Mixer can change it
+            args.append('--keep-boot')
+        self.doing = QProcess(self)
+        self.doing.finished.connect(self.done)
+        self.doing.errorOccurred.connect(lambda _: self.done(1))
+        self.doing.start('meridian-mixer', args)
+
+    def done(self, code, _=None):
+        if not self.doing:
+            return
+        self.doing = None
+        self.pages.setEnabled(True)
+        self.say.setText('' if code == 0 else 'That did not work. Try it in Meridian Mixer.')
+        self.fresh()
+
+
+def first():
+    """only once, and not on the USB stick"""
+    st = QSettings('meridian', 'mixer')
+    if st.value('welcomed', False, bool) or os.path.isdir('/run/casper') or os.path.isdir('/cdrom/casper'):
+        return False
+    st.setValue('welcomed', True)
+    st.sync()
+    return True
+
+
+if __name__ == '__main__':
+    if '--first' in sys.argv and not first():
+        sys.exit(0)
+    app = QApplication(sys.argv[:1])
+    app.setApplicationName('meridian-welcome')
+    app.setDesktopFileName('meridian-welcome')
+    app.setWindowIcon(QIcon.fromTheme('meridian-logo'))
+    w = Welcome()
+    w.show()
+    free = app.primaryScreen().availableGeometry()
+    w.move(free.center() - w.frameGeometry().center() + w.frameGeometry().topLeft())
+    sys.exit(app.exec_())

@@ -199,6 +199,7 @@ if (look === "98") {
         one.addWidget("org.meridian.meters");
     }
     one.addWidget("org.kde.plasma.systemtray");
+    one.addWidget("org.meridian.control");
     clock(one, "ddd d MMM", "Inter", 10, 2);
 } else if (screenGeometry(0).width >= 1240) {   // two islands: programs in the middle, what is going on at the right
     var dock = floatingPanel();

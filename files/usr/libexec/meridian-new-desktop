@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""After an update from Meridian 2: asks once whether to use the new desktop of 3.0 or to keep the one of 2.4. Started at sign-in."""
+"""At the first sign-in the Welcome program. After an update from Meridian 2 instead: asks once whether to use the new desktop of 3.0 or to keep the one of 2.4."""
 import os, re, subprocess, sys, time
 from PyQt5.QtCore import QSettings, QSize, Qt
 from PyQt5.QtGui import QFont, QIcon
@@ -22,9 +22,10 @@ def old():
 
 
 if '--show' not in sys.argv:
-    if not old():
-        sys.exit(0)
+    was = old()
     time.sleep(6)   # the desktop first
+    if not was:
+        os.execvp('meridian-welcome', ['meridian-welcome', '--first'])
 app = QApplication(sys.argv[:1])
 app.setWindowIcon(QIcon.fromTheme('meridian-logo'))
 d = QDialog()
@@ -59,6 +60,7 @@ for w in (title, words, row, later):
     box.addLayout(w) if w is row else box.addWidget(w)
 d.setFixedSize(d.sizeHint().expandedTo(QSize(768, 0)))
 d.exec_()
+st.setValue('welcomed', True)   # not both on one day
 st.setValue('asked3', True)   # closed without an answer: everything stays, and it does not ask again
 st.sync()
 if took:

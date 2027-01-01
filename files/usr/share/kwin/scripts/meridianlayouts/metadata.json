@@ -1,0 +1,6 @@
+{
+    "KPackageStructure": "KWin/Script",
+    "KPlugin": {"Authors": [{"Name": "Meridian OS"}], "Description": "Meta+Z: put windows side by side in halves, thirds or quarters", "EnabledByDefault": true, "Icon": "preferences-system-windows", "Id": "meridianlayouts", "License": "GPL", "Name": "Window Layouts", "Version": "3.0"},
+    "X-Plasma-API": "declarativescript",
+    "X-Plasma-MainScript": "ui/main.qml"
+}

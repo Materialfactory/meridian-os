@@ -250,7 +250,7 @@ class Work:
         self.run('plasma-apply-lookandfeel', '-a', 'org.meridian.' + m)
         self.run('plasma-apply-desktoptheme', BARS[m])
 
-    def theme(self, t, calm=False):
+    def theme(self, t, calm=False, boot=True):
         self.st.setValue('theme', t)
         self.st.sync()
         plain, old = t == 'default', t in YEARS
@@ -272,7 +272,7 @@ class Work:
         self.desk(t)
         if t == '31':
             self.manager(True)
-        if self.st.value('match', True, bool):
+        if boot and self.st.value('match', True, bool):
             self.say('Changing the boot screen')
             kind = self.st.value('kind', 'anniversary')
             if calm:   # a version whose boot screen flashes, for someone who cannot have that
@@ -288,7 +288,7 @@ def work(a, st):
     fcntl.flock(lock, fcntl.LOCK_EX)
     now = st.value('theme', 'default')
     if a.theme:
-        w.theme(a.theme, a.calm)
+        w.theme(a.theme, a.calm, not a.keep_boot)
         now = a.theme
     if a.extras:
         st.setValue('extras', a.extras == 'on')
@@ -1141,6 +1141,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--theme', choices=THEMES)
     p.add_argument('--calm', action='store_true', help='with --theme: the calm boot screen Classic, not one that flashes')
+    p.add_argument('--keep-boot', action='store_true', help='with --theme: the boot screen stays')
     p.add_argument('--mode', choices=('light', 'dark'))
     p.add_argument('--wall', choices=WALLS)
     p.add_argument('--logo', choices=('peaks', 'm'))

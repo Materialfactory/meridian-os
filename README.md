@@ -14,6 +14,8 @@ It needs a 64-bit Intel or AMD PC. Macs with Apple chips cannot start it. For a 
 
 Meridian Mixer switches between Default, macOS, Windows 11, Windows 10, Ubuntu 24.04, Windows 7, Windows 98 and Windows 3.1 style, each with a matching boot screen. It also brings back earlier versions of Meridian (1.0, 1.2, 1.4, 2.0, 2.1 and 2.4), each with its own desktop and boot screen. A box there adds the extras of the Windows styles, such as the Media Center in the 7 style. Its Boot screen page edits the boot screen, and its Appearance page puts the mountains or the M with a dot on the start button.
 
+The two switches next to the clock open the Control Center: Wi-Fi, Bluetooth, do not disturb, night light, dark mode, power or screenshots, sound, brightness and what is playing. Windows key + Z opens the window layouts, which put windows side by side in halves, thirds or quarters, in every theme. At the first sign-in, Welcome helps to choose the look.
+
 The Default theme has one floating dock, a start menu with your last opened files, and the wallpapers Summit, First Light, Northern Lights and Clear Day. Who updates from 2.x is asked once whether to use it or to keep the desktop of 2.4.
 
 When it opens, Meridian Mixer also looks on GitHub for a newer release of Meridian OS. Its Update page downloads that version and installs it; files, programs and settings stay. If an update fails or is cut off, everything is put back as it was. While it installs, a crane covers the desktop; the start after it shows turning gears, once.
@@ -32,6 +34,9 @@ On your own Ubuntu 24.04 computer:
 | `files/` | everything copied over the base system |
 | `files/usr/share/meridian/layout.js` | the desktop layouts |
 | `files/usr/bin/meridian-mixer` | Meridian Mixer: themes, light or dark, wallpapers, the boot screen editor |
+| `files/usr/share/plasma/plasmoids/org.meridian.control/` | the Control Center |
+| `files/usr/share/kwin/scripts/meridianlayouts/` | the window layouts |
+| `files/usr/bin/meridian-welcome` | the Welcome program |
 | `tools/make-startup-sounds.py` | makes the startup sound of every theme |
 | `files/usr/lib/meridian/` | draws boot screens and writes them for Plymouth |
 | `tools/` | draws the themes, icons, wallpapers, mouse pointers and ready-made boot screens, and makes the sound of the Media Center |
