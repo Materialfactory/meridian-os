@@ -105,7 +105,8 @@ class Window(QWidget):
         super().__init__()
         self.st, self.job, self.head = QSettings('meridian', 'mixer'), None, []
         self.setWindowTitle('Easy Access')
-        self.resize(620, 640)
+        k, free = max(1, QApplication.font().pointSizeF() / 10), QApplication.primaryScreen().availableGeometry()   # bigger text needs a bigger window
+        self.resize(min(int(620 * k), free.width() - 20), min(int(640 * k), free.height() - 44))
         out = QVBoxLayout(self)
         out.setContentsMargins(0, 0, 0, 0)
         area = QScrollArea(widgetResizable=True, horizontalScrollBarPolicy=Qt.ScrollBarAlwaysOff)

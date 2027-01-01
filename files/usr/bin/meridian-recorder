@@ -116,8 +116,9 @@ class Recorder(QWidget):
     def __init__(self):
         super().__init__()
         self.setWindowTitle('Meridian Recorder')
-        self.setFixedSize(460, 430)
-        self.job, self.file, self.stopping, self.since = None, '', False, 0
+        k, free = max(1, QApplication.font().pointSizeF() / 10), QApplication.primaryScreen().availableGeometry()   # bigger text needs a bigger window
+        self.setFixedSize(min(int(460 * (.7 + .3 * k)), free.width() - 20), min(int(430 * (.7 + .3 * k)), free.height() - 44))
+        self.job, self.file, self.stopping, self.since, self.choose, self.soon = None, '', False, 0, None, False
         v = QVBoxLayout(self)
         v.setContentsMargins(24, 20, 24, 20)
         v.setSpacing(12)
@@ -168,14 +169,17 @@ class Recorder(QWidget):
     def toggle(self):
         if self.job:
             self.stop()
-        else:
+        elif self.choose:   # the part is being chosen: that is enough
+            self.choose.end(None)
+        elif not self.soon:
             self.showNormal()
             self.raise_()
             self.activateWindow()
 
     def start(self):
-        if self.job:
+        if self.job or self.soon:
             return
+        self.soon = True   # from here until it records, or until the window is back
         key = self.what.checkedButton().key if self.what.checkedButton() else 'all'
         store.setValue('what', key)
         store.setValue('sound', self.sound.isChecked())
@@ -189,7 +193,9 @@ class Recorder(QWidget):
 
     def chosen(self, r):
         self.choose.deleteLater()
+        self.choose = None
         if r is None:
+            self.soon = False
             self.show()
         else:
             QTimer.singleShot(200, lambda: self.record(r))
@@ -212,7 +218,7 @@ class Recorder(QWidget):
         args += ['--audio-file=av://pulse:' + n for n in ears] + (['--oac=aac', '--oacopts=b=160k', '--audio-delay=0.13'] if ears else ['--no-audio'])   # the sound arrives a little before the picture
         if len(ears) == 2:
             args.append('--lavfi-complex=[aid1][aid2]amix=inputs=2:normalize=0[ao]')
-        self.stopping, self.since = False, time.monotonic()
+        self.stopping, self.since, self.soon = False, time.monotonic(), False
         self.job = QProcess(self)
         self.job.setProcessChannelMode(QProcess.MergedChannels)
         self.job.finished.connect(self.done)
@@ -261,6 +267,7 @@ class Recorder(QWidget):
         self.back('Saved: ' + os.path.basename(self.file) if good else 'The recording did not work.', good)
 
     def back(self, words, good=False):
+        self.soon = False
         self.say.setText(words)
         self.play.setVisible(good)
         self.show_.setVisible(good)

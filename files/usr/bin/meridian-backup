@@ -30,9 +30,12 @@ def drives():
     def walk(d, model):
         model = (d.get('model') or model or '').strip()
         at = d.get('mountpoint')
-        if d.get('uuid') and at and at.startswith(('/media/', '/run/media/', '/mnt/')) and os.path.ismount(at) and os.stat(at).st_dev != here and not os.statvfs(at).f_flag & os.ST_RDONLY:
-            s = os.statvfs(at)
-            out.append(dict(uuid=d['uuid'], at=at, fs=d.get('fstype') or '', name=d.get('label') or model or 'Drive', dev=d['name'], free=s.f_bavail * s.f_frsize, size=s.f_blocks * s.f_frsize))
+        try:
+            if d.get('uuid') and at and at.startswith(('/media/', '/run/media/', '/mnt/')) and os.path.ismount(at) and os.stat(at).st_dev != here and not os.statvfs(at).f_flag & os.ST_RDONLY:
+                s = os.statvfs(at)
+                out.append(dict(uuid=d['uuid'], at=at, fs=d.get('fstype') or '', name=d.get('label') or model or 'Drive', dev=d['name'], free=s.f_bavail * s.f_frsize, size=s.f_blocks * s.f_frsize))
+        except OSError:   # pulled out at this very moment
+            pass
         for c in d.get('children', []):
             walk(c, model)
     for d in tree:
@@ -120,7 +123,11 @@ def run(say=print):
         os.makedirs(new, exist_ok=True)
         os.makedirs(old, exist_ok=True)
         for n in sorted(os.listdir(old)):   # only folders this program named
-            if DATE.match(n) and time.time() - time.mktime(time.strptime(n, '%Y-%m-%d %H.%M.%S')) > KEEP:
+            try:
+                late = DATE.match(n) and time.time() - time.mktime(time.strptime(n, '%Y-%m-%d %H.%M.%S')) > KEEP
+            except (ValueError, OverflowError):   # no such day
+                late = False
+            if late:
                 shutil.rmtree(os.path.join(old, n), ignore_errors=True)
     except OSError as e:
         say('FAIL The drive cannot be written to: %s.' % e.strerror)
@@ -218,7 +225,8 @@ class Window(QWidget):
     def __init__(self):
         super().__init__()
         self.setWindowTitle('Meridian Backup')
-        self.resize(640, 540)
+        k, free = max(1, QApplication.font().pointSizeF() / 10), QApplication.primaryScreen().availableGeometry()   # bigger text needs a bigger window
+        self.resize(min(int(640 * k), free.width() - 20), min(int(540 * k), free.height() - 44))
         self.job, self.back, self.list = None, None, []
         v = QVBoxLayout(self)
         v.setContentsMargins(24, 20, 24, 20)
@@ -303,6 +311,7 @@ class Window(QWidget):
 
     def fresh(self):
         l = drives()
+        store.sync()   # the daily backup may have run
         want, last, missed = store.value('drive', ''), int(store.value('last', 0)), int(store.value('missed', 0))
         now = next((d for d in l if d['uuid'] == want), None)
         if [(d['uuid'], d['at']) for d in l] != [(d['uuid'], d['at']) for d in self.list] or not self.where.count():
@@ -416,7 +425,7 @@ class Window(QWidget):
                 continue
             i = QListWidgetItem('%s\n%s, from %s%s' % (os.path.basename(rel), os.path.dirname(rel) or 'Home', when, '' if name is None else ' (older version)'))
             i.setData(Qt.UserRole, (rel, path))
-            i.setSizeHint(QSize(0, 46))
+            i.setSizeHint(QSize(0, max(46, 2 * self.found.fontMetrics().height() + 14)))
             self.found.addItem(i)
         self.told.setText('Nothing found.' if not hits else 'The first 300 files. Type a name to find others.' if len(hits) >= 300 else 'Files that are still on this computer are never replaced: the old one is put next to it.')
 

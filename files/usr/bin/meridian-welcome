@@ -78,7 +78,7 @@ class Top(QWidget):
         f = QFont(self.font())
         f.setPointSizeF(f.pointSizeF() * 1.15)
         q.setFont(f)
-        q.drawText(QRectF(36, 94, w * .74, 52), Qt.AlignLeft | Qt.AlignTop | Qt.TextWordWrap, self.sub)
+        q.drawText(QRectF(36, 92, w * .7, 76), Qt.AlignLeft | Qt.AlignTop | Qt.TextWordWrap, self.sub)
 
 
 class Welcome(QWidget):
@@ -86,7 +86,7 @@ class Welcome(QWidget):
         super().__init__()
         self.st, self.doing = QSettings('meridian', 'mixer'), None
         self.setWindowTitle('Welcome')
-        self.setFixedSize(780, 654)
+        self.setFixedSize(780, max(610, min(654, QApplication.primaryScreen().availableGeometry().height() - 36)))
         self.top, self.pages, self.texts = Top(), QStackedWidget(), []
         v = QVBoxLayout(self)
         v.setContentsMargins(0, 0, 0, 0)
@@ -239,5 +239,5 @@ if __name__ == '__main__':
     w = Welcome()
     w.show()
     free = app.primaryScreen().availableGeometry()
-    w.move(free.center() - w.frameGeometry().center() + w.frameGeometry().topLeft())
+    w.move(free.center().x() - w.width() // 2, max(free.top() + 32, free.center().y() - w.height() // 2 + 16))   # the frame is not there yet, and its title has to stay on the screen
     sys.exit(app.exec_())

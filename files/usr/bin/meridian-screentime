@@ -2,7 +2,7 @@
 """Screen Time: how long each program was used, limits and break reminders. Off until it is turned on; /usr/libexec/meridian-screentime-watch does the counting."""
 import datetime, glob, json, os, re, shutil, subprocess, sys
 from PyQt5.QtCore import QEvent, QRectF, QSize, Qt, QTimer
-from PyQt5.QtGui import QColor, QFont, QIcon, QPainter, QPainterPath, QPen
+from PyQt5.QtGui import QColor, QFont, QFontMetrics, QIcon, QPainter, QPainterPath, QPen
 from PyQt5.QtWidgets import QApplication, QCheckBox, QComboBox, QHBoxLayout, QLabel, QMessageBox, QPushButton, QScrollArea, QToolTip, QVBoxLayout, QWidget
 
 HOME = os.path.expanduser('~')
@@ -64,18 +64,20 @@ class Week(QWidget):
     """seven days; the chosen one is strong"""
     def __init__(self, used):
         super().__init__()
-        self.setFixedHeight(176)
+        m = QFontMetrics(self.font())
+        self.side, self.foot = max(52, m.horizontalAdvance('30 min') + 16), max(26, m.height() + 10)   # room for the words
+        self.setFixedHeight(150 + self.foot)
         self.setMouseTracking(True)
         self.used, self.days, self.pick, self.hot = used, [], 6, -1
 
     def column(self, x):
-        n = int((x - 4) / ((self.width() - 52) / 7))
-        return n if 0 <= n < 7 and x < self.width() - 48 else -1
+        n = int((x - 4) / ((self.width() - self.side) / 7))
+        return n if 0 <= n < 7 and x < self.width() - self.side + 4 else -1
 
     def paintEvent(self, _):
         q = QPainter(self)
         q.setRenderHint(QPainter.Antialiasing)
-        ink, low, room = self.palette().color(self.palette().WindowText), self.height() - 26, self.height() - 26 - 24
+        ink, low, room = self.palette().color(self.palette().WindowText), self.height() - self.foot, self.height() - self.foot - 24
         most = max([s for _, s in self.days] + [1])
         step = next(h for h in (900, 1800, 3600, 7200, 14400, 21600, 43200, 86400) if most <= 2 * h)
         soft = QColor(ink)
@@ -85,12 +87,12 @@ class Week(QWidget):
             line = QColor(ink)
             line.setAlphaF(.28 if k == 0 else .1)
             q.setPen(QPen(line, 1))
-            q.drawLine(0, int(y), self.width() - 46, int(y))
+            q.drawLine(0, int(y), self.width() - self.side + 6, int(y))
             if k:
                 s = step * k
                 q.setPen(soft)
-                q.drawText(QRectF(self.width() - 42, y - 9, 42, 18), Qt.AlignVCenter | Qt.AlignRight, '%g h' % (s / 3600) if s >= 3600 else '%d min' % (s / 60))
-        wide = (self.width() - 52) / 7
+                q.drawText(QRectF(self.width() - self.side + 10, y - 20, self.side - 10, 40), Qt.AlignVCenter | Qt.AlignRight, '%g h' % (s / 3600) if s >= 3600 else '%d min' % (s / 60))
+        wide = (self.width() - self.side) / 7
         for i, (day, s) in enumerate(self.days):
             mid, h = 4 + wide * (i + .5), room * s / (2 * step)
             c = blue(self)
@@ -107,7 +109,7 @@ class Week(QWidget):
             f = QFont(self.font())
             f.setWeight(QFont.DemiBold if i == self.pick else QFont.Normal)
             q.setFont(f)
-            q.drawText(QRectF(mid - wide / 2, low + 5, wide, 20), Qt.AlignCenter, 'Today' if i == 6 else day.strftime('%a'))
+            q.drawText(QRectF(mid - wide / 2, low + 4, wide, self.foot - 4), Qt.AlignCenter, 'Today' if i == 6 else day.strftime('%a'))
 
     def mouseMoveEvent(self, e):
         n = self.column(e.x())
@@ -146,7 +148,8 @@ class Window(QWidget):
     def __init__(self):
         super().__init__()
         self.setWindowTitle('Screen Time')
-        self.resize(620, 660)
+        k, free = max(1, QApplication.font().pointSizeF() / 10), QApplication.primaryScreen().availableGeometry()   # bigger text needs a bigger window
+        self.resize(min(int(620 * k), free.width() - 20), min(int(660 * k), free.height() - 44))
         self.shown = None
         v = QVBoxLayout(self)
         v.setContentsMargins(26, 20, 26, 18)

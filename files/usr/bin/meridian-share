@@ -244,7 +244,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 class Server(ThreadingHTTPServer):
-    daemon_threads, allow_reuse_address = True, False
+    daemon_threads, allow_reuse_address = True, True   # the same address again after the Wi-Fi was gone for a moment
 
     def handle_error(self, *_):
         print(sys.exc_info()[1], file=sys.stderr)
@@ -271,8 +271,9 @@ class Window(QWidget):
         super().__init__()
         self.setWindowTitle('Meridian Share')
         self.setAcceptDrops(True)
-        self.resize(720, 560)
-        self.server, self.at, self.files, self.count = None, None, {}, 0
+        k, free = max(1, QApplication.font().pointSizeF() / 10), QApplication.primaryScreen().availableGeometry()   # bigger text needs a bigger window
+        self.resize(min(int(720 * k), free.width() - 20), min(int(560 * k), free.height() - 44))
+        self.server, self.at, self.files, self.count, self.words = None, None, {}, 0, {}
         self.talk = Talk()
         self.talk.came.connect(self.came)
         self.talk.there.connect(lambda: self.say.setText('The phone is connected.'))
@@ -346,7 +347,8 @@ class Window(QWidget):
                     print(e, file=sys.stderr)
         s = self.server
         if s:
-            s.word, s.files, s.to, s.talk, s.lock = ''.join(secrets.choice('abcdefghijkmnpqrstuvwxyz23456789') for _ in range(12)), self.files, folder(), self.talk, threading.Lock()
+            # back in the same network: the page that is open on the phone goes on
+            s.word, s.files, s.to, s.talk, s.lock = self.words.setdefault(a, ''.join(secrets.choice('abcdefghijkmnpqrstuvwxyz23456789') for _ in range(12))), self.files, folder(), self.talk, threading.Lock()
             threading.Thread(target=s.serve_forever, daemon=True).start()
             url = 'http://%s:%d/%s/' % (a, s.server_address[1], s.word)
             self.how.setText('Connect the phone to the same Wi-Fi as this computer and point its camera at the code. Or type this address into its browser:')

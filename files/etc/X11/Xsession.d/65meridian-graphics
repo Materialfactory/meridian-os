@@ -8,7 +8,8 @@ export PLASMA_PRELOAD_POLICY=none
 # for /usr/libexec/meridian-refresh-colours
 if [ -d "${XDG_RUNTIME_DIR:-}" ]; then touch "$XDG_RUNTIME_DIR/meridian-session" || true; rm -f "$XDG_RUNTIME_DIR/meridian-colours" || true; fi
 touch -c "$HOME/.config/kdeglobals" "$HOME/.config/kdedefaults/kdeglobals" 2>/dev/null || true
-if [ "$(grep -c '^plugin=org.kde.plasma.private.systemtray$' "$HOME/.config/plasma-org.kde.plasma.desktop-appletsrc" 2>/dev/null || true)" -gt 1 ] 2>/dev/null; then
+if [ "$(grep -c '^plugin=org.kde.plasma.private.systemtray$' "$HOME/.config/plasma-org.kde.plasma.desktop-appletsrc" 2>/dev/null || true)" -gt 1 ] 2>/dev/null ||
+   { grep -qs '^logo=peaks$' "$HOME/.config/meridian/mixer.conf" && ! grep -qs '^mark=' "$HOME/.config/plasma-org.kde.plasma.desktop-appletsrc"; }; then
   timeout 20 /usr/libexec/meridian-tidy-bars 2>/dev/null || true
 fi
 meridian_light=1

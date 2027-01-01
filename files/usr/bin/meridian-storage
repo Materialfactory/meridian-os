@@ -112,7 +112,8 @@ class Window(QWidget):
     def __init__(self):
         super().__init__()
         self.setWindowTitle('Meridian Storage')
-        self.resize(660, 600)
+        k, free = max(1, QApplication.font().pointSizeF() / 10), QApplication.primaryScreen().availableGeometry()   # bigger text needs a bigger window
+        self.resize(min(int(660 * k), free.width() - 20), min(int(600 * k), free.height() - 44))
         v = QVBoxLayout(self)
         v.setContentsMargins(24, 20, 24, 20)
         v.setSpacing(12)
@@ -167,21 +168,24 @@ class Window(QWidget):
         row.addWidget(self.throw)
         t.addLayout(row)
         tabs.addTab(two, 'Biggest files')
-        self.now, self.scan = None, None
+        self.now, self.scan, self.again, self.news = None, None, False, ''
         self.look()
 
     def look(self):
         if self.scan and self.scan.isRunning():
+            self.again = True   # what it has counted already may be wrong by now
             return
-        self.scan = Scan(self)
+        self.scan, self.again = Scan(self), False
         self.scan.ready.connect(self.fill)
+        self.scan.finished.connect(lambda: self.again and self.look())
         self.scan.start()
 
     def fill(self, d):
         self.now = d
         low = d['free'] < .1 * d['all']
         self.title.setText('%s free' % size(d['free']))
-        self.sub.setText('of %s.%s' % (size(d['all']), ' That is not much. Clean up, or move big files to another drive.' if low else ''))
+        self.sub.setText('of %s.%s' % (size(d['all']), ' That is not much. Clean up, or move big files to another drive.' if low else '') + self.news)
+        self.news = ''
         while self.key.count():
             self.key.takeAt(0).widget().deleteLater()
         self.bar.parts, self.bar.all = [], max(1, d['all'])
@@ -200,7 +204,7 @@ class Window(QWidget):
         for n, p in d['big']:
             i = QListWidgetItem('%s\n%s, in %s' % (os.path.basename(p), size(n), os.path.relpath(os.path.dirname(p), HOME).replace('.', 'Home', 1) if os.path.dirname(p) == HOME else os.path.relpath(os.path.dirname(p), HOME)))
             i.setData(Qt.UserRole, p)
-            i.setSizeHint(QSize(0, 46))
+            i.setSizeHint(QSize(0, max(46, 2 * self.big.fontMetrics().height() + 14)))
             self.big.addItem(i)
         self.told.setText('' if d['big'] else 'No file is bigger than 10 MB.')
 
@@ -235,7 +239,11 @@ class Window(QWidget):
                 if os.path.islink(p):   # leads somewhere else
                     continue
                 if os.path.isdir(p):
-                    for n in os.listdir(p):   # what is in it, not the folder
+                    try:
+                        inside = os.listdir(p)   # what is in it, not the folder
+                    except OSError:
+                        continue
+                    for n in inside:
                         q = os.path.join(p, n)
                         if os.path.isdir(q) and not os.path.islink(q):
                             shutil.rmtree(q, onerror=again)
@@ -249,8 +257,11 @@ class Window(QWidget):
                         os.unlink(p)
                     except OSError:
                         pass
-            if k == 'trash' and k in l and os.path.exists(TRASH + '/directorysizes'):
-                os.unlink(TRASH + '/directorysizes')
+            if k == 'trash' and k in l:
+                try:
+                    os.unlink(TRASH + '/directorysizes')
+                except OSError:
+                    pass
         self.look()
 
     def picked(self):
@@ -266,11 +277,10 @@ class Window(QWidget):
     def away(self):
         l = [i.data(Qt.UserRole) for i in self.big.selectedItems()]
         r = subprocess.run(['gio', 'trash', '--'] + l, capture_output=True, text=True)
+        self.news = '' if r.returncode else ' The files are in the trash now. Empty it to get the room.'
         self.look()
         if r.returncode:
             QMessageBox.warning(self, 'Meridian Storage', 'Not everything could be moved to the trash.')
-        else:
-            self.sub.setText('In the trash now. Empty the trash to get the room.')
 
 
 if __name__ == '__main__':

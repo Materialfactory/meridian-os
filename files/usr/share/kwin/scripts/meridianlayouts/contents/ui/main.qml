@@ -18,7 +18,7 @@ Item {
     property var rest: []         // places that are still empty
     property var others: []
 
-    function good(c) { return !!c && c.normalWindow && c.moveable && c.resizeable && !c.skipTaskbar && !c.deleted; }
+    function good(c) { return !!c && c.normalWindow && (c.fullScreen || c.moveable && c.resizeable) && !c.skipTaskbar && !c.deleted; }
     function area(c) { return workspace.clientArea(KWin.MaximizeArea, c ? c.screen : workspace.activeScreen, workspace.currentDesktop); }
     function spot(p, c) {
         var a = area(c), g = Math.round(PlasmaCore.Units.gridUnit / 2), x = a.x + Math.round(a.width * p[0] / 12), y = a.y + Math.round(a.height * p[1] / 12);
@@ -27,6 +27,7 @@ Item {
     }
     function put(c, p) {
         c.minimized = false;
+        if (c.fullScreen) c.fullScreen = false;
         c.setMaximize(false, false);
         c.frameGeometry = spot(p, last);
         placed = placed.concat([c]);

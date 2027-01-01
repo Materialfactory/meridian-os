@@ -20,10 +20,12 @@ Popup {
         visible = false; apps.go(a);
     }
     function sum(t) {   // "12 * 3.5", "15% of 80", "(4+5)/2"
-        var s = t.trim().replace(/=$/, "").replace(/(\d),(\d)/g, "$1.$2").replace(/×/g, "*").replace(/÷/g, "/").replace(/%\s*of\s*/gi, "/100*").replace(/%/g, "/100").replace(/\^/g, "**");
+        var s = t.trim().replace(/=$/, "");
+        if (Qt.locale().decimalPoint === ".") s = s.replace(/\d{1,3}(,\d{3})+(?!\d)/g, function (n) { return n.replace(/,/g, ""); });   // 1,000
+        s = s.replace(/(\d),(\d)/g, "$1.$2").replace(/×/g, "*").replace(/÷/g, "/").replace(/%\s*of\s*/gi, "/100*").replace(/%/g, "/100").replace(/\^/g, "**");
         if (!/^[\d\s.+\-*\/()]+$/.test(s) || !/\d\s*[+\-*\/]/.test(s) || /\/\/|\/\*/.test(s)) return [];   // nothing but a sum is ever calculated
         var v;
-        try { v = eval(s.replace(/\b0+(?=\d)/g, "")); } catch (e) { return []; }
+        try { v = eval(s.replace(/(^|[^\d.])0+(?=\d)/g, "$1")); } catch (e) { return []; }
         if (typeof v !== "number" || !isFinite(v)) return [];
         v = String(parseFloat(v.toPrecision(12)));
         return [{name: "= " + v, more: t.trim(), icon: "kcalc", sum: v}];

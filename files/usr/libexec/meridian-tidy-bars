@@ -1,5 +1,6 @@
 #!/usr/bin/python3 -I
-"""KDE keeps the system tray of every bar that was ever removed, and loads them all at each login. Before the desktop starts, drop those that no bar uses."""
+"""Before the desktop starts. KDE keeps the system tray of every bar that was ever removed, and loads them all at each login: drop those that no bar uses.
+And until 3.0 the mountains were the usual logo, so they were not noted down: who chose them keeps them."""
 import os, re, sys
 conf = os.environ.get('XDG_CONFIG_HOME') or os.path.expanduser('~/.config')
 
@@ -24,6 +25,16 @@ used = set(re.findall(r'(?m)^SystrayContainmentId=(\d+)$', ''.join(parts)))
 gone = trays - used
 if gone and used & trays:
     write(path, [s for s in parts if own(s) not in gone])
+try:
+    with open(conf + '/meridian/mixer.conf', encoding='utf-8') as f:
+        peaks = re.search(r'(?m)^logo=peaks$', f.read())
+except OSError:
+    peaks = None
+if peaks:
+    parts = sections(path)
+    marked = [re.sub(r'(?m)^look=peaks$', 'look=peaks\nmark=peaks', s) if not re.search(r'(?m)^mark=', s) else s for s in parts]
+    if marked != parts:
+        write(path, marked)
 bars = {own(s) for s in parts if re.match(r'\[Containments\]\[\d+\]\n', s)}
 path = conf + '/plasmashellrc'
 if os.path.exists(path) and bars:

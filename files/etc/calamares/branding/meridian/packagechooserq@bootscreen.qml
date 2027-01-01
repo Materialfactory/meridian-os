@@ -7,7 +7,7 @@ Rectangle {
     color: "#f1f3f6"
     property var screens: [
         { name: "Meridian", picture: "boot-anniversary.png", line: "Fast and bright",
-          points: ["Three logos slide past", "They get faster and faster", "Then the screen flashes white"], warning: "NOT RECOMMENDED FOR PHOTOSENSITIVE USERS" },
+          points: ["Four logos slide past", "They get faster and faster", "Then the screen flashes white"], warning: "NOT RECOMMENDED FOR PHOTOSENSITIVE USERS" },
         { name: "Factory", picture: "boot-factory.png", line: "Big and bright",
           points: ["A ball of light in a machine", "It gets brighter and brighter", "Then the logo flies in"], warning: "NOT RECOMMENDED FOR PHOTOSENSITIVE USERS" },
         { name: "Classic", picture: "boot-classic.png", line: "Calm and simple",

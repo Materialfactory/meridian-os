@@ -82,9 +82,13 @@ def main():
     def save():
         if day:
             p = os.path.join(DATA, day + '.json')
-            with open(p + '.new', 'w', encoding='utf-8') as f:
-                json.dump(now, f)
-            os.replace(p + '.new', p)
+            try:
+                os.makedirs(DATA, mode=0o700, exist_ok=True)
+                with open(p + '.new', 'w', encoding='utf-8') as f:
+                    json.dump(now, f)
+                os.replace(p + '.new', p)
+            except OSError as e:   # the drive is full: try again in a while
+                print(e, file=sys.stderr)
 
     def end(*_):
         save()

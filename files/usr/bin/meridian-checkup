@@ -258,7 +258,8 @@ class Window(QWidget):
     def __init__(self):
         super().__init__()
         self.setWindowTitle('Check-up')
-        self.resize(660, 680)
+        k, free = max(1, QApplication.font().pointSizeF() / 10), QApplication.primaryScreen().availableGeometry()   # bigger text needs a bigger window
+        self.resize(min(int(660 * k), free.width() - 20), min(int(680 * k), free.height() - 44))
         self.found, self.work = [], None
         v = QVBoxLayout(self)
         v.setContentsMargins(26, 20, 26, 18)
@@ -326,9 +327,11 @@ class Window(QWidget):
         self.rows.insertLayout(at, h)
 
     def help(self, h):
-        subprocess.Popen(h[1:], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
-        if h[1] == 'wpctl':
+        if h[1] == 'wpctl':   # done at once; then look again
+            run(*h[1:])
             self.start()
+            return
+        subprocess.Popen(h[1:], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
 
     def end(self):
         n, m = sum(k == WRONG for _, k, _ in self.found), sum(k == WARN for _, k, _ in self.found)

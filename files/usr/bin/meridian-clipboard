@@ -30,7 +30,8 @@ class Board(QWidget):
     def __init__(self):
         super().__init__(None, Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint)
         self.setWindowTitle('Clipboard')
-        self.setFixedSize(380, 460)
+        k, free = max(1, QApplication.font().pointSizeF() / 10), QApplication.primaryScreen().availableGeometry()   # bigger text needs a bigger window
+        self.setFixedSize(min(int(380 * k), free.width() - 20), min(int(460 * k), free.height() - 44))
         self.klipper = QDBusInterface('org.kde.klipper', '/klipper', 'org.kde.klipper.klipper', QDBusConnection.sessionBus())
         box = QFrame(self, objectName='box')
         box.setGeometry(self.rect())
@@ -82,14 +83,14 @@ class Board(QWidget):
                 continue
             i = QListWidgetItem()
             i.setData(Qt.UserRole, t)
-            i.setSizeHint(QSize(0, 48))
             w = QWidget()
             h = QHBoxLayout(w)
             h.setContentsMargins(10, 2, 4, 2)
             l = QLabel(textFormat=Qt.PlainText)
             l.setAttribute(Qt.WA_TransparentForMouseEvents)
             lines, fm = [x.strip() for x in t.strip().splitlines() if x.strip()], QFontMetrics(l.font())
-            l.setText('\n'.join(fm.elidedText(x[:300].replace('\t', ' '), Qt.ElideRight, 272) for x in lines[:2]))
+            l.setText('\n'.join(fm.elidedText(x[:300].replace('\t', ' '), Qt.ElideRight, self.width() - 108) for x in lines[:2]))
+            i.setSizeHint(QSize(0, max(48, 2 * fm.lineSpacing() + 16)))
             b = QToolButton(autoRaise=True, checkable=True, checked=pin, icon=QIcon.fromTheme('window-pin' if not pin else 'window-unpin'), toolTip='Let it go' if pin else 'Keep it here')
             b.setFocusPolicy(Qt.NoFocus)
             b.clicked.connect(lambda _, t=t, pin=pin: self.pin(t, not pin))

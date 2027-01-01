@@ -124,6 +124,14 @@ class Work:
         if reply.type() == QDBusMessage.ErrorMessage:
             print('meridian-mixer: bars:', reply.errorMessage(), file=sys.stderr)
             self.ok = False
+            return ''
+        return str((reply.arguments() or [''])[0])
+
+    def own_picture(self):
+        """a picture of the user's own is on the desktop, chosen in the settings of KDE or the file manager"""
+        now = self.shell('var d = desktops()[0]; d.currentConfigGroup = ["Wallpaper", "org.kde.image", "General"]; print(d.wallpaperPlugin + " " + d.readConfig("Image"));').strip()
+        kind, _, path = now.partition(' ')
+        return bool(kind) and (kind != 'org.kde.image' or bool(path) and '/usr/share/wallpapers/' not in path)
 
     def buttons(self, which):
         from PyQt5.QtDBus import QDBusMessage
@@ -296,7 +304,10 @@ def work(a, st):
             w.fonts(now)
     if a.theme:
         w.say('Saving how it looks now')
-        subprocess.run(['meridian-restore', '--make', 'Before a new theme'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60)   # a way back; without it, it goes on all the same
+        try:   # a way back; without it, it goes on all the same
+            subprocess.run(['meridian-restore', '--make', 'Before a new theme'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60)
+        except (OSError, subprocess.TimeoutExpired) as e:
+            print('meridian-mixer: %s' % e, file=sys.stderr)
         w.theme(a.theme, a.calm, not a.keep_boot)
         now = a.theme
     if a.extras:
@@ -311,10 +322,12 @@ def work(a, st):
             w.theme('default')
             now = 'default'
         else:
+            own = w.own_picture()
             w.mode(a.mode)
             if st.value('shown', '') in OWN.values() or not st.value('shown', ''):   # night and day go with dark and light
                 st.setValue('shown', own_wall(st))
-            w.wall(st.value('shown'))
+            if not own:
+                w.wall(st.value('shown'))
     if a.logo:
         w.say('Changing the logo')
         w.logo(a.logo)
@@ -1131,13 +1144,14 @@ def window(st, page):
             spec = self.spec()
             if spec['style'] in YEARS and spec == bootdraw.STYLES[spec['style']]:   # unchanged: the real one, with its own script
                 return self.work(['--boot', spec['style']], 'Changing the boot screen', after=self.load_boot)
-            path = os.path.join(os.environ.get('XDG_RUNTIME_DIR') or tempfile.gettempdir(), 'meridian-boot-screen.json')
-            with open(path, 'w') as f:
+            n, path = tempfile.mkstemp('.json', 'meridian-boot-screen-', os.environ.get('XDG_RUNTIME_DIR') or None)   # one for each click
+            with open(n, 'w') as f:
                 json.dump(self.preview.sc, f)
 
             def done():
                 st.setValue('boot', json.dumps(spec))
-                os.unlink(path)
+                if os.path.exists(path):
+                    os.unlink(path)
             self.work(BOOT + ['custom'], 'Saving the boot screen', stdin=path, after=done)
 
     w = Mixer()

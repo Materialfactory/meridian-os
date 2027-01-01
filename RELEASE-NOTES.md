@@ -3,6 +3,14 @@ Write the ISO to a USB stick with balenaEtcher, or Rufus in "DD image" mode, the
 **New in Meridian Codename 2027 (version 3.1)**
 - **The M with a dot is the logo again**: on the start button, in the installer, in the terminal and in every theme. The mountains are still there: choose them for the start button in Meridian Mixer, under Appearance.
 - **The boot screen ends with the big M**: the logos slide through as before, now the M with its dot first, and at the end light runs around the big M. It still flashes brightly and is **not recommended for photosensitive users**; pick Classic or Splash instead. The one of 3.0 is still there: in Meridian Mixer, under Boot screen, choose the picture "Mountains".
+- **Many bugs fixed**, the most important ones:
+  - Restore Points: going back to the oldest point could delete that point and reset the desktop. Please update if you use them.
+  - The start menu worked out sums such as 1.05*2 wrong.
+  - Switching between light and dark replaced your own wallpaper picture.
+  - Screen recorder: pressing its keys while it was starting could leave a second recording running.
+  - Meridian Backup closed when the drive was pulled out at the wrong moment.
+  - Window layouts did not work with a full-screen window.
+  - With bigger text, words were cut off in Backup, Share, Screen Time and About; Welcome did not fit on small screens.
 
 **From Meridian OS 3.0**
 - **A new dock**: one floating bar with the start button, your programs and the clock.
