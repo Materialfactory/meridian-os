@@ -58,7 +58,7 @@ jobs:
           NOTES
           V=$(cat VERSION)
           gh release view "v$V" >/dev/null 2>&1 ||
-            gh release create "v$V" --target "$GITHUB_SHA" --title "Meridian OS $(cat VERSION-NAME)" --notes-file notes.md
+            gh release create "v$V" --verify-tag --latest=false --title "Meridian OS $(cat VERSION-NAME)" --notes-file notes.md
           gh release upload "v$V" --clobber "meridian-os-$V-amd64.iso" "meridian-os-$V-amd64.iso.sha256"
           # last, because Meridian Mixer offers the new version as soon as this file is there
           gh release upload "v$V" --clobber "meridian-os-$V-update.tar.xz.sha256" "meridian-os-$V-update.tar.xz"
