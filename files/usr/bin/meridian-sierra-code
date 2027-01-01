@@ -488,6 +488,11 @@ class Builder(Machine):
         if self.halt:
             self.stop()
 
+    @staticmethod
+    def empty(f):
+        q = QImage(f).scaled(64, 40)
+        return len({q.pixel(x, y) for x in range(q.width()) for y in range(q.height())}) < 20
+
     def run(self):
         say = lambda kind, t='': None if self.halt else self.talk.words.emit(self.n, kind, t)
         self.tmp = tempfile.mkdtemp(prefix='sierra-', dir=os.environ.get('XDG_RUNTIME_DIR'))
@@ -534,7 +539,9 @@ class Builder(Machine):
             self.io.readline()
             self.cmd('qmp_capabilities')
             time.sleep(3 if kvm else 20)
-            say('picture', self.picture())
+            shot = self.picture()
+            there = there and not self.empty(shot)
+            say('picture', shot)
             if there:
                 self.cmd('send-key', keys=[dict(type='qcode', data=x) for x in ('alt', 'f1')])   # the start menu
                 time.sleep(3 if kvm else 20)

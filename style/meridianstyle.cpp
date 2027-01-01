@@ -56,6 +56,27 @@ struct Pen {   // a painter that tidies up after itself
     }
 };
 
+// Frosted glass: the window manager blurs what is behind a window, where it can. Asked for by name, so that programs without KDE's library do without
+namespace frost {
+    static QFunctionPointer find(const char *n) { static QLibrary l(QStringLiteral("KF5WindowSystem"), 5); return l.resolve(n); }
+    static bool can() {
+        typedef bool (*F)(int); static const F f = reinterpret_cast<F>(find("_ZN14KWindowEffects17isEffectAvailableENS_6EffectE"));
+        return now.own && f && qApp && qApp->platformName() == QLatin1String("xcb") && f(7);   // KWindowEffects::BlurBehind
+    }
+    static void behind(QWidget *w, const QRegion &g = QRegion()) {
+        typedef void (*F)(QWindow *, bool, const QRegion &); static const F f = reinterpret_cast<F>(find("_ZN14KWindowEffects16enableBlurBehindEP7QWindowbRK7QRegion"));
+        if (f && w->windowHandle()) f(w->windowHandle(), true, g);
+    }
+    static bool pane(const QWidget *w) { return w && w->window()->property("meridianGlass").toBool(); }
+    // programs that are known to look right this way
+    static bool suits() {
+        static const QString n = QCoreApplication::applicationName();
+        static const bool b = QStringList{QStringLiteral("dolphin"), QStringLiteral("kwrite"), QStringLiteral("kcalc"), QStringLiteral("ark"), QStringLiteral("okular"), QStringLiteral("gwenview"), QStringLiteral("kolourpaint")}.contains(n)
+            || (n.startsWith(QLatin1String("meridian-")) && n != QLatin1String("meridian-sierra-code"));
+        return b;
+    }
+}
+
 class MeridianStyle : public QProxyStyle {
     Look k;
     bool old() const { return k == W98 || k == W31; }
@@ -77,6 +98,8 @@ public:
     void polish(QApplication *a) override {
         QPixmapCache::clear();
         QProxyStyle::polish(a);
+        // Qt makes a window before its style hears of it, so a window that may become glass needs its alpha channel from the start
+        if (frost::suits() && frost::can()) { QSurfaceFormat f = QSurfaceFormat::defaultFormat(); f.setAlphaBufferSize(8); QSurfaceFormat::setDefaultFormat(f); }
     }
     void unpolish(QApplication *a) override {
         QPixmapCache::clear();
@@ -86,7 +109,12 @@ public:
         QProxyStyle::polish(w);
         // KDE's Breeze style (themes Meridian 1.0 to 1.4) gives toolbars colours of their own, which would stay when the theme changes
         if (qobject_cast<QToolBar *>(w) || (w->parentWidget() && qobject_cast<QToolBar *>(w->parentWidget())) || w->inherits("KUrlNavigator") || w->inherits("KUrlNavigatorButtonBase")) if (w->testAttribute(Qt::WA_SetPalette)) w->setPalette(QPalette());
-        if (qobject_cast<QMenu *>(w) && round()) w->setAttribute(Qt::WA_TranslucentBackground);
+        if (qobject_cast<QMenu *>(w) && round()) { w->setAttribute(Qt::WA_TranslucentBackground); if (frost::can()) { w->setProperty("meridianGlass", true); w->installEventFilter(this); } }
+        else if (w->isWindow() && (w->windowType() == Qt::Window || w->windowType() == Qt::Dialog) && (!w->windowHandle() || w->windowHandle()->format().alphaBufferSize() == 8) && !w->property("meridianGlass").toBool() && !(w->windowFlags() & Qt::FramelessWindowHint) && frost::suits() && frost::can()) {
+            w->setAttribute(Qt::WA_TranslucentBackground); w->setProperty("meridianGlass", true);
+            QPalette p = w->palette(); QColor q = p.color(QPalette::Window); q.setAlpha(0); p.setColor(QPalette::Window, q); w->setPalette(p);   // the glass is painted once, below
+            w->installEventFilter(this);
+        }
         if (qobject_cast<QAbstractButton *>(w) || qobject_cast<QComboBox *>(w) || qobject_cast<QScrollBar *>(w) || qobject_cast<QAbstractSlider *>(w) || qobject_cast<QTabBar *>(w)) w->setAttribute(Qt::WA_Hover);
         if (w->objectName() == QLatin1String("placesDock") && (k == W10 || k == W7)) { QPalette p = w->palette(); p.setColor(QPalette::Window, Qt::white); w->setPalette(p); w->setAutoFillBackground(true); }
         if (w->isWindow() && w->inherits("KMainWindow")) { w->installEventFilter(this); title(w); }
@@ -126,6 +154,15 @@ public:
         if (n != t) w->setWindowTitle(n);
     }
     bool eventFilter(QObject *o, QEvent *e) override {
+        if ((e->type() == QEvent::Show || e->type() == QEvent::Resize) && o->isWidgetType() && o->property("meridianGlass").toBool()) {
+            auto *w = static_cast<QWidget *>(o); QRegion g;
+            if (qobject_cast<QMenu *>(w)) { QPainterPath a; a.addRoundedRect(QRectF(w->rect()).adjusted(1, 1, -1, -1), 11, 11); g = QRegion(a.toFillPolygon().toPolygon()); }
+            frost::behind(w, g);
+        }
+        if (e->type() == QEvent::Paint && o->isWidgetType() && o->property("meridianGlass").toBool() && !qobject_cast<QMenu *>(o)) {   // the milk in the glass, below all that the window draws
+            QPainter p(static_cast<QWidget *>(o)); QColor g = qApp->palette().color(QPalette::Window); g.setAlphaF(now.dark ? .7 : .72);
+            p.setCompositionMode(QPainter::CompositionMode_Source); p.fillRect(static_cast<QPaintEvent *>(e)->rect(), g);
+        }
         if (e->type() == QEvent::WindowTitleChange) title(static_cast<QWidget *>(o));
         else if (e->type() == QEvent::Show && o->inherits("DolphinMainWindow")) {
             auto *m = static_cast<QMainWindow *>(o);
@@ -335,7 +372,8 @@ public:
         case PE_FrameMenu: return;
         case PE_PanelMenu: {
             Pen p(q); const QRectF r = o->rect;
-            if (k == W11) p.box(r, 8, c("#fafafa"), ink(38)); else if (k == Mac) p.box(r, 7, c("#f3f3f3"), ink(45)); else if (k == Ubuntu) p.box(r, 12, c("#ffffff"), ink(30));
+            if (frost::pane(w) && k == W11) { p.box(r, 8, c("#fafafa", now.dark ? 150 : 160), ink(30)); p.box(r.adjusted(1, 1, -1, -1), 7, down(r, {{0, QColor(255, 255, 255, now.dark ? 18 : 70)}, {.3, QColor(255, 255, 255, 0)}}), QColor(255, 255, 255, now.dark ? 46 : 190)); }
+            else if (k == W11) p.box(r, 8, c("#fafafa"), ink(38)); else if (k == Mac) p.box(r, 7, c("#f3f3f3"), ink(45)); else if (k == Ubuntu) p.box(r, 12, c("#ffffff"), ink(30));
             else { p.box(r, 0, k == W10 ? c("#f2f2f2") : c("#f0f0f0"), k == W10 ? c("#a0a0a0") : c("#979797")); if (k == W7) { q->setRenderHint(QPainter::Antialiasing, false); q->setPen(c("#e2e3e3")); q->drawLine(o->rect.left() + 29, o->rect.top() + 2, o->rect.left() + 29, o->rect.bottom() - 2); q->setPen(Qt::white); q->drawLine(o->rect.left() + 30, o->rect.top() + 2, o->rect.left() + 30, o->rect.bottom() - 2); } }
             return; }
         case PE_Frame: case PE_FrameWindow: if (e == PE_Frame) {
@@ -358,6 +396,7 @@ public:
 
     void bar(QPainter *q, const QRect &r, const QWidget *w) const {   // the ground of tool bars and menu bars
         const bool command = w && w->objectName() == QLatin1String("commandBar");
+        if (frost::pane(w)) { if (command) { q->setPen(ink(20)); q->drawLine(r.bottomLeft(), r.bottomRight()); } return; }
         switch (k) {
         case W11: q->fillRect(r, command ? c("#fbfbfb") : c("#f3f3f3")); if (command) { q->setPen(c("#e5e5e5")); q->drawLine(r.bottomLeft(), r.bottomRight()); } break;
         case W10: q->fillRect(r, command ? c("#f5f6f7") : c("#ffffff")); if (command) { q->setPen(c("#dadbdc")); q->drawLine(r.bottomLeft(), r.bottomRight()); } break;

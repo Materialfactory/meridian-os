@@ -8,6 +8,7 @@ Item {
     id: root
     readonly property color back: PlasmaCore.Theme.backgroundColor
     readonly property bool dark: .3 * back.r + .59 * back.g + .11 * back.b < .5
+    readonly property bool glass: GraphicsInfo.api !== GraphicsInfo.Software   // blurring needs working 3D graphics
     readonly property real u: PlasmaCore.Units.gridUnit / 16
     readonly property bool open: board.item ? board.item.visible : false
     property double closed: 0

@@ -8,3 +8,8 @@ BorderSizeAuto=false
 
 [Effect-overview]
 BorderActivate=7
+
+# frosted glass: a strong blur with a fine grain
+[Effect-blur]
+BlurStrength=12
+NoiseStrength=3

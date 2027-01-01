@@ -5,10 +5,11 @@ import org.kde.plasma.private.kicker 0.1 as Kicker
 
 Popup {
     id: menu
+    glass: root.glass
     readonly property real u: root.u * Math.min(1, (screen.height - root.height - 44 * root.u) / (590 * root.u), (screen.width - 20 * root.u) / (820 * root.u))   // smaller on small screens
     readonly property bool dark: root.dark
     readonly property color ink: dark ? "#f2f6ff" : "#14213d"
-    readonly property color dim: dark ? "#a9b9da" : "#4b5c80"
+    readonly property color dim: dark ? (glass ? "#c6d2ec" : "#a9b9da") : glass ? "#33436a" : "#4b5c80"
     readonly property color accent: dark ? "#8fbaff" : "#2f6bf2"
     readonly property color over: dark ? "#9cbcff" : "#ffffff"
     readonly property color back: dark ? "#0f1836" : "#e4eefc"
@@ -124,13 +125,13 @@ Popup {
                 box.day = Qt.formatDate(n, "dddd, d MMMM");
             }
         }
-        Rectangle { anchors.fill: parent; radius: 24 * menu.u; color: menu.back }
+        Rectangle { visible: !menu.glass; anchors.fill: parent; radius: 24 * menu.u; color: menu.back }
         // the upper part of the wallpaper, with round corners made of single rows, because masks need working 3D graphics
         Repeater {
             id: rows
             readonly property int r: Math.round(24 * menu.u)
             readonly property url file: paper.file ? "file://" + encodeURI(paper.file).replace(/#/g, "%23").replace(/\?/g, "%3F") : ""
-            model: r + 1
+            model: menu.glass ? 0 : r + 1
             Item {
                 readonly property int inset: index < rows.r ? Math.ceil(rows.r - Math.sqrt(rows.r * rows.r - Math.pow(rows.r - index - .5, 2))) : 0
                 x: inset; y: index; width: box.width - 2 * inset; height: index < rows.r ? 1 : Math.round(view.height) - index
@@ -140,6 +141,7 @@ Popup {
         }
         Canvas {   // darker below the words, and fading into the menu
             id: view
+            visible: !menu.glass
             readonly property color back: menu.back
             width: parent.width; height: 176 * menu.u
             onBackChanged: requestPaint()
@@ -154,15 +156,15 @@ Popup {
                 g = c.createLinearGradient(0, h * .52, 0, h); g.addColorStop(0, s + "0)"); g.addColorStop(1, s + "1)"); c.fillStyle = g; c.fillRect(0, h * .5, w, h * .5 + 1);
             }
         }
-        Rectangle { anchors.fill: parent; radius: 24 * menu.u; color: "transparent"; border { width: 1; color: menu.dark ? "#40a9c6ff" : "#c0ffffff" } }
+        Rectangle { visible: !menu.glass; anchors.fill: parent; radius: 24 * menu.u; color: "transparent"; border { width: 1; color: menu.dark ? "#40a9c6ff" : "#c0ffffff" } }
 
         // who and when
-        Label { x: 30 * menu.u; y: 28 * menu.u; width: 560 * menu.u; text: box.hello; color: "#ffffff"; font { pixelSize: 28 * menu.u; weight: Font.DemiBold } }
-        Label { x: 31 * menu.u; y: 66 * menu.u; text: box.day; color: "#e2ecff"; font.pixelSize: 14 * menu.u }
+        Label { x: 30 * menu.u; y: 28 * menu.u; width: 560 * menu.u; text: box.hello; color: menu.glass ? menu.ink : "#ffffff"; font { pixelSize: 28 * menu.u; weight: Font.DemiBold } }
+        Label { x: 31 * menu.u; y: 66 * menu.u; text: box.day; color: menu.glass ? menu.dim : "#e2ecff"; font.pixelSize: 14 * menu.u }
 
         Rectangle {   // search
             x: 30 * menu.u; y: 122 * menu.u; width: parent.width - 2 * x; height: 48 * menu.u; radius: 16 * menu.u
-            color: menu.dark ? "#f0131f42" : "#f4ffffff"
+            color: menu.glass ? (menu.dark ? "#26ffffff" : "#90ffffff") : menu.dark ? "#f0131f42" : "#f4ffffff"
             border { width: search.text ? 2 : 1; color: search.text ? menu.accent : menu.dark ? "#48a9c6ff" : "#2c1b2b52" }
             PlasmaCore.IconItem { id: lens; x: 17 * menu.u; anchors.verticalCenter: parent.verticalCenter; roundToIconSize: false; width: 20 * menu.u; height: width; source: "search" }
             TextInput {

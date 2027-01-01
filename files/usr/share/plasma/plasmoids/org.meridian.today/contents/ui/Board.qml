@@ -4,10 +4,11 @@ import org.kde.plasma.core 2.0 as PlasmaCore
 
 Popup {
     id: menu
+    glass: root.glass
     readonly property real u: root.u * Math.min(1, (screen.height - root.height - 40 * root.u) / (610 * root.u))
     readonly property bool dark: root.dark
     readonly property color ink: dark ? "#f2f6ff" : "#14213d"
-    readonly property color dim: dark ? "#a9b9da" : "#4b5c80"
+    readonly property color dim: dark ? (glass ? "#c6d2ec" : "#a9b9da") : glass ? "#33436a" : "#4b5c80"
     readonly property color accent: dark ? "#4d8dff" : "#2f6bf2"
     readonly property color card: dark ? "#16ffffff" : "#b8ffffff"
     property point at: Qt.point(0, 0)
@@ -31,7 +32,7 @@ Popup {
     mainItem: Item {
         id: box
         width: 360 * menu.u; height: all.height + 40 * menu.u
-        Rectangle { anchors.fill: parent; radius: 26 * menu.u; color: menu.dark ? "#0f1836" : "#e4eefc"; border { width: 1; color: menu.dark ? "#4a7fa8ff" : "#ffffff" } }
+        Rectangle { visible: !menu.glass; anchors.fill: parent; radius: 26 * menu.u; color: menu.dark ? "#0f1836" : "#e4eefc"; border { width: 1; color: menu.dark ? "#4a7fa8ff" : "#ffffff" } }
         Column {
             id: all
             x: 20 * menu.u; y: 18 * menu.u; width: 320 * menu.u; spacing: 12 * menu.u

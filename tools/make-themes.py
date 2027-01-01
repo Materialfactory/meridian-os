@@ -98,10 +98,11 @@ def grad(i, stops, horizontal=True, x0=0, x1=100):
     return '<linearGradient id="%s" gradientUnits="userSpaceOnUse" x1="%g" y1="%g" x2="%g" y2="%g">%s</linearGradient>' % ((i,) + p + (s,))
 
 
-def rounded(prefix, sizes, radii, fill, lines, inner=(), pad=0, shade=0.0, pill=None):
+def rounded(prefix, sizes, radii, fill, lines, inner=(), pad=0, shade=0.0, pill=None, rim=None):
     """A frame with round corners, see-through where the fill is, and a soft shadow of width pad around it.
     lines: (inset, colour, opacity) along the outside; inner: (distance from the contents, colour, opacity)
-    pill: (side, distance, thickness, colour), a mark in the stretched part of one side"""
+    pill: (side, distance, thickness, colour), a mark in the stretched part of one side
+    rim: (opacity at the top, right, bottom, left, of the light from above), the edge of a pane of glass"""
     l, t, rr, b = sizes
     top, bottom = radii
     M = 40
@@ -124,6 +125,13 @@ def rounded(prefix, sizes, radii, fill, lines, inner=(), pad=0, shade=0.0, pill=
         g += '<path d="%sL%sz" fill="%s"/>' % (edge(0), at(cw, ch), fill)
         g += ''.join('<path d="%s" fill="#000" fill-opacity="%.3f"/>' % (ring(-k), a) for k, a in dark)
         g += ''.join('<path d="%s" fill="%s" fill-opacity="%g"/>' % (ring(i), c, a) for i, c, a in lines)
+        if rim:   # the light runs around the corner, from the strength of one side to that of the other
+            v, h_ = rim[3 if sx > 0 else 1], rim[0 if sy > 0 else 2]
+            i = 'rim-%s%s' % (prefix, n)
+            g += '<linearGradient id="%s" gradientUnits="userSpaceOnUse" x1="%g" y1="%g" x2="%g" y2="%g"><stop offset=".15" stop-color="#fff" stop-opacity="%g"/><stop offset=".85" stop-color="#fff" stop-opacity="%g"/></linearGradient>' % (i, X, Y + sy * ch, X + sx * cw, Y, v, h_)
+            g += '<path d="%s" fill="url(#%s)"/><path d="%s" fill="url(#%s)" fill-opacity=".28"/>' % (ring(0), i, ring(1), i)
+            if sy > 0:
+                g += '<linearGradient id="%s-l" gradientUnits="userSpaceOnUse" x1="0" y1="%g" x2="0" y2="%g"><stop offset="0" stop-color="#fff" stop-opacity="%g"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><path d="%sL%sz" fill="url(#%s-l)"/>' % (i, Y, Y + ch, rim[4], edge(0), at(cw, ch), i)
         for k, c, a in inner:
             for x, yy_, w, h in ((cw - k - 1, ch - k - 1, k + 1, 1), (cw - k - 1, ch - k, 1, k)):
                 if h > 0:
@@ -139,6 +147,12 @@ def rounded(prefix, sizes, radii, fill, lines, inner=(), pad=0, shade=0.0, pill=
             else:
                 x = pad + d_ if near else W - pad - d_ - w
                 g += r(x, pad + t, w, M, c, 'fill-opacity="%.3f"' % a if a != 1 else '')
+        if rim:
+            a = rim[{'top': 0, 'right': 1, 'bottom': 2, 'left': 3}[n]]
+            for d_, a in ((0, a), (1, a * .28)):
+                g += r(pad + l, pad + d_ if near else H - pad - d_ - 1, M, 1, '#fff', 'fill-opacity="%.3f"' % a) if vertical else r(pad + d_ if near else W - pad - d_ - 1, pad + t, 1, M, '#fff', 'fill-opacity="%.3f"' % a)
+            if n == 'top':
+                g += '<linearGradient id="rim-%stop" gradientUnits="userSpaceOnUse" x1="0" y1="%g" x2="0" y2="%g"><stop offset="0" stop-color="#fff" stop-opacity="%g"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>' % (prefix, pad, pad + t, rim[4]) + r(pad + l, pad, M, t, 'url(#rim-%stop)' % prefix)
         if pill and pill[0] == n:
             _, off, thick, c = pill
             g += r(pad + l, H - pad - off - thick, M, thick, c) if n == 'bottom' else r(pad + off, pad + t, thick, M, c)
@@ -415,7 +429,7 @@ def sheet(path, items, defs=''):
     put(path, svg(260, y, body, defs))
 
 
-def plasma(name, title, panel, tasks, popup, tip, defs='', light=None, blur=False, sides=()):
+def plasma(name, title, panel, tasks, popup, tip, defs='', light=None, blur=False, sides=(), frost=()):
     """light: (text, dim, accent, background) of bars and pop-ups, when they differ from the windows"""
     d = 'plasma/desktoptheme/%s/' % name
     if light:
@@ -430,6 +444,9 @@ def plasma(name, title, panel, tasks, popup, tip, defs='', light=None, blur=Fals
     sheet(d + 'widgets/tasks.svg', [(p,) + v for p, v in tasks], defs)
     sheet(d + 'dialogs/background.svg', [('',) + popup], defs)
     sheet(d + 'widgets/tooltip.svg', [('',) + tip], defs)
+    # frosted glass; KDE takes these only where it can blur what is behind them
+    for f, v in zip(('widgets/panel-background', 'dialogs/background', 'widgets/tooltip'), frost):
+        sheet(d + 'translucent/%s.svg' % f, [('',) + v])
 
 
 def raised(W, H):
@@ -482,11 +499,11 @@ plasma('Meridian7', 'Meridian 7', ((2, 2, 2, 1), lambda W, H: [(0, 0, W, 1, '#0c
        ((2, 2, 2, 2), lambda W, H: [(0, 0, W, H, '#767676'), (1, 1, W - 2, H - 2, '#24435b')], (6, 6, 6, 6)), defs7, light=('255,255,255', '190,210,225', '120,195,245', '30,62,88'), blur=True)
 
 
-def soft(fill, a, rad, side=(4, 4), line=None, pill=None):
+def soft(fill, a, rad, side=(4, 4), line=None, pill=None, rim=None):
     """a round, see-through shape; side: how large the parts beside the stretched ones are"""
     x, y = side
     fill = fill if a == 1 else fill + '" fill-opacity="%g' % a
-    return dict(sizes=(x, y, x, y), radii=(rad, rad), fill=fill, lines=line and (line,) or (), pill=pill)
+    return dict(sizes=(x, y, x, y), radii=(rad, rad), fill=fill, lines=line and (line,) or (), pill=pill, rim=rim)
 
 
 m = (6, 4, 6, 4)
@@ -534,10 +551,12 @@ for name, title, back, a, line, la, over, text in (('MeridianNight', 'Meridian N
 for name, title, back, a, line, la, over, text, glow in (('MeridianPeakNight', 'Meridian Peak Night', '#0e1733', .84, '#a9c6ff', .22, '#ffffff', ('242,246,255', '169,185,218', '110,168,255', '19,29,62'), '#7fbaff'),
                                                          ('MeridianPeakDay', 'Meridian Peak Day', '#eef4ff', .86, '#ffffff', .85, '#1b2b52', ('20,33,61', '75,92,128', '47,107,242', '240,245,253'), '#2f6bf2')):
     spot = lambda half, c, thick=3: dict(side=(half, 15), pill=('bottom', 1, thick, c))
+    tint, edge_, day_ = ('#0c1430', (.5, .2, .3, .26, .09), .4) if name.endswith('Night') else ('#eef4ff', (.95, .6, .75, .7, .35), .52)
     plasma(name, title, (soft(back, a, 24, (25, 25), (0, line, la)), (8, 5, 8, 5)),
            [('normal-', (soft(over, 0, 14, **spot(31, '#93a3c4', 4)), m)), ('minimized-', (soft(over, 0, 14, **spot(31, '#93a3c4', 4)), m)), ('hover-', (soft(over, .1, 14, **spot(31, '#93a3c4', 4)), m)),
             ('launcher-hover-', (soft(over, .1, 14, (15, 15)), m)), ('focus-', (soft(over, .08, 14, **spot(20, glow)), m)), ('attention-', (soft('#ff9a3c', .4, 14, **spot(20, '#ff9a3c')), m)), ('progress-', (soft('#4cc38a', .35, 14, (15, 15)), m))],
-           (soft(back, .97, 18, (19, 19), (0, line, .3)), (10, 10, 10, 10)), (soft(back, .98, 10, (11, 11), (0, line, .3)), (9, 7, 9, 7)), light=text, blur=True)
+           (soft(back, .97, 18, (19, 19), (0, line, .3)), (10, 10, 10, 10)), (soft(back, .98, 10, (11, 11), (0, line, .3)), (9, 7, 9, 7)), light=text, blur=True,
+           frost=((soft(tint, day_, 24, (25, 25), rim=edge_), (8, 5, 8, 5)), (soft(tint, .5, 24, (25, 25), rim=edge_), (10, 10, 10, 10)), (soft(tint, .6, 10, (11, 11), rim=edge_), (9, 7, 9, 7))))
 
 # ---------------------------------------------------------------- pixel icons
 P = dict(k='#000000', w='#ffffff', g='#c0c0c0', d='#808080', y='#ffff00', o='#c0a000', Y='#ffe08a', b='#0000ff', n='#000080', t='#008080', c='#00ffff', r='#ff0000', m='#800000', G='#008000', l='#00d000',

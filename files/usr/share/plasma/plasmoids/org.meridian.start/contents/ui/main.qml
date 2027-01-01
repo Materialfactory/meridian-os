@@ -81,6 +81,7 @@ Item {
     }
     readonly property color back: PlasmaCore.Theme.backgroundColor
     readonly property bool dark: .3 * back.r + .59 * back.g + .11 * back.b < .5
+    readonly property bool glass: GraphicsInfo.api !== GraphicsInfo.Software   // blurring needs working 3D graphics
     Rectangle {   // a tile that lights up
         visible: root.look === "home"
         anchors.centerIn: parent

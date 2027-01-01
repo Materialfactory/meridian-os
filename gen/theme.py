@@ -35,10 +35,11 @@ ForegroundPositive={rgb('#22744a' if m=='Light' else '#7fdcb0')}
     def frame(pre,y):
         f=c['win'];l=c['line'];r=12;W=60
         g=lambda i,b:f'<g id="{pre}-{i}">{b}</g>'
+        f=f+'" fill-opacity="'+glass if pre!='mask' else f
         return f'<g transform="translate(0 {y})">'+''.join([
-         g('topleft',f'<path d="M0 {r}A{r} {r} 0 0 1 {r} 0V{r}z" fill="{l}"/><path d="M1 {r}A{r-1} {r-1} 0 0 1 {r} 1V{r}z" fill="{f}"/>'),
-         g('top',f'<rect x="{r}" y="0" width="{W}" height="{r}" fill="{f}"/><rect x="{r}" y="0" width="{W}" height="1" fill="{l}"/>'),
-         g('topright',f'<path d="M{r+W} 0a{r} {r} 0 0 1 {r} {r}h-{r}z" fill="{l}"/><path d="M{r+W} 1a{r-1} {r-1} 0 0 1 {r-1} {r-1}h-{r-1}z" fill="{f}"/>'),
+         g('topleft',f'<path d="M0 {r}A{r} {r} 0 0 1 {r} 0V{r}z" fill="{f}"/><path d="M0 {r}A{r} {r} 0 0 1 {r} 0V1A{r-1} {r-1} 0 0 0 1 {r}z" fill="{l}"/><path d="M1 {r}A{r-1} {r-1} 0 0 1 {r} 1V2A{r-2} {r-2} 0 0 0 2 {r}z" fill="#fff" fill-opacity="{hi}"/>'),
+         g('top',f'<rect x="{r}" y="0" width="{W}" height="{r}" fill="{f}"/><rect x="{r}" y="0" width="{W}" height="1" fill="{l}"/><rect x="{r}" y="1" width="{W}" height="1" fill="#fff" fill-opacity="{hi}"/>'),
+         g('topright',f'<path d="M{r+W} 0a{r} {r} 0 0 1 {r} {r}h-{r}z" fill="{f}"/><path d="M{r+W} 0a{r} {r} 0 0 1 {r} {r}h-1a{r-1} {r-1} 0 0 0 -{r-1} -{r-1}z" fill="{l}"/><path d="M{r+W} 1a{r-1} {r-1} 0 0 1 {r-1} {r-1}h-1a{r-2} {r-2} 0 0 0 -{r-2} -{r-2}z" fill="#fff" fill-opacity="{hi}"/>'),
          g('left',f'<rect x="0" y="{r}" width="{r}" height="{W}" fill="{f}"/><rect x="0" y="{r}" width="1" height="{W}" fill="{l}"/>'),
          g('center',f'<rect x="{r}" y="{r}" width="{W}" height="{W}" fill="{f}"/>'),
          g('right',f'<rect x="{r+W}" y="{r}" width="{r}" height="{W}" fill="{f}"/><rect x="{2*r+W-1}" y="{r}" width="1" height="{W}" fill="{l}"/>'),
@@ -46,9 +47,10 @@ ForegroundPositive={rgb('#22744a' if m=='Light' else '#7fdcb0')}
          g('bottom',f'<rect x="{r}" y="{r+W}" width="{W}" height="{r}" fill="{f}"/><rect x="{r}" y="{2*r+W-1}" width="{W}" height="1" fill="{l}"/>'),
          g('bottomright',f'<rect x="{r+W}" y="{r+W}" width="{r}" height="{r}" fill="{f}"/><path d="M{2*r+W} {r+W}v{r}h-{r}v-1h{r-1}v-{r-1}z" fill="{l}"/>'),
         ])+'</g>'
+    glass,hi=('.7','.14') if m=='Dark' else ('.72','.8')   # frosted: the window manager blurs what is behind the mask
     S='xmlns="http://www.w3.org/2000/svg"'
-    w(A+'decoration.svg',f'<svg {S} width="90" height="400">{frame("decoration",0)}{frame("decoration-inactive",100)}'
-      +''.join(f'<g transform="translate(0 {200+i*60})"><rect id="{p}-center" width="50" height="50" fill="{c["win"]}"/></g>' for i,p in enumerate(['decoration-maximized','decoration-maximized-inactive']))+'</svg>')
+    w(A+'decoration.svg',f'<svg {S} width="90" height="520">{frame("decoration",0)}{frame("decoration-inactive",100)}{frame("mask",400)}'
+      +''.join(f'<g transform="translate(0 {200+i*60})"><rect id="{p}-center" width="50" height="50" fill="{c["win"]}" fill-opacity="{glass}"/></g>' for i,p in enumerate(['decoration-maximized','decoration-maximized-inactive']))+'</svg>')
     hov='#dce1e8' if m=='Light' else '#3b424d'; prs='#c6cdd7' if m=='Light' else '#4b5461'
     G={'close':'M7.200 7.200l7.600 7.600M14.800 7.200l-7.600 7.600','minimize':'M7 11.500h8','maximize':'M7.500 7.500h7v7h-7z','restore':'M7 9.500h5.500v5.500H7zM9.500 9.500V7H15v5.500h-2.500',
        'keepabove':'M7.500 13l3.500-3.500 3.500 3.500','keepbelow':'M7.500 9.500l3.500 3.500 3.500-3.500','alldesktops':'M11 7.500v7M7.500 11h7','help':'M9 9.500a2 2 0 1 1 2 2v1M11 14.500v.3','shade':'M7.500 11h7'}

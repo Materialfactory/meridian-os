@@ -16,7 +16,7 @@ CACHE = os.path.join(os.environ.get('XDG_CACHE_HOME') or os.path.expanduser('~/.
 MIRROR = os.environ.get('SIERRA_MIRROR', 'http://archive.ubuntu.com/ubuntu')
 BASE = '''linux-image-generic casper initramfs-tools systemd-resolved locales sudo plymouth plymouth-label network-manager wpasupplicant rfkill wireless-regdb bluez usbutils pciutils curl ca-certificates nano less bash-completion
 pipewire pipewire-pulse pipewire-alsa wireplumber rtkit alsa-ucm-conf upower power-profiles-daemon udisks2 ntfs-3g exfatprogs dosfstools polkitd pkexec xdg-user-dirs xdg-utils systemd-zram-generator earlyoom unattended-upgrades
-xserver-xorg xserver-xorg-input-libinput xserver-xorg-video-all libgl1-mesa-dri mesa-vulkan-drivers x11-xserver-utils sddm sddm-theme-breeze plasma-desktop plasma-workspace kwin-x11 kwin-addons systemsettings breeze breeze-gtk-theme
+xserver-xorg xserver-xorg-input-libinput xserver-xorg-video-all libgl1-mesa-dri mesa-vulkan-drivers mesa-utils x11-xserver-utils sddm sddm-theme-breeze plasma-desktop plasma-workspace kwin-x11 kwin-addons systemsettings breeze breeze-gtk-theme
 breeze-icon-theme breeze-cursor-theme qml-module-qt-labs-platform plasma-nm plasma-pa bluedevil powerdevil kscreen kde-config-gtk-style polkit-kde-agent-1 kio-extras kded5 plasma-systemmonitor xdg-desktop-portal-kde libnotify-bin
 plasma-widgets-addons appmenu-gtk3-module ufw dolphin konsole ark kde-spectacle plasma-discover packagekit unzip zstd software-properties-common command-not-found libfuse2t64 fonts-inter fonts-noto-core fonts-noto-color-emoji
 fonts-jetbrains-mono python3-pyqt5 python3-pyqt5.qtwebengine calamares squashfs-tools rsync efibootmgr btrfs-progs gdisk parted cryptsetup cryptsetup-initramfs os-prober qml-module-qtquick2 qml-module-qtquick-window2
@@ -296,17 +296,23 @@ Plymouth.SetDisplayNormalFunction(normal);
 LAYOUT = '''var apps = %s, dock = "%s", dark = %s;
 var launchers = apps.map(function (a) { return a.indexOf("/") < 0 ? "applications:" + a + ".desktop" : a; });
 function start(p) { var k = p.addWidget("org.kde.plasma.kickoff"); k.currentConfigGroup = ["General"]; k.writeConfig("icon", "own-logo"); k.writeConfig("favoritesPortedToKAstats", false); k.writeConfig("favorites", apps.map(function (a) { return a + ".desktop"; }).join(",")); k.currentConfigGroup = ["Shortcuts"]; k.writeConfig("global", "Alt+F1"); }
-function tasks(p, both) { var t = p.addWidget("org.kde.plasma.icontasks"); t.currentConfigGroup = ["General"]; t.writeConfig("launchers", launchers.join(",")); return t; }
+function tasks(p, both) { var t = p.addWidget("org.kde.plasma.icontasks"); t.currentConfigGroup = ["General"]; t.writeConfig("launchers", launchers); return t; }
 function end(p) { p.addWidget("org.kde.plasma.systemtray"); var c = p.addWidget("org.kde.plasma.digitalclock"); c.currentConfigGroup = ["Appearance"]; c.writeConfig("showDate", p.location == "bottom"); }
 var u = gridUnit;
 if (dock == "dock") {
   var top = new Panel; top.location = "top"; top.height = Math.round(u * 1.7); start(top); top.addWidget("org.kde.plasma.appmenu"); top.addWidget("org.kde.plasma.panelspacer"); end(top);
-  var d = new Panel; d.location = "bottom"; d.height = Math.round(u * 3.4); d.alignment = "center"; d.lengthMode = "fit"; d.floating = true; tasks(d);
+  // Plasma 5 has no scripting property for floating, and a panel reads its setting only as it is made:
+  // learn the next number from a panel that is thrown away
+  var probe = new Panel, n = probe.id; probe.remove();
+  var views = ConfigFile("plasmashellrc", "PlasmaViews");
+  for (var i = n; i < n + 3; i++) ConfigFile(views, "Panel " + i).writeEntry("floating", 1);
+  var d = new Panel; d.location = "bottom"; d.height = Math.round(u * 3.4);
+  d.alignment = "center"; d.minimumLength = Math.round(u * 4); d.maximumLength = Math.round(screenGeometry(d.screen).width * .92); tasks(d);
 } else {
   var p = new Panel; p.location = dock; p.height = Math.round(u * (dock == "left" || dock == "right" ? 3 : 2.6)); start(p); tasks(p); if (dock != "bottom" && dock != "top") p.addWidget("org.kde.plasma.panelspacer"); end(p);
 }
-var all = desktops();
-for (var i = 0; i < all.length; i++) { all[i].wallpaperPlugin = "org.kde.image"; all[i].currentConfigGroup = ["Wallpaper", "org.kde.image", "General"]; all[i].writeConfig("Image", "file:///usr/share/wallpapers/Own"); }
+var all = desktops(), i;
+for (i = 0; i < all.length; i++) { all[i].wallpaperPlugin = "org.kde.image"; all[i].currentConfigGroup = ["Wallpaper", "org.kde.image", "General"]; all[i].writeConfig("Image", "file:///usr/share/wallpapers/Own"); }
 '''
 SPLASH = '''import QtQuick 2.15
 Rectangle {
@@ -348,6 +354,49 @@ rm -f /boot/initrd.img*; update-initramfs -c -k "$kernel" || exit 1
 ln -sf "initrd.img-$kernel" /boot/initrd.img
 rm -f /usr/libexec/own-finish-install
 exit 0
+'''
+
+
+READY = '''#!/bin/sh
+grep -q sierra.check /proc/cmdline || exit 0
+# there once the desktop has been running for a while without starting over
+was=; n=0
+while [ $n -lt 15 ]; do
+  now=$(pgrep -o -x plasmashell)
+  if [ -n "$now" ] && [ "$now" = "$was" ] && ! pgrep -x ksplashqml >/dev/null; then n=$((n+1)); else n=0; fi
+  was=$now; sleep 1
+done
+echo SIERRA-READY | sudo tee /dev/ttyS0 >/dev/null
+'''
+GRAPHICS = '''#!/bin/sh
+# Emulated processors mishandle AVX, which crashes software drawing (Mesa) and the toolkit (Qt).
+mkdir -p /run/own; : > /run/own/graphics.env
+if [ "$(systemd-detect-virt)" = qemu ]; then
+  cat > /run/own/graphics.env <<'V'
+LP_NATIVE_VECTOR_WIDTH=128
+GALLIUM_OVERRIDE_CPU_CAPS=sse4.1
+QT_NO_CPU_FEATURE="avx avx2 avx512f avx512dq avx512cd avx512bw avx512vl"
+V
+fi
+if ! grep -qw nomodeset /proc/cmdline; then
+  n=0; while [ $n -lt 50 ] && ! ls /dev/dri/card* >/dev/null 2>&1; do sleep 0.2; n=$((n+1)); done
+fi
+# a virtual screen says whether it has 3D (first feature bit)
+echo '# written at startup by own-graphics' > /run/own/xorg.conf
+for d in /sys/bus/virtio/devices/*; do
+  [ "$(cat "$d/device" 2>/dev/null)" = 0x0010 ] || continue
+  case "$(cat "$d/features")" in 0*)
+    touch /run/own/light
+    printf 'Section "Device"\\n  Identifier "Virtual screen"\\n  Driver "modesetting"\\n  Option "AccelMethod" "none"\\nEndSection\\n' > /run/own/xorg.conf;;
+  esac
+done
+exit 0
+'''
+SESSION = '''# sourced at login; the caller uses "set -e", so nothing here may fail
+if [ -s /run/own/graphics.env ]; then set -a; . /run/own/graphics.env; set +a; fi
+if [ -e /run/own/light ] || timeout 10 glxinfo -B 2>/dev/null | grep -qiE 'llvmpipe|softpipe|swrast'; then
+  XDG_CONFIG_DIRS="/usr/share/own-light:${XDG_CONFIG_DIRS:-/etc/xdg}"; export XDG_CONFIG_DIRS
+fi
 '''
 
 
@@ -433,14 +482,29 @@ def own(r, root, notes):
     write(root, 'etc/calamares/branding/own/branding.desc', '---\ncomponentName: own\nwelcomeStyleCalamares: false\nwelcomeExpandingLogo: true\nwindowExpanding: normal\nwindowSize: 900px,600px\nwindowPlacement: center\nsidebar: widget\nnavigation: widget\nstrings:\n'
           + ''.join('    %s: "%s"\n' % x for x in (('productName', n), ('shortProductName', n), ('version', v), ('shortVersion', v), ('versionedName', full), ('shortVersionedName', full), ('bootloaderEntryName', n)))
           + 'images:\n    productLogo: "logo.png"\n    productIcon: "logo.png"\n    productWelcome: "welcome.png"\nstyle:\n    SidebarBackground: "%s"\n    SidebarText: "#ffffff"\n    SidebarTextCurrent: "#ffffff"\n    SidebarBackgroundCurrent: "%s"\nslideshow: "show.qml"\nslideshowAPI: 2\n' % (deep.name(), r['accent'].name()))
-    entry = '[Desktop Entry]\nType=Application\nName=Install %s\nExec=kde-inhibit --power --screenSaver sudo -E calamares\nIcon=system-software-install\nCategories=System;\n' % n
+    entry = '[Desktop Entry]\nType=Application\nName=Install %s\nExec=kde-inhibit --power --screenSaver sudo -E calamares\nIcon=own-logo\nCategories=System;\n' % n
     write(root, 'usr/share/applications/own-install.desktop', entry, 0o755)
     write(root, 'etc/skel/Desktop/own-install.desktop', entry, 0o755)
     write(root, 'usr/share/applications/calamares.desktop', '[Desktop Entry]\nType=Application\nName=Calamares\nExec=true\nNoDisplay=true\n')
     write(root, 'usr/libexec/own-finish-install', FINISH, 0o755)
     # Sierra Code is told when the desktop is there; only when it started the system itself
-    write(root, 'usr/libexec/own-ready', '#!/bin/sh\ngrep -q sierra.check /proc/cmdline || exit 0\nsleep 12\necho SIERRA-READY | sudo tee /dev/ttyS0 >/dev/null\n', 0o755)
+    write(root, 'usr/libexec/own-ready', READY, 0o755)
     write(root, 'etc/xdg/autostart/own-ready.desktop', '[Desktop Entry]\nType=Application\nName=Ready\nExec=/usr/libexec/own-ready\nNoDisplay=true\n')
+    # virtual machines and computers without 3D
+    write(root, 'usr/libexec/own-graphics', GRAPHICS, 0o755)
+    write(root, 'etc/systemd/system/own-graphics.service', '[Unit]\nDescription=Choose safe drawing settings for this computer\nDefaultDependencies=no\nAfter=systemd-remount-fs.service\nBefore=display-manager.service shutdown.target\nConflicts=shutdown.target\n\n[Service]\nType=oneshot\nRemainAfterExit=yes\nExecStart=/usr/libexec/own-graphics\n\n[Install]\nWantedBy=graphical.target\n')
+    for link, to in (('etc/systemd/system/graphical.target.wants/own-graphics.service', '/etc/systemd/system/own-graphics.service'), ('etc/X11/xorg.conf.d/90-own.conf', '/run/own/xorg.conf')):
+        os.makedirs(os.path.dirname(root + '/' + link), exist_ok=True)
+        os.symlink(to, root + '/' + link)
+    write(root, 'etc/X11/Xsession.d/65own-graphics', SESSION)
+    write(root, 'etc/systemd/user/plasma-.service.d/slow-computers.conf', '[Service]\nTimeoutStartSec=3min\n')   # otherwise a slow desktop is stopped while it starts
+    write(root, 'usr/share/own-light/kdeglobals', '[KDE]\nAnimationDurationFactor=0\n\n[QtQuickRendererSettings]\nSceneGraphBackend=software\n')
+    write(root, 'usr/share/own-light/kwinrc', '[Plugins]\nblurEnabled=false\ncontrastEnabled=false\nkwin4_effect_translucencyEnabled=false\n')
+    try:
+        greeter = [x for x in open('/etc/pam.d/sddm-greeter').read().splitlines() if 'meridian' not in x]
+        write(root, 'etc/pam.d/sddm-greeter', '\n'.join(greeter + ['session optional        pam_env.so envfile=/run/own/graphics.env']) + '\n')
+    except OSError:
+        pass
     return boot, casper, w, full
 
 
