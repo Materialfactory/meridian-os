@@ -752,6 +752,8 @@ class Window(QWidget):
         self.mine = S.label('Your apps', 1.1, True)
         v.addWidget(self.mine)
         self.list = QListWidget(contextMenuPolicy=Qt.CustomContextMenu, iconSize=QSize(28, 28))
+        self.list.setFrameShape(QFrame.NoFrame)   # a part of the window, not a white box in it
+        self.list.viewport().setAutoFillBackground(False)
         self.list.setMinimumHeight(int(150 * self.k))
         self.list.setAccessibleName('Your apps')
         self.list.itemClicked.connect(lambda i: self.open(i.data(Qt.UserRole)))
