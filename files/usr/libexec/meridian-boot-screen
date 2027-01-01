@@ -62,7 +62,10 @@ def main(a):
         bootfiles.write(sc, boot=not live)
         # the password screen gets the same wallpaper
         picture = '/usr/share/wallpapers/%s/contents/images/2560x1600.' % WALLS[a[1]]
-        bootfiles.keep('/usr/share/sddm/themes/breeze/theme.conf.user', ('[General]\ntype=image\nbackground=%s\n' % (picture + ('jpg' if os.path.exists(picture + 'jpg') else 'png'))).encode())
+        picture += 'jpg' if os.path.exists(picture + 'jpg') else 'png'
+        if WALLS[a[1]] == 'MeridianSummit':
+            picture = '/usr/share/meridian/login-summit.jpg'   # darker: the white date lies on the moon
+        bootfiles.keep('/usr/share/sddm/themes/breeze/theme.conf.user', ('[General]\ntype=image\nbackground=%s\n' % picture).encode())
         return 0
     if a == ['custom']:
         data = sys.stdin.buffer.read(12000001)

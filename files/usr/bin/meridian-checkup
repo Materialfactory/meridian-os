@@ -121,7 +121,7 @@ def net():
 def sound():
     c, o = run('wpctl', 'get-volume', '@DEFAULT_AUDIO_SINK@')
     v = re.search(r'Volume: ([\d.]+)', o)
-    if c or not v:
+    if c or not v or 'auto_null' in run('wpctl', 'inspect', '@DEFAULT_AUDIO_SINK@')[1]:   # a stand-in, when there is no sound card
         return WARN, 'No speakers or headphones were found.', ('Sound settings', 'systemsettings', 'kcm_pulseaudio')
     if 'MUTED' in o:
         return WARN, 'The sound is turned off.', ('Turn it on', 'wpctl', 'set-mute', '@DEFAULT_AUDIO_SINK@', '0')
