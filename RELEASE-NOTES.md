@@ -1,6 +1,6 @@
 Write the ISO to a USB stick with balenaEtcher, or Rufus in "DD image" mode, then start the computer from the stick. It needs a 64-bit Intel or AMD PC.
 
-**New in Meridian Codename 2027 (version 3.1)**
+**New in Meridian OS 3.1**
 - **The M with a dot is the logo again**: on the start button, in the installer, in the terminal and in every theme. The mountains are still there: choose them for the start button in Meridian Mixer, under Appearance.
 - **The boot screen ends with the big M**: the logos slide through as before, now the M with its dot first, and at the end light runs around the big M. It still flashes brightly and is **not recommended for photosensitive users**; pick Classic or Splash instead. The one of 3.0 is still there: in Meridian Mixer, under Boot screen, choose the picture "Mountains".
 - **Many bugs fixed**, the most important ones:

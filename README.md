@@ -53,7 +53,7 @@ On your own Ubuntu 24.04 computer:
 | `files/usr/bin/meridian-media` | the Media Center of the 7 style |
 | `files/etc/calamares/` | the installer's settings and its Edition page; `files/usr/libexec/meridian-edition` sets the chosen edition up |
 | `2b-warm.sh` | logs in once at build time, so the first login need not prepare everything |
-| `VERSION-NAME` | the full name of this version: "Meridian OS 3.0", or something like "Meridian Codename 2027" |
+| `VERSION-NAME` | the full name of this version: "Meridian OS 3.0" |
 | `VERSION` | the version number; a release must have a higher one than the last, or Mixer does not offer it |
 | `tools/make-update.py`, `update/after` | make the update file of a release, and what runs after it is installed |
 | `files/usr/libexec/meridian-update` | looks for, downloads and installs an update |

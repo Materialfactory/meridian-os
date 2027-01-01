@@ -8,7 +8,7 @@ from PyQt5.QtGui import QIcon
 from PyQt5.QtWidgets import QApplication, QFormLayout, QLabel, QLayout, QPushButton, QVBoxLayout, QWidget
 
 VERSION = QSysInfo.productVersion()
-FULL = QSysInfo.prettyProductName() or 'Meridian OS'   # such as Meridian OS 3.0, Meridian OS 1 Month Anniversary or Meridian Codename 2027
+FULL = QSysInfo.prettyProductName() or 'Meridian OS'   # such as Meridian OS 3.1 or Meridian OS 1 Month Anniversary
 TITLE = 'Meridian OS' if FULL.startswith('Meridian OS') else FULL
 NAME = FULL[len(TITLE):].strip()
 ABOUT = ((TITLE if TITLE != 'Meridian OS' else 'Meridian OS ' + VERSION) + ' is a streamlined, reliable Linux distribution built on the rock-solid foundation of '
