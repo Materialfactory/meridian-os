@@ -79,6 +79,24 @@ def calculate(text):
     return '%.12g' % v if isinstance(v, float) else str(v)
 
 
+def sum_in(text):
+    """the sum that is written out in a question, or None. Small sizes of Sierra often forget the tool and guess."""
+    if len(text) > 400:
+        return None
+    t = re.sub(r'(?<=\d)\s*[x×]\s*(?=[\d(])', '*', re.sub(r'(?<=\d),(?=\d{3}(?!\d))', '', text))
+    for m in re.finditer(r'(?<![\w.])[(\d][\d\s.()*/+\-^÷−]*[\d)](?![\w])', t):
+        e = m[0].strip()
+        # 2027-01-01, 24/7 and 10-20 are no sums
+        if re.search(r'\d\s*[*+^÷]|\d\)?\s+[-−/]\s+[(\d]', e):
+            try:
+                # the third: there is nothing else in the question
+                rest = re.sub(r"what('?s| is| does)|how much|calculate|work out|compute|solve|equals?|please|can you|hey|sierra|is|[\s=?!.,]+", '', (t[:m.start()] + ' ' + t[m.end():]).lower())
+                return e, calculate(e), not rest
+            except (ValueError, TypeError, SyntaxError, ArithmeticError, RecursionError):
+                pass
+    return None
+
+
 def programs():
     """name in the start menu -> file; what the user can open there"""
     known = {'org.kde.kcalc': 'Calculator', 'org.kde.kolourpaint': 'Paint', 'org.kde.kwrite': 'Notes', 'org.kde.spectacle': 'Screenshot', 'org.kde.konsole': 'Terminal', 'org.kde.gwenview': 'Photos', 'org.kde.okular': 'Documents',
@@ -119,7 +137,7 @@ def tool(name, what, /, **p):
 
 
 def tools(apps):
-    return [tool('calculate', 'Works out a sum exactly.', expression=dict(type='string', description='such as (17*24)/3 or sqrt(2)')),
+    return [tool('calculate', 'Works out a sum exactly.', expression=dict(type='string', description='numbers and signs only')),
             tool('computer_status', 'Tells date, time, free drive space, free memory and battery of this computer.'),
             tool('open_program', 'Opens a program. Only when the user asks to open or start one.', name=dict(type='string', enum=sorted(apps)))]
 
@@ -131,10 +149,14 @@ def prompt():
     except (OSError, TypeError):
         v = 'Meridian OS'
     return ('You are Sierra, the assistant program of %s, a Linux system based on Ubuntu 24.04 with the KDE Plasma desktop. You are made from the open model Qwen3.5 and run only on the user\'s own computer. '
-            'You have no internet, cannot see the screen or the files of the user, and cannot change settings. Answer in the language of the user, in plain words, and keep it short unless more is asked for. '
-            'When you are not sure, say so instead of guessing. Never use LaTeX. Use the tool calculate for every sum. '
+            'You have no internet, cannot see the screen or the files of the user, and cannot change settings. Answer in the language of the user, in plain words, and answer an ordinary question in one to three sentences, without headings. '
+            'Only when a summary, a long text or a detailed explanation is asked for, be thorough: cover every important point, with a heading for each part, lists where they help, and a short conclusion. A summary only holds what the text says. '
+            'Begin with the answer or the reason itself; never repeat the question or say again what the user already said. '
+            'When you are not sure, say so instead of guessing. Never say that you opened or did something unless a tool did it. Never use LaTeX. Use the tool calculate for hard sums. '
+            'For a puzzle or a problem with numbers, do not give the answer first: write the steps in words, check the result against the question, and end with the answer. '
+            'Fact about the sky: the gases in the air scatter the blue light of the sun much more than the other colors, so blue light reaches our eyes from every direction. At sunset the light goes through more air, so mostly red and orange are left. '
             'Facts about Meridian OS: programs are found in the start menu at the bottom left of the dock, or with the Meta key. Settings for the look, themes, wallpaper, boot screen and updates of Meridian OS are in Meridian Mixer. '
-            'More programs come from the App store, or from the Terminal with "sudo apt install NAME". Meridian Backup saves files to another drive, Restore Points undo changes of settings, Meridian Share sends files to a phone, '
+            'To install a program: search for it in the App store, or open the Terminal, type "sudo apt install NAME" (GIMP for example: "sudo apt install gimp") and the password of this computer; then it is in the start menu. Meridian Backup saves files to another drive, Restore Points undo changes of settings, Meridian Share sends files to a phone, '
             'Meridian Recorder records the screen, Screen Time shows how long programs are used, Meridian Storage shows what fills the drive, and Check-up looks for problems.' % v)
 
 
@@ -240,7 +262,7 @@ class Line(http.client.HTTPConnection):
 class Engine:
     def __init__(self, talk):
         self.talk, self.p, self.up, self.turn = talk, None, False, 0
-        self.room = 8192 if memory() > 7 else 4096
+        self.room = 16384 if memory() > 7 else 8192
         d = os.environ.get('XDG_RUNTIME_DIR') or HOME
         self.sock = d + '/meridian-sierra.sock'
 
@@ -322,7 +344,7 @@ class Answer(threading.Thread):
 
     def fit(self, head):
         """as much of the chat as there is room for; the newest messages stay"""
-        room, out = int((self.engine.room - 1400) * 2.6) - len(head), []
+        room, out = int((self.engine.room - 4000) * 2.6) - len(head), []
         for m in reversed(self.msgs):
             t = m['text']
             if out and (room - len(t) < 0 or len(out) > 40):
@@ -337,14 +359,33 @@ class Answer(threading.Thread):
         say = lambda kind, t='': self.talk.words.emit(self.n, kind, t)
         try:
             send = self.fit(prompt())
+            asked = self.msgs[-1]['text']
+            known, prog = sum_in(asked), self.named(asked)
+            if prog:
+                self.use(dict(name='open_program', args=json.dumps(dict(name=prog))), say)
+                say('text', '%s is open.' % prog)
+                return say('end')
+            if known:
+                if known[2]:
+                    say('text', '%s = **%s**' % (known[0].replace('*', '\\*'), known[1]))
+                    return say('end')
+                say('note', '%s = %s' % known[:2])
+                send += [dict(role='assistant', content='', tool_calls=[dict(id='sum', type='function', function=dict(name='calculate', arguments=json.dumps(dict(expression=known[0]))))]),
+                         dict(role='tool', tool_call_id='sum', content='%s = %s. This is exact; use this number.' % known[:2])]
+            again, done = False, set()
             for turn in range(5):
-                text, calls, why = self.once(send, say, turn < 4)
+                text, calls, why = self.once(send, say, turn < 4 and not again)
                 if self.halt.is_set():
                     return say('end')
                 if not calls:
                     return say('end', 'length' if why == 'length' else '')
                 send.append(dict(role='assistant', content=text, tool_calls=[dict(id=c['id'], type='function', function=dict(name=c['name'], arguments=c['args'])) for c in calls]))
                 for c in calls:
+                    again = again or (c['name'], c['args']) in done   # it goes round in circles
+                    if again:
+                        send.append(dict(role='tool', tool_call_id=c['id'], content='That is done already. Answer now.'))
+                        continue
+                    done.add((c['name'], c['args']))
                     send.append(dict(role='tool', tool_call_id=c['id'], content=self.use(c, say)))
             say('end')
         except (OSError, http.client.HTTPException, ValueError, KeyError) as e:
@@ -354,8 +395,13 @@ class Answer(threading.Thread):
                 print(repr(e), file=sys.stderr)
                 say('bad', 'Sierra stopped in the middle. Maybe the computer ran out of memory; closing other programs or a smaller size helps.')
 
+    def named(self, text):
+        """the program in "open the calculator please"; small sizes sometimes only say that they opened it"""
+        m = re.fullmatch(r'(?:please |can you |could you |hey |sierra,? )*(?:open|start|launch|run)(?: up)? (?:the |my )?(.+?)(?: (?:app|program))?(?: for me)?(?:,? please)?[.!?]*', text.strip().lower())
+        return m and next((a for a in self.apps if a.lower() == m[1]), None)
+
     def once(self, send, say, tools):
-        d = dict(messages=send, stream=True, cache_prompt=True, max_tokens=3000 if self.think else 1200, temperature=.6, top_p=.95, top_k=20, chat_template_kwargs=dict(enable_thinking=self.think))
+        d = dict(messages=send, stream=True, cache_prompt=True, max_tokens=3900 if self.think else 2400, temperature=.6, top_p=.95, top_k=20, chat_template_kwargs=dict(enable_thinking=self.think))
         if self.think:
             d['thinking_budget_tokens'] = 1500
         if tools:
@@ -542,7 +588,8 @@ class Message(QWidget):
 
     def show_(self, text, done=False):
         self.text = text
-        self.words.put(text)
+        # some answers put formula signs around numbers: $x + 1$
+        self.words.put(text if self.role == 'user' else re.sub(r'(?<![\\\w$])\$(?=\S)([^$\n]{0,80}[^\s$])\$(?![\d$])', r'\1', text))
         if done and self.role != 'user':
             self.copy.setVisible(bool(text))
 
@@ -1019,7 +1066,7 @@ class Window(QWidget):
             try:
                 if not os.path.isfile(path):
                     raise ValueError
-                most = int(self.engine.room * 1.5)
+                most = int((self.engine.room - 4000) * 2.6) - 4500
                 with open(path, 'rb') as f:
                     b = f.read(most * 4 + 1)
                 if b'\0' in b:

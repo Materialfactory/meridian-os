@@ -3,6 +3,13 @@
 if [ -s /run/meridian/graphics.env ]; then set -a; . /run/meridian/graphics.env; set +a; fi
 # the desktop asks these two and waits for the answer: wake them now
 for n in UDisks2 UPower; do dbus-send --system --type=method_call --dest=org.freedesktop.$n / org.freedesktop.DBus.Peer.Ping 2>/dev/null || true; done
+# a new version can have new icons, and the desktop remembers the old ones
+meridian_now=$(sed -n 's/^VERSION_ID=//p' /usr/lib/os-release 2>/dev/null || true)
+if [ "$(cat "$HOME/.cache/meridian-icons" 2>/dev/null || true)" != "$meridian_now" ]; then
+  rm -f "$HOME/.cache/icon-cache.kcache" "$HOME"/.cache/plasma_theme_*.kcache "$HOME"/.cache/plasma-svgelements* 2>/dev/null || true
+  { mkdir -p "$HOME/.cache" && echo "$meridian_now" > "$HOME/.cache/meridian-icons"; } 2>/dev/null || true
+fi
+unset meridian_now
 # menus and pop-ups are read when first opened, not all of them at every start
 export PLASMA_PRELOAD_POLICY=none
 # for /usr/libexec/meridian-refresh-colours

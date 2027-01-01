@@ -1,6 +1,13 @@
 Write the ISO to a USB stick with balenaEtcher, or Rufus in "DD image" mode, then start the computer from the stick. It needs a 64-bit Intel or AMD PC.
 
-**New in Meridian OS 3.1**
+**New in Meridian OS 3.2**
+- **Sierra, an assistant that runs on your own computer**: no account, no key, and nothing you write is sent anywhere. It answers questions, helps with texts, reads a text file you give it, works out sums and opens programs.
+  - It stays out of your way: one program in the start menu, not in the dock, no pop-ups, and not built into other programs. Nothing is downloaded until you open it and choose a size (532 MB to 5.7 GB), and you can remove it in its Options.
+  - It is much smaller than the big AIs on the internet, so it makes more mistakes. The larger sizes are better and slower. Check what matters.
+- **New icons for every app**: colourful with real depth, some from outer space. White in light mode, and a dark set for dark mode.
+- **Programs for Ubuntu**: what you install in the terminal with `sudo apt install` is in the start menu right away. Snaps such as Firefox, Flatpaks, Steam, AppImages and extra sources (`add-apt-repository`) can now be used too.
+
+**From Meridian OS 3.1**
 - **The M with a dot is the logo again**: on the start button, in the installer, in the terminal and in every theme. The mountains are still there: choose them for the start button in Meridian Mixer, under Appearance.
 - **The boot screen ends with the big M**: the logos slide through as before, now the M with its dot first, and at the end light runs around the big M. It still flashes brightly and is **not recommended for photosensitive users**; pick Classic or Splash instead. The one of 3.0 is still there: in Meridian Mixer, under Boot screen, choose the picture "Mountains".
 - **Many bugs fixed**, the most important ones:

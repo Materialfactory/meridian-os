@@ -1,10 +1,10 @@
-# Meridian OS 3.0
+# Meridian OS 3.2
 
 A Linux desktop that sits between macOS and Windows. Built on Ubuntu 24.04 LTS with KDE Plasma 5.27.
 
 ## Try it
 
-1. Write `meridian-os-3.0-amd64.iso` to a USB stick of 4 GB or more with balenaEtcher, or Rufus in "DD image" mode. This erases the stick.
+1. Write `meridian-os-3.2-amd64.iso` to a USB stick of 4 GB or more with balenaEtcher, or Rufus in "DD image" mode. This erases the stick.
 2. Restart the computer and open its boot menu (often F12, F10, F9 or Esc), then pick the stick.
 3. The desktop opens without a password. Nothing on the computer changes unless you open **Install Meridian OS**. When it restarts at the end, take the stick out.
 
@@ -19,6 +19,10 @@ The two switches next to the clock open the Control Center: Wi-Fi, Bluetooth, do
 Easy Access makes the text and the pointer bigger, magnifies the screen, turns the colours around, stops the animations and helps with the keyboard. Restore Points brings back how the desktop looked; a point is made by itself before every new theme. Screen Time shows how long each program was used, with limits and break reminders. It is off until it is turned on, and its numbers stay on the computer.
 
 Meridian Share sends files to a phone in the same Wi-Fi and gets photos from it; the phone only scans a code. It runs while its window is open, and the address is new every time. Sticky Notes puts notes on the desktop that come back at the next sign-in. Check-up looks at the drive, memory, internet, sound, battery, version and backups and says in plain words what needs help.
+
+Sierra is an assistant that runs on the computer itself, without an account or a key. It is one program in the start menu and does nothing until it is opened; then it downloads a model in the size you choose (532 MB to 5.7 GB, the open model Qwen3.5) from Docker Hub. It can be removed under Options.
+
+Programs for Ubuntu can be installed with `sudo apt install`, and appear in the start menu right away. Snaps, Flatpaks (after `sudo apt install flatpak`), Steam (`sudo apt install steam-installer`) and AppImages work too.
 
 The Default theme has one floating dock, a start menu with your last opened files, and the wallpapers Summit, First Light, Northern Lights and Clear Day. Who updates from 2.x is asked once whether to use it or to keep the desktop of 2.4.
 
@@ -46,6 +50,7 @@ On your own Ubuntu 24.04 computer:
 | `files/usr/bin/meridian-recorder`, `meridian-clipboard`, `meridian-storage` | the screen recorder, the clipboard history and the clean-up; `files/usr/share/kglobalaccel/` has their keys |
 | `files/usr/bin/meridian-access`, `meridian-restore`, `meridian-screentime` | Easy Access, Restore Points and Screen Time; `files/usr/libexec/meridian-screentime-watch` does the counting when it is turned on |
 | `files/usr/bin/meridian-share`, `meridian-sticky`, `meridian-checkup` | Meridian Share, Sticky Notes and the Check-up |
+| `files/usr/bin/meridian-sierra`, `tools/make-sierra.sh` | Sierra, the assistant that runs on the computer itself, and what builds its engine (llama.cpp) |
 | `files/usr/libexec/meridian-find` | finds files and settings for the start menu |
 | `tools/make-startup-sounds.py` | makes the startup sound of every theme |
 | `files/usr/lib/meridian/` | draws boot screens and writes them for Plymouth |
@@ -62,6 +67,7 @@ On your own Ubuntu 24.04 computer:
 | `design/3.0/` | the logo as drawings: the M with a dot, and the mountains as the second one |
 | `tools/make-mountain-wallpapers.py`, `tools/make-peaks.js`, `tools/make-peaks.py` | draw the wallpapers and the boot screen pictures of 3.0; `tools/make-m.js` the large M of 3.1 |
 | `gen/logo.js` | the logo, the M with a dot; `node gen/art.js logo` draws its pictures |
+| `gen/icons.js` | draws the icons of the apps, one set for light and one for dark |
 | `gen/art.js`, `gen/theme.py` | draw the icons and wallpapers, write the colours and window frames |
 | `files-iso/` | the start menu shown by the USB stick |
 | `test-boot.sh bios\|uefi\|secure` | starts the image in QEMU |
